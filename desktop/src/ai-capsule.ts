@@ -2,14 +2,15 @@ import type { CommandResult } from './command-tracker';
 import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { DrawerManager } from './drawer';
-import { allowConversationSend, currentConversationHost } from './ai-conversation-host-ui';
+import { allowConversationSend, currentConversationHost, sessionConversationHost } from './ai-conversation-host-ui';
 import { hostsMatch } from './ai-conversation-host';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import { t } from './i18n';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { isMacPlatform, isWindowsPlatform } from './app-state';
-import { buildToolContext } from './ai-tools-core';
-import { hostNotesKey, conversationNotesKey } from './ai-host-notes';
+import { TabManager } from './tabs';
+import { getAllLeaves } from './split-pane';
+import { conversationNotesKey } from './ai-host-notes';
 import { showToast } from './notify';
 import type { ConversationSummary } from './ai-chat-history-store';
 import { globalCompletionIndex } from './cmd-completion-data';
@@ -196,20 +197,24 @@ class AICapsuleManagerClass {
           consumeClosureNotices: () => [],
         };
       }
+      const number = state.activeRunTargetPaneNumber;
+      const host = state.conversationHost;
+      const target = () => {
+        const tab = TabManager.locateSession(sessionId)?.tab;
+        if (!number || !host || !tab || tab.id !== tabId) return;
+        const leaf = getAllLeaves(tab.splitRoot).find(p => tab.paneNumbers.get(p.id) === number);
+        if (leaf && hostsMatch(host, sessionConversationHost(leaf.sessionId))) return leaf.sessionId;
+      };
+      const lockedSession = target();
       return {
-        targetPaneNumber: state.activeRunTargetPaneNumber,
-        memoryKey: state.conversationHost && conversationNotesKey(state.conversationHost),
+        targetPaneNumber: number,
+        memoryKey: lockedSession && host ? conversationNotesKey(host) : undefined,
         historyScope: () => {
-          const host = state.conversationHost;
           const conversationId = state.currentConversationId;
-          const number = state.activeRunTargetPaneNumber;
-          if (!(isMacPlatform || isWindowsPlatform) || !host || !number || !loadSettings().aiSaveChatHistory) return;
+          if (!(isMacPlatform || isWindowsPlatform) || !host || !lockedSession || !loadSettings().aiSaveChatHistory) return;
           const key = conversationNotesKey(host);
-          const target = () => buildToolContext(sessionId).panes.find(p => p.paneNumber === number);
-          const lockedSession = target()?.sessionId;
           const isCurrent = () => {
-            const pane = target();
-            return !!pane && pane.sessionId === lockedSession && hostNotesKey(pane.isSSH, pane.serverInfo) === key
+            return target() === lockedSession
               && this.tabStates.get(tabId) === state && state.currentConversationId === conversationId
               && state.activeRunTargetPaneNumber === number && hostsMatch(host, state.conversationHost)
               && loadSettings().aiSaveChatHistory;

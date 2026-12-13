@@ -115,3 +115,11 @@ test('search highlighting and snippets', () => {
   assert.equal(searchSnippet('short 502\nline', ['502']), 'short 502 line');
   assert.equal(searchSnippet('nothing here', ['502']), null);
 });
+
+test('sharing history never persists a second copy of the raw search or excerpts', () => {
+  const entry = { type: 'tool_call' as const, toolName: 'search_history', args: { query: 'sensitive-keyword' },
+    result: 'sensitive-excerpt', isError: false, timestamp: 1 };
+  const saved = entriesForHistory([entry]);
+  assert.doesNotMatch(JSON.stringify(saved), /sensitive/);
+  assert.equal(entry.result, 'sensitive-excerpt');
+});

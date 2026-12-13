@@ -29,6 +29,7 @@ import { supportsHostMemory } from './app-state';
 import { hostNotesKey } from './ai-host-notes';
 import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
 import { createHistorySearchTool } from './ai-tools-history';
+import { getHostNotesEntry } from './ai-host-notes';
 import { getSessionMeta } from './ai-agent-session-meta';
 import {
   classifyError, calculateRetryDelay, RETRY_CONFIGS,
@@ -495,6 +496,14 @@ export class ToolAgent {
     // make sense within the scope of a single agentic run.
     this.recentToolHashes = [];
 
+    // Do not resend the previous turn's approved raw history excerpts,
+    // particularly after the user changes providers. Keep the tool pair.
+    for (const message of this.messages) {
+      if (message.role === 'tool' && message.name === 'search_history') {
+        message.content = '[History excerpts omitted]';
+      }
+    }
+
     // Flush any pending injected messages to history first
     this.flushPendingMessages();
 
@@ -886,6 +895,8 @@ export class ToolAgent {
       // consumed (flushed) here so each notice surfaces EXACTLY ONCE
       // — the next iteration will see an empty list for them.
       const meta = getSessionMeta(sessionId);
+      // Capture the version the model saw, before network and approval delays.
+      const memoryRevision = meta.memoryKey ? JSON.stringify(getHostNotesEntry(meta.memoryKey)) : undefined;
       const closureNotices = meta.consumeClosureNotices();
       const ctx = gatherContext(sessionId, contextLines, {
         targetPaneNumber: meta.targetPaneNumber,
@@ -1024,6 +1035,11 @@ export class ToolAgent {
         const toolCtx = buildToolContext(sessionId);
         toolCtx.memoryPaneNumber = meta.targetPaneNumber;
         toolCtx.memoryKey = meta.memoryKey;
+        toolCtx.memoryRevision = memoryRevision;
+        toolCtx.memoryCurrent = () => {
+          const live = getSessionMeta(sessionId);
+          return live.memoryKey === meta.memoryKey && live.targetPaneNumber === meta.targetPaneNumber;
+        };
         // Attach the current abort signal so long-wait tools
         // (wait_for_user_input / watch_terminal) can unblock when
         // the user cancels the run.
