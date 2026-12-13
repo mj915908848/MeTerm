@@ -1,3 +1,4 @@
+import { pendingTool } from './ai-task-resume';
 import { escapeHtml } from './status-bar';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { t, tf } from './i18n';
@@ -689,20 +690,12 @@ export function updateToolResultCard(
   const container = instance.chatPanel.querySelector('.ai-chat-messages');
   if (!container) return;
 
-  // Special-case: todo_write has no inline card — back-fill the result
-  // into the pending conversation entry (for history persistence) and
-  // return. The live view is driven by the persistent TodoBoard.
-  if (toolName === 'todo_write') {
-    for (let i = instance.messages.length - 1; i >= 0; i--) {
-      const e = instance.messages[i];
-      if (e.type === 'tool_call' && e.toolName === toolName && e.result === null) {
-        e.result = result;
-        e.isError = isError;
-        break;
-      }
-    }
-    return;
+  const pending = pendingTool(instance.messages, toolName);
+  if (pending) {
+    pending.result = result;
+    pending.isError = isError;
   }
+  if (toolName === 'todo_write') return;
 
   // Find the FIRST tool card matching this tool that is still pending
   // (not yet marked .completed). This fixes the bug where multiple
@@ -783,16 +776,6 @@ export function updateToolResultCard(
   const group = card.parentElement;
   if (group?.classList.contains('ai-tool-group')) refreshToolGroup(group);
   scrollChatToEnd(container);
-
-  // Back-fill result into the last pending tool_call entry for this tool
-  for (let i = instance.messages.length - 1; i >= 0; i--) {
-    const e = instance.messages[i];
-    if (e.type === 'tool_call' && e.toolName === toolName && e.result === null) {
-      e.result = result;
-      e.isError = isError;
-      break;
-    }
-  }
 }
 
 /**
@@ -1265,7 +1248,7 @@ export function restoreTodoBoardFromHistory(instance: AICapsuleInstance): void {
   // todo_write replaces the entire plan.
   for (let i = instance.messages.length - 1; i >= 0; i--) {
     const e = instance.messages[i];
-    if (e.type !== 'tool_call' || e.toolName !== 'todo_write') continue;
+    if (e.type !== 'tool_call' || e.toolName !== 'todo_write' || e.isError || e.result == null) continue;
     const raw = (e.args?.todos as unknown);
     if (!Array.isArray(raw)) { renderTodoBoard(instance, []); return; }
     const todos: TodoItem[] = [];
@@ -1275,9 +1258,8 @@ export function restoreTodoBoardFromHistory(instance: AICapsuleInstance): void {
       const content = typeof r.content === 'string' ? r.content : '';
       if (!content) continue;
       const activeForm = typeof r.activeForm === 'string' && r.activeForm ? r.activeForm : content;
-      const status = (r.status === 'completed' || r.status === 'in_progress' || r.status === 'interrupted')
-        ? r.status
-        : 'pending';
+      const status = r.status === 'completed' ? 'completed'
+        : r.status === 'in_progress' || r.status === 'interrupted' ? 'interrupted' : 'pending';
       const id = typeof r.id === 'string' && r.id ? r.id : `t_restored_${idx}`;
       todos.push({ id, content, activeForm, status: status as TodoItem['status'] });
     }

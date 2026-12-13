@@ -40,6 +40,7 @@ import { buildRestoredMessages } from './ai-agent-restore';
 import type { ConvEntry } from './ai-capsule-types';
 import { type AgentEvent } from './ai-agent-events';
 import { runAgentAsGenerator, type ImageAttachment } from './ai-agent-run';
+import { resumeContent } from './ai-task-resume';
 import { executeTool } from './ai-tool-execution';
 import { runTools, type ToolExecResult } from './ai-tool-orchestrator';
 import type { ToolHandler } from './ai-tools';
@@ -236,7 +237,7 @@ export interface AgentCallbacks {
   /** Reasoning/thinking token — displayed in a distinct style (collapsible, dimmed). */
   onReasoning?: (token: string) => void;
   /** Agent completed (or reached max iterations). */
-  onComplete: (fullText: string, experience?: ExperienceDraft) => void;
+  onComplete: (fullText: string, experience?: ExperienceDraft, paused?: boolean) => void;
   /** Unrecoverable error. */
   onError: (error: Error) => void;
 
@@ -507,6 +508,8 @@ export class ToolAgent {
     // Flush any pending injected messages to history first
     this.flushPendingMessages();
 
+    const nextContent = getSessionMeta(sessionId).resumingTask
+      ? resumeContent(this.messages, userMessage) : userMessage;
     // Remove all trailing orphaned user messages (from failed requests / injections)
     while (this.messages.length > 0 && this.messages[this.messages.length - 1].role === 'user') {
       this.messages.pop();
@@ -520,7 +523,7 @@ export class ToolAgent {
       }
       this.messages.push({ role: 'user', content: parts });
     } else {
-      this.messages.push({ role: 'user', content: userMessage });
+      this.messages.push({ role: 'user', content: nextContent });
     }
     trimHistory(this.messages);
 
@@ -1042,6 +1045,7 @@ export class ToolAgent {
         //    up-front, serially, because the UI can only prompt once at
         //    a time) ──
         const toolCtx = buildToolContext(sessionId);
+        toolCtx.resumingTask = meta.resumingTask;
         toolCtx.recordFileChange = meta.recordFileChange;
         toolCtx.memoryPaneNumber = meta.targetPaneNumber;
         toolCtx.memoryKey = meta.memoryKey;
@@ -1171,6 +1175,13 @@ export class ToolAgent {
             }
           }
           if (writtenSession) terminalsWritten.add(writtenSession);
+          // Resume never inherits silent approval for mutations. Deferred
+          // terminal submissions still need their live line checked in pass 2.
+          if (toolCtx.resumingTask && perm.kind === 'allow' && !recheckTerminal
+            && (!handler.isConcurrencySafe || args.sudo === true)
+            && !['todo_write', 'watch_terminal', 'wait_for_user_input'].includes(toolCall.function.name)) {
+            perm = { kind: 'ask' };
+          }
           if (perm.kind === 'deny') {
             decisions.set(toolCall.id, { kind: 'reject', message: perm.reason });
             continue;
@@ -1317,7 +1328,7 @@ export class ToolAgent {
                 this.toolRegistry.get('run_command'),
               );
               if (check.perm.kind === 'deny') return rejected(check.perm.reason);
-              if (check.perm.kind === 'ask') {
+              if (check.perm.kind === 'ask' || toolCtx.resumingTask) {
                 if (!callbacks.onConfirmRequired) {
                   return rejected('User confirmation required but no handler available.');
                 }
@@ -1606,7 +1617,7 @@ export class ToolAgent {
       return;
     }
     this.abortController = null;
-    callbacks.onComplete(summary);
+    callbacks.onComplete(summary, undefined, true);
     } finally {
       // No teardown needed for the persistent todo listener — it is
       // owned by the UI and lives across runs.

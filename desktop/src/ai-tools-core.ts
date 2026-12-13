@@ -62,6 +62,7 @@ export interface PaneInfo {
 }
 
 export interface ToolContext {
+  resumingTask?: boolean;
   recordFileChange?: import('./ai-file-undo').FileRecorder;
   memoryKey?: string;
   memoryRevision?: string;

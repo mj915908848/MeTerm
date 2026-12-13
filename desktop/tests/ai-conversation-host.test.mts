@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { hostsMatch, sshConversationHost, validHost } from '../src/ai-conversation-host.ts';
 import { bindLegacyHistory } from '../src/ai-conversation-binding-store.ts';
+import { trackRun } from '../src/ai-task-resume.ts';
 import * as historyStore from '../src/ai-chat-history-store.ts';
 
 /**
@@ -87,6 +88,7 @@ test('side history preview stays inline, preserves active task and returns to th
 test('cross-host and legacy restore only preview, never clear or overwrite active conversation', () => {
   let previews = 0;
   const ops = loadModule('ai-capsule-chat-ops.ts', {
+    './ai-task-resume': {}, './ai-task-resume-ui': {},
     './ai-chat-scroll': { installChatScrollFollow: () => {}, scrollChatToEnd: () => {} },
     './i18n': { t: (key: string) => key }, './themes': { loadSettings: () => ({}) },
     './terminal': { TerminalRegistry: {} }, './overlay-scrollbar': { createOverlayScrollbar: () => {} },
@@ -401,6 +403,7 @@ test('both inputs dispatch to the focused session and late completion preserves 
   const runs = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
   let target: any;
   const deps = {
+    supportsTaskResume: true, trackRun, showResume: noop, scrollChatToEnd: noop,
     allowConversationSend: () => true, focusedRunTarget: () => target, hostsMatch,
     loadSettings: () => ({}), resolveActiveModel: () => ({}), openChat: noop, announceHostNotes: noop,
     clearPendingImages: noop, clearPendingAttachments: noop, getSideSendButton: noop, updateSideSendButton: noop,
@@ -426,12 +429,16 @@ test('both inputs dispatch to the focused session and late completion preserves 
   assert.equal(injected, 1);
   instance.isStreaming = false;
   target = { ...target, sessionId: 'other', paneNumber: 3 };
-  assert.equal(send(instance, 'second', host), true);
+  assert.equal(send(instance, 'second', host, true), true);
+  assert.equal(instance.messages[1].continuesTask, true);
+  assert.equal(instance.messages[1].runStatus, 'active');
   assert.deepEqual(sessions, ['ssh', 'other']);
   runs[0].resolve();
   await runs[0].promise;
   assert.equal(instance.state.activeRunTargetPaneNumber, 3);
+  assert.equal(instance.state.resumingTask, true);
   runs[1].resolve();
   await runs[1].promise;
   assert.equal(instance.state.activeRunTargetPaneNumber, null);
+  assert.equal(instance.state.resumingTask, false);
 });
