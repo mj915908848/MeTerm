@@ -1,3 +1,4 @@
+import { requestProfile, profileAllows, followUpProfile, type ToolProfile } from './ai-tool-profile';
 // ─── AI Agent ─────────────────────────────────────────────────────
 // Terminal-aware AI agent with Tool Use + Agentic Loop.
 // Supports three trust levels (manual / semi-auto / full-auto) and
@@ -15,7 +16,7 @@ import {
   resolveActiveModel,
 } from './ai-provider';
 import {
-  ToolRegistry, buildToolContext, initializeTools, syncWebSearchTool,
+  ToolRegistry, buildToolContext, initializeTools, syncWebSearchTool, syncCommandHelpTool,
   TOKEN_BUDGET, injectShellHook,
   TodoState,
 } from './ai-tools';
@@ -25,7 +26,7 @@ import { loadSettings } from './themes';
 import {
   gatherContext, buildSystemPrompt, fixCodeBlocks,
 } from './ai-agent-context';
-import { supportsHostMemory } from './app-state';
+import { supportsHostMemory, supportsToolProfiles } from './app-state';
 import { hostNotesKey } from './ai-host-notes';
 import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
 import { createHistorySearchTool } from './ai-tools-history';
@@ -529,7 +530,10 @@ export class ToolAgent {
     }
     void hooks.emitUserPromptSubmit({ sessionId, prompt: userMessage });
 
-    this.runLoop(sessionId, callbacks, supportsHostMemory && userMessage.startsWith(DIAGNOSIS)).catch((e) => {
+    const profile = supportsToolProfiles && !images?.length && !this.pendingAttachments.length
+      && !getSessionMeta(sessionId).resumingTask && !this.todoState.get().some(it => it.status === 'in_progress')
+      ? requestProfile(userMessage) : 'full';
+    this.runLoop(sessionId, callbacks, supportsHostMemory && userMessage.startsWith(DIAGNOSIS), profile).catch((e) => {
       callbacks.onError(e instanceof Error ? e : new Error(String(e)));
     });
   }
@@ -662,6 +666,7 @@ export class ToolAgent {
     sessionId: string,
     callbacks: AgentCallbacks,
     diagnosis = false,
+    profile: ToolProfile = 'full',
     guard = new ToolRunGuard(),
   ): Promise<void> {
     this.runUsage = null;
@@ -716,6 +721,7 @@ export class ToolAgent {
 
     // Sync web_search tool with current settings (user may have toggled SearXNG)
     syncWebSearchTool(this.toolRegistry);
+    syncCommandHelpTool(this.toolRegistry);
     const runMeta = getSessionMeta(sessionId);
     const historyScope = runMeta.historyScope?.();
     const targetIsCurrent = runMeta.isTargetCurrent ?? (() => true);
@@ -730,26 +736,25 @@ export class ToolAgent {
 
     // Build tool specs only when tools are supported
     const useTools = this.toolsSupported;
-    const allowed = (name: string) => !diagnosis || diagnosisToolAllowed(name, !!historyScope && useTools);
-    const toolSpecs: ToolSpec[] = useTools
-      ? this.toolRegistry.getDefinitions().filter(d => allowed(d.name)).map((d) => ({
-          name: d.name,
-          description: d.description,
-          parameters: d.parameters as Record<string, unknown>,
-        }))
+    if (!diagnosis && supportsToolProfiles && effectivePermissionMode(settings) === 'plan') profile = 'plan';
+    const selectTools = (): ToolSpec[] => useTools
+      ? this.toolRegistry.getDefinitions().filter(d => diagnosis
+        ? diagnosisToolAllowed(d.name, !!historyScope)
+        : profileAllows(profile, d.name, this.toolRegistry.get(d.name)))
       : [];
+    let toolSpecs = selectTools();
+    const allowed = (name: string) => toolSpecs.some(tool => tool.name === name);
 
-    // Inject shell integration hook on first tool-enabled interaction (synchronous, non-blocking).
-    if (useTools && !diagnosis) {
+    const prepareTerminal = () => {
+      if (!allowed('run_command')) return;
       const mt = TerminalRegistry.get(sessionId);
-      if (mt && !mt.shellState.hookInjected) {
-        injectShellHook(sessionId);
-      }
-    }
+      if (mt && !mt.shellState.hookInjected) injectShellHook(sessionId);
+    };
+    prepareTerminal();
 
     // Remote OS for the pane list in the system prompt, looked up once per
     // session over SFTP (bounded wait, so a slow host cannot stall the run).
-    if (!diagnosis) await Promise.all(
+    if (!diagnosis && profile !== 'explain') await Promise.all(
       buildToolContext(sessionId).panes
         .filter((pane) => pane.isSSH)
         .map((pane) => ensureRemoteOs(pane.sessionId)),
@@ -757,7 +762,7 @@ export class ToolAgent {
 
     // Sent on every call besides the history, so it counts against the
     // compaction threshold too.
-    const toolSpecTokens = toolSpecs.length > 0 ? estimateTextTokens(JSON.stringify(toolSpecs)) : 0;
+    let toolSpecTokens = toolSpecs.length > 0 ? estimateTextTokens(JSON.stringify(toolSpecs)) : 0;
 
     let iteration = 0;
     let consecutiveErrors = 0;
@@ -785,6 +790,13 @@ export class ToolAgent {
       }
       iteration++;
 
+      // A follow-up can change the task. Keep explicit mode constraints.
+      if (this.pendingUserMessages.length && !diagnosis && followUpProfile(profile) !== profile) {
+        profile = followUpProfile(profile);
+        toolSpecs = selectTools();
+        toolSpecTokens = estimateTextTokens(JSON.stringify(toolSpecs));
+        prepareTerminal();
+      }
       // Flush any user messages injected during previous iteration
       this.flushPendingMessages();
 
@@ -896,14 +908,14 @@ export class ToolAgent {
       // — the next iteration will see an empty list for them.
       if (stopIfTargetChanged()) return;
       const meta = runMeta;
-      const closureNotices = diagnosis ? [] : meta.consumeClosureNotices();
+      const closureNotices = diagnosis || profile === 'explain' ? [] : meta.consumeClosureNotices();
       const ctx = gatherContext(sessionId, contextLines, {
         targetPaneNumber: meta.targetPaneNumber,
-        closureNotices, diagnosis,
+        closureNotices, diagnosis: diagnosis || profile === 'explain',
       });
       const hasTools = useTools && toolSpecs.length > 0;
       const systemPrompt = buildSystemPrompt(ctx, hasTools, {
-        diagnosis,
+        diagnosis, profile,
         memoryKey: meta.memoryKey,
         // A plan finished in an earlier request is history, not context for
         // this one; the board keeps showing it, the prompt drops it.
@@ -927,7 +939,7 @@ export class ToolAgent {
       });
 
       const target = ctx.panes.find(p => p.paneNumber === meta.targetPaneNumber);
-      const lessonTarget = !diagnosis && hasTools && supportsHostMemory && !mixedTargets && target && meta.memoryKey
+      const lessonTarget = !diagnosis && profile === 'full' && hasTools && supportsHostMemory && !mixedTargets && target && meta.memoryKey
         && target.sessionId === evidenceSession && hostNotesKey(target.isSSH, target.serverInfo) === meta.memoryKey
         && evidence.canSuggest(selfCheck.unverifiedChange) && !stepsLeftAfterReply(this.todoState.get()).length
         && suggestionsEnabled() ? { key: meta.memoryKey, sessionId: target.sessionId } : undefined;
@@ -1003,7 +1015,7 @@ export class ToolAgent {
 
           // One self-check pass when the plan is unfinished or the last
           // change was never verified (see ai-self-check.ts).
-          const checkNote = !diagnosis && useTools
+          const checkNote = !diagnosis && profile !== 'explain' && useTools
             ? selfCheckNote(selfCheck, stepsLeftAfterReply(this.todoState.get()), fixed, iteration < maxIterations - 1)
             : null;
           if (checkNote) {
@@ -1088,6 +1100,11 @@ export class ToolAgent {
             return;
           }
 
+          if (!allowed(toolCall.function.name)) {
+            callbacks.onToolCall?.(toolCall.function.name, {});
+            decisions.set(toolCall.id, { kind: 'reject', message: 'Tool unavailable for this task. Use only the supplied tools and respect the task limits.' });
+            continue;
+          }
           const handler = this.toolRegistry.get(toolCall.function.name);
           if (!handler) {
             decisions.set(toolCall.id, {
@@ -1141,6 +1158,13 @@ export class ToolAgent {
               decisions.set(toolCall.id, { kind: 'reject', message: invalidReplacement });
               continue;
             }
+          }
+
+          if (profile === 'inspect' && toolCall.function.name === 'run_command'
+            && commandLooksMutating(String(args.command))) {
+            callbacks.onToolCall?.(toolCall.function.name, args);
+            decisions.set(toolCall.id, { kind: 'reject', message: 'Inspection only. Choose a read-only check.' });
+            continue;
           }
 
           // Notify UI about this tool call (for card rendering).
@@ -1370,6 +1394,10 @@ export class ToolAgent {
             const resolved = terminalSessionFor(toolCtx, decision.args);
             if (!resolved && decision.args.pane != null) return rejected('Requested pane is unavailable. Ask for a new target.');
             const session = resolved ?? sessionId;
+            if (profile === 'inspect' && toolCall.function.name === 'run_command'
+              && commandLooksMutating(String(decision.args.command))) {
+              return rejected('The request is for inspection only. Choose a read-only check.');
+            }
             const out = await guard.execute(handler, decision.args, toolCtx, session, iteration);
             if (out.uncertain) uncertainTool = toolCall.function.name;
             // Confirmation is the read/write classifier, but it also asks for
@@ -1494,7 +1522,7 @@ export class ToolAgent {
           );
           this.abortController = null;
           // Restart loop — user message is still in this.messages
-          return this.runLoop(sessionId, callbacks, diagnosis, guard);
+          return this.runLoop(sessionId, callbacks, diagnosis, profile, guard);
         }
 
         // ── Context overflow → compress and retry ──
@@ -1605,7 +1633,7 @@ export class ToolAgent {
     this.todoState.interrupt();
     if (stopIfTargetChanged()) return;
     const summary = await this.summarizeAtStepLimit(
-      sessionId, contextLines, providerConfig, useTools ? toolSpecs : [], callbacks, diagnosis,
+      sessionId, contextLines, providerConfig, useTools ? toolSpecs : [], callbacks, diagnosis, profile,
     );
     if (this.aborted) {
       this.abortController = null;
@@ -1642,14 +1670,15 @@ export class ToolAgent {
     toolSpecs: ToolSpec[],
     callbacks: AgentCallbacks,
     diagnosis = false,
+    profile: ToolProfile = 'full',
   ): Promise<string> {
     const fallback = stepLimitNotice();
     if (this.aborted) return fallback;
     callbacks.onIterationStart?.();
     const meta = getSessionMeta(sessionId);
-    const ctx = gatherContext(sessionId, contextLines, { targetPaneNumber: meta.targetPaneNumber, diagnosis });
+    const ctx = gatherContext(sessionId, contextLines, { targetPaneNumber: meta.targetPaneNumber, diagnosis: diagnosis || profile === 'explain' });
     const systemPrompt = buildSystemPrompt(ctx, toolSpecs.length > 0, {
-      diagnosis,
+      diagnosis, profile,
       memoryKey: meta.memoryKey,
       todoBlock: this.todoState.renderForSystemPrompt(),
       contextLines,

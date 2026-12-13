@@ -59,7 +59,7 @@ function approvalHarness() {
   const preflight = find('ai-agent.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'preflightReadScopeConfirmation').getText();
   const resolveLocalToolPath = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolveLocalToolPath').getText().replace(/^export\s+/, '');
   const resolvePaneTarget = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolvePaneTarget').getText().replace(/^export\s+/, '');
-  const body = `async check(response,callbacks) { const sessionId='test', iteration=1, permMode=this.mode ?? 'acceptSafe', permRules=[], decisions=new Map(), terminalsWritten=new Set(); const toolCtx={resumingTask:this.resumingTask,abortSignal:this.abortController.signal, sessionId, cwd:'/workspace', isSSH:false, panes:[{isDefaultTarget:true, cwd:'/workspace', isSSH:false}]}; ${loop.getText()} ${after.getText()} return decisions; }`;
+  const body = `async check(response,callbacks) { const profile=this.profile ?? 'full', commandLooksMutating=this.mutates, allowed=this.allowed ?? (()=>true), sessionId='test', iteration=1, permMode=this.mode ?? 'acceptSafe', permRules=[], decisions=new Map(), terminalsWritten=new Set(); const toolCtx={resumingTask:this.resumingTask,abortSignal:this.abortController.signal, sessionId, cwd:'/workspace', isSSH:false, panes:[{isDefaultTarget:true, cwd:'/workspace', isSSH:false}]}; ${loop.getText()} ${after.getText()} return decisions; }`;
   let preflightCalls = 0;
   const Agent = new Function('validateToolArguments', 'hooks', 'SCOPED_READ_TOOLS', 'invoke', 'decidePermission', 'requiresReadScopeConfirmation', 'abortableOperation',
     'TERMINAL_INPUT_TOOLS', 'TERMINAL_WRITE_TOOLS', 'terminalSessionFor', 'checkTerminalInput', 'terminalConfirmArgs', 'parseToolArguments',
@@ -165,4 +165,28 @@ test('a missing write payload is rejected before permission prompts', async () =
   });
   assert.equal(decisions.get('bad').kind, 'reject');
   assert.match(decisions.get('bad').message, /content/);
+});
+
+test('a provider cannot dispatch a tool omitted from the request even in bypass mode', async () => {
+  const { agent } = approvalHarness();
+  agent.mode = 'bypass';
+  agent.allowed = (name: string) => name === 'read_file';
+  const toolCalls = [{ id: 'unexpected', function: { name: 'write_file', arguments: '{"path":"x","content":"data"}' } }];
+  const decisions = await agent.check({ toolCalls }, {
+    onConfirmRequired: () => assert.fail('unavailable tools cannot request approval'),
+  });
+  assert.equal(decisions.get('unexpected').kind, 'reject');
+  assert.match(decisions.get('unexpected').message, /unavailable/);
+});
+
+test('inspection rejects known changes before a permission prompt', async () => {
+  const { agent } = approvalHarness();
+  agent.profile = 'inspect';
+  agent.mutates = (command: string) => command === 'touch example';
+  const toolCalls = [{ id: 'change', function: { name: 'run_command', arguments: '{"command":"touch example"}' } }];
+  const decisions = await agent.check({ toolCalls }, {
+    onConfirmRequired: () => assert.fail('inspection should not ask to approve a change'),
+  });
+  assert.equal(decisions.get('change').kind, 'reject');
+  assert.match(decisions.get('change').message, /Inspection/);
 });

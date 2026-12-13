@@ -1,3 +1,4 @@
+import type { ToolProfile } from './ai-tool-profile';
 // ─── AI Agent: Terminal Context & System Prompt ────────────────
 // Helpers to gather the current terminal context (output, CWD, SSH
 // info) and build the agent's system prompt from it.
@@ -329,11 +330,27 @@ export interface SystemPrompt {
   stablePrefixChars: number;
 }
 
+const scopedInstructions = {
+  plan: 'Plan mode. Inspect only with the supplied read tools. Propose ordered steps, risks and verification. Do not run commands or change anything.',
+  files: 'Read the requested file with read_file, using offset and limit for long files. Use directory or search tools only to locate relevant evidence. Cite paths and lines. Do not change files or run commands.',
+  inspect: 'Inspect only. Prefer existing pane evidence and structured file reads. Use run_command only for bounded, non-interactive, read-only checks. Never change configuration, restart services or submit input. Observe running commands with watch_terminal. For secrets use wait_for_user_input. Waiting, unknown exit status and timeouts do not establish success. Report evidence, uncertainty and suggested next steps.',
+};
+
+function scopedPrompt(profile: keyof typeof scopedInstructions, language: string): string {
+  return [
+    scopedInstructions[profile],
+    'Use only authorized targets. Respect refusals and permission boundaries. Never bypass security controls, expose secrets or ask for credentials in chat. Stop if the requested pane is unavailable.',
+    'Use only supplied tools. If evidence is missing, state the limitation. Never claim an action succeeded without evidence. For multi-step work keep todo_write current.',
+    language,
+  ].join('\n');
+}
+
 export function buildSystemPrompt(
   ctx: TerminalContext,
   hasTools: boolean,
   opts?: {
     memoryKey?: string;
+    profile?: ToolProfile;
     diagnosis?: boolean;
     todoBlock?: string;
     attachmentsBlock?: string;
@@ -366,6 +383,16 @@ export function buildSystemPrompt(
       : ' Do not call tools. Give your assessment now.';
     return { text: instruction + history + personal + notes.text, stablePrefixChars: instruction.length };
   }
+  const profile = opts?.profile ?? 'full';
+  if (profile === 'explain') {
+    const stable = [
+      'You are MeAgent. Explain the concept directly and concisely. Never claim to have inspected the user’s machine. Do not request or share credentials.',
+      UNTRUSTED_DATA_RULE,
+      hasTools ? 'Use supplied reference tools only when needed. Respect refusals. Never send private information in a query.' : 'Answer without tools.',
+      langInstr,
+    ].join('\n');
+    return { text: stable + personal + (opts?.stepLimitReached ? '\nNo more tools. Answer now.' : ''), stablePrefixChars: stable.length };
+  }
   const topology = renderTopologySection(
     ctx,
     opts?.contextLines ?? TOKEN_BUDGET.defaultContextLines,
@@ -381,7 +408,9 @@ export function buildSystemPrompt(
   // feed into upload_file / read_file / run_command.
   const attachmentsBlock = opts?.attachmentsBlock ?? '';
 
-  const toolInstructions = hasTools
+  const toolInstructions = hasTools && profile !== 'full'
+    ? scopedPrompt(profile, langInstr)
+    : hasTools
     ? `Instructions:
 1. HOW A TASK GOES — understand what the user wants (check the pane context first), look before you change anything, plan when the task has several steps, change one thing at a time, verify the result, then report.
 2. PLANNING — for a request with MORE than ~3 distinct steps that change things or depend on each other (deployments, environment setup, end-to-end debugging, multi-file changes), your FIRST tool call MUST be \`todo_write\` with the plan; keep exactly one item in_progress and mark each item completed as soon as it is done — the user follows your progress on the plan, so never tick everything off at the end. The todo_write update can go in the same round as your next command. The plan is shown in this context every iteration. Skip it for shorter requests and for look-only checks, even ones that name several areas. Keep a plan as short as the work.
