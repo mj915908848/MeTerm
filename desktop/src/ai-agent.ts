@@ -40,6 +40,7 @@ import { buildRestoredMessages } from './ai-agent-restore';
 import type { ConvEntry } from './ai-capsule-types';
 import { type AgentEvent } from './ai-agent-events';
 import { runAgentAsGenerator, type ImageAttachment } from './ai-agent-run';
+import { executeTool } from './ai-tool-execution';
 import { runTools, type ToolExecResult } from './ai-tool-orchestrator';
 import type { ToolHandler } from './ai-tools';
 import { invoke } from '@tauri-apps/api/core';
@@ -61,7 +62,7 @@ import {
   type PermissionRule,
 } from './ai-permission-rules';
 import { classifyTerminalInput, type TerminalSubmit } from './ai-terminal-submit';
-import { emptyReplyNotice, outputTruncatedNotice, stepLimitNotice, targetChangedNotice } from './ai-tool-i18n';
+import { emptyReplyNotice, outputTruncatedNotice, stepLimitNotice, uncertainToolNotice, targetChangedNotice } from './ai-tool-i18n';
 import {
   commandLooksMutating, newSelfCheckState, noteToolCall, resultLooksFailed, selfCheckNote, stepsLeftAfterReply,
 } from './ai-self-check';
@@ -1286,6 +1287,7 @@ export class ToolAgent {
 
         // Pass 2: run the approved tool calls through the orchestrator.
         // Rejected calls get a synthetic result without touching any handler.
+        let uncertainTool = '';
         const results: ToolExecResult[] = await runTools(
           response.toolCalls,
           (name) => this.toolRegistry.get(name),
@@ -1336,7 +1338,8 @@ export class ToolAgent {
               else evidenceSession = sid;
             }
             const started = Date.now();
-            const out = await this.safeExecute(handler as ToolHandler, decision.args, toolCtx, toolCall.function.name);
+            const out = await executeTool(handler as ToolHandler, decision.args, toolCtx);
+            if (out.uncertain) uncertainTool = toolCall.function.name;
             // Confirmation is the read/write classifier, but it also asks for
             // compound or sudo read-only commands, so look at the command too.
             const changes = (handler as ToolHandler).requiresConfirm(decision.args)
@@ -1385,7 +1388,8 @@ export class ToolAgent {
             });
             return out;
           },
-          () => this.aborted,
+          () => this.aborted || !!uncertainTool,
+          () => uncertainTool ? 'Skipped because a previous tool has an unknown outcome.' : 'Execution aborted by user',
         );
 
         let terminalInterrupted = false;
@@ -1442,6 +1446,11 @@ export class ToolAgent {
         if (this.aborted) {
           this.abortController = null;
           callbacks.onAborted?.(iteration);
+          return;
+        }
+        if (uncertainTool) {
+          this.abortController = null;
+          callbacks.onError(new Error(uncertainToolNotice(uncertainTool)));
           return;
         }
         if (tooManyToolErrors) {
@@ -1608,48 +1617,6 @@ export class ToolAgent {
       // reference them by path if the user explicitly mentions them
       // again in a later turn.
       this.pendingAttachments = [];
-    }
-  }
-
-  // ─── safeExecute: single tool handler wrapper ─────────────
-
-  /**
-   * Execute a tool handler with an error boundary + soft timeout.
-   *
-   * Most tools are capped at 60s to guard against a hung promise in a
-   * buggy provider. A small set of "long wait" tools manage their
-   * OWN deadline (wait_for_user_input can wait up to 30 minutes; the
-   * run_command/watch_terminal paths accept a caller-supplied timeout
-   * and enforce it internally). For those we skip the 60s cap —
-   * otherwise the outer timeout would race the tool's own deadline
-   * and report "Tool execution timed out (60s)" in the middle of a
-   * legitimate password entry.
-   */
-  private async safeExecute(
-    handler: ToolHandler,
-    args: Record<string, unknown>,
-    ctx: ReturnType<typeof buildToolContext>,
-    toolName?: string,
-  ): Promise<{ result: string | import('./ai-tools-core').ToolOutputWithImages; isError: boolean }> {
-    try {
-      // Tools that manage their own (longer) timeouts internally.
-      const selfManagedTimeout = toolName === 'wait_for_user_input'
-        || toolName === 'search_history' // user may take time to inspect excerpts
-        || toolName === 'watch_terminal'
-        || toolName === 'run_command'
-        || toolName === 'upload_file'
-        || toolName === 'download_file';
-      if (selfManagedTimeout) {
-        const result = await handler.execute(args, ctx);
-        return { result, isError: false };
-      }
-      const toolTimeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Tool execution timed out (60s)')), 60_000),
-      );
-      const result = await Promise.race([handler.execute(args, ctx), toolTimeout]);
-      return { result, isError: false };
-    } catch (e) {
-      return { result: (e as Error).message, isError: true };
     }
   }
 

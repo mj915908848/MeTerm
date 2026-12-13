@@ -165,3 +165,9 @@ export function targetChangedNotice(): string {
     ? '原终端会话或对话已变更，任务已停止。请确认目标后重新发送。'
     : 'Task stopped because the original terminal session or conversation changed. Check the target and send again.';
 }
+
+export function uncertainToolNotice(tool: string): string {
+  return getLanguage() === 'zh'
+    ? `${tool} 的执行结果未知，已停止后续操作。请先检查实际状态，再决定是否重试。`
+    : `Stopped because the outcome of ${tool} is unknown. Check the actual state before retrying.`;
+}

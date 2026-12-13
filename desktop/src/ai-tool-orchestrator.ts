@@ -169,6 +169,7 @@ export async function runTools(
   handlerOf: (name: string) => ToolHandler | undefined,
   executeOne: ExecuteOneFn,
   shouldAbort: () => boolean,
+  stopReason = () => 'Execution aborted by user',
 ): Promise<ToolExecResult[]> {
   const batches = partitionToolCalls(toolCalls, handlerOf);
   const results: ToolExecResult[] = [];
@@ -186,7 +187,7 @@ export async function runTools(
     results.push({
       callId: call.id,
       toolName: call.function.name,
-      result: 'Execution aborted by user',
+      result: stopReason(),
       isError: true,
     });
   }
