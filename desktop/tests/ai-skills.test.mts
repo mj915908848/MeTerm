@@ -1,3 +1,4 @@
+import * as diagnosis from '../src/ai-diagnosis.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -60,17 +61,17 @@ class El {
 }
 
 const compile = (source: string) => ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
-function dialogFor(windows: boolean, mac: boolean, send?: (text: string) => boolean) {
+function dialogFor(windows: boolean, mac: boolean, send?: (text: string) => boolean, read?: () => string) {
   const body = new El();
   const mod: any = {};
   const deps: Record<string, unknown> = {
-    './i18n': { getLanguage: () => 'en' }, './ai-skills': skills,
+    './ai-diagnosis': diagnosis, './i18n': { getLanguage: () => 'en' }, './ai-skills': skills,
     './app-state': { isMacPlatform: mac, isWindowsPlatform: windows }, './styles/ai-skills.css': {},
   };
   const code = readFileSync(new URL('../src/ai-skills-dialog.ts', import.meta.url), 'utf8');
   new Function('exports', 'require', 'document', compile(code))(mod, (name: string) => deps[name],
     { body, createElement: () => new El(), querySelector: () => null });
-  mod.openSkills(send ? { label: 'host', send } : undefined);
+  mod.openSkills(send ? { label: 'host', send, diagnosis: read } : undefined);
   return body.children[0];
 }
 
@@ -143,4 +144,25 @@ test('templates modified in a different window cannot be sent from an outdated p
   dialog.children[2].children.at(-1)!.children[1].onclick!();
   assert.equal(dialog.open, true);
   assert.match(dialog.children[3].textContent, /changed elsewhere/);
+});
+
+test('diagnosis only reads on demand and sends the exact reviewed preview', t => {
+  local(t);
+  let reads = 0;
+  const sent: string[] = [];
+  const dialog = dialogFor(true, false, text => { sent.push(text); return true; }, () => { reads++; return 'old log'; });
+  const panel = dialog.children[2];
+  assert.equal(reads, 0);
+  panel.children[1].onclick!();
+  assert.equal(reads, 1);
+  const [, evidence, , preview, footer] = panel.children;
+  assert.equal(evidence.value, 'old log');
+  evidence.value = 'manual log\npassword=abcxyz';
+  evidence.oninput!();
+  assert.match(preview.textContent, /manual log/);
+  assert.doesNotMatch(preview.textContent, /old log|abcxyz/);
+  assert.deepEqual(sent, []);
+  footer.children[2].onclick!();
+  assert.deepEqual(sent, [preview.textContent]);
+  assert.ok(sent[0].startsWith(diagnosis.DIAGNOSIS));
 });

@@ -1,3 +1,4 @@
+import * as diagnosis from '../src/ai-diagnosis.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -74,7 +75,7 @@ test('resume requires a live matching target before and after confirmation and n
     './ai-conversation-host': { hostsMatch },
     './ai-conversation-host-ui': { focusedRunTarget: () => target, conversationHostLabel: () => 'local' },
     './app-state': { isMacPlatform: true },
-    './i18n': { getLanguage: () => 'en' },
+    './ai-diagnosis': diagnosis, './i18n': { getLanguage: () => 'en' },
     '@tauri-apps/plugin-dialog': { confirm: () => confirm() },
   };
   const source = readFileSync(new URL('../src/ai-task-resume-ui.ts', import.meta.url), 'utf8');
@@ -98,6 +99,9 @@ test('resume requires a live matching target before and after confirmation and n
   await Promise.all([button.onclick!(), button.onclick!()]);
   assert.equal(sent.length, 1);
   assert.match(sent[0], /do not replay/);
+  instance.messages[0].content = diagnosis.diagnosisRequest('offline', false);
+  await button.onclick!();
+  assert.ok(sent[1].startsWith(diagnosis.DIAGNOSIS));
 });
 
 test('repeated pauses count unresolved operations across continuations only', () => {

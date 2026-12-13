@@ -97,6 +97,15 @@ test('chat and Agent prompts refresh per request, keeping preferences outside th
   assert.equal(JSON.parse(matching.memoryRevision!).updatedAt, 1);
   assert.match(matching.text, /saved fact/);
   assert.doesNotMatch(matching.text, /private-metadata/);
+  const raw = { ...ctx, recentOutput: 'raw-secret', panes: [{ recentOutput: 'raw-secret', lastCommand: { output: 'hidden' } }] };
+  const diagnostic = mod.buildSystemPrompt(raw as any, true, {
+    memoryKey: 'local', diagnosis: true, attachmentsBlock: 'queued-file', todoBlock: 'previous-plan',
+  });
+  assert.match(diagnostic.text, /saved fact/);
+  assert.match(diagnostic.text, /search_history/);
+  assert.doesNotMatch(diagnostic.text, /raw-secret|hidden|queued-file|previous-plan|private-metadata/);
+  const summary = mod.buildSystemPrompt(raw as any, true, { diagnosis: true, stepLimitReached: true });
+  assert.doesNotMatch(summary.text, /raw-secret|hidden|search_history|saved fact/);
   platform.supportsHostMemory = false;
   assert.doesNotMatch(mod.buildSystemPrompt(ctx, true).text, /MyWorkflowHint/);
   platform.supportsHostMemory = true;

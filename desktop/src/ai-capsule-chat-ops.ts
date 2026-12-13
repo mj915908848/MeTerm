@@ -2,6 +2,7 @@
 // Create / open / minimize / close the chat panel, plus conversation
 // restoration and "send to LLM" logic. Extracted from ai-capsule.ts.
 
+import { terminalFailure } from './ai-diagnosis';
 import { openSkills, supportsSkills } from './ai-skills-dialog';
 import { showResume, supportsTaskResume } from './ai-task-resume-ui';
 import { trackRun } from './ai-task-resume';
@@ -301,6 +302,7 @@ export function createChatPanel(
       const id = initial.currentConversationId;
       const zh = getLanguage() === 'zh';
       openSkills(target ? {
+        diagnosis: () => terminalFailure(TerminalRegistry.get(target.sessionId), zh),
         label: conversationHostLabel(target.host) + (zh ? ' · 窗格 ' : ' · Pane ') + target.paneNumber,
         send(prompt) {
           const active = currentInstance();

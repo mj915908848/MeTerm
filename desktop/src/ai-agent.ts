@@ -40,6 +40,7 @@ import { buildRestoredMessages } from './ai-agent-restore';
 import type { ConvEntry } from './ai-capsule-types';
 import { type AgentEvent } from './ai-agent-events';
 import { runAgentAsGenerator, type ImageAttachment } from './ai-agent-run';
+import { DIAGNOSIS, diagnosisToolAllowed } from './ai-diagnosis';
 import { resumeContent } from './ai-task-resume';
 import { executeTool } from './ai-tool-execution';
 import { runTools, type ToolExecResult } from './ai-tool-orchestrator';
@@ -63,7 +64,7 @@ import {
   type PermissionRule,
 } from './ai-permission-rules';
 import { classifyTerminalInput, type TerminalSubmit } from './ai-terminal-submit';
-import { emptyReplyNotice, outputTruncatedNotice, stepLimitNotice, uncertainToolNotice, targetChangedNotice } from './ai-tool-i18n';
+import { diagnosisBlockedNotice, emptyReplyNotice, outputTruncatedNotice, stepLimitNotice, uncertainToolNotice, targetChangedNotice } from './ai-tool-i18n';
 import {
   commandLooksMutating, newSelfCheckState, noteToolCall, resultLooksFailed, selfCheckNote, stepsLeftAfterReply,
 } from './ai-self-check';
@@ -542,7 +543,7 @@ export class ToolAgent {
     }
     void hooks.emitUserPromptSubmit({ sessionId, prompt: userMessage });
 
-    this.runLoop(sessionId, callbacks).catch((e) => {
+    this.runLoop(sessionId, callbacks, supportsHostMemory && userMessage.startsWith(DIAGNOSIS)).catch((e) => {
       callbacks.onError(e instanceof Error ? e : new Error(String(e)));
     });
   }
@@ -675,6 +676,7 @@ export class ToolAgent {
   private async runLoop(
     sessionId: string,
     callbacks: AgentCallbacks,
+    diagnosis = false,
   ): Promise<void> {
     this.runUsage = null;
     const settings = loadSettings();
@@ -742,8 +744,9 @@ export class ToolAgent {
 
     // Build tool specs only when tools are supported
     const useTools = this.toolsSupported;
+    const allowed = (name: string) => !diagnosis || diagnosisToolAllowed(name, !!historyScope && useTools);
     const toolSpecs: ToolSpec[] = useTools
-      ? this.toolRegistry.getDefinitions().map((d) => ({
+      ? this.toolRegistry.getDefinitions().filter(d => allowed(d.name)).map((d) => ({
           name: d.name,
           description: d.description,
           parameters: d.parameters as Record<string, unknown>,
@@ -751,7 +754,7 @@ export class ToolAgent {
       : [];
 
     // Inject shell integration hook on first tool-enabled interaction (synchronous, non-blocking).
-    if (useTools) {
+    if (useTools && !diagnosis) {
       const mt = TerminalRegistry.get(sessionId);
       if (mt && !mt.shellState.hookInjected) {
         injectShellHook(sessionId);
@@ -760,7 +763,7 @@ export class ToolAgent {
 
     // Remote OS for the pane list in the system prompt, looked up once per
     // session over SFTP (bounded wait, so a slow host cannot stall the run).
-    await Promise.all(
+    if (!diagnosis) await Promise.all(
       buildToolContext(sessionId).panes
         .filter((pane) => pane.isSSH)
         .map((pane) => ensureRemoteOs(pane.sessionId)),
@@ -907,13 +910,14 @@ export class ToolAgent {
       // — the next iteration will see an empty list for them.
       if (stopIfTargetChanged()) return;
       const meta = runMeta;
-      const closureNotices = meta.consumeClosureNotices();
+      const closureNotices = diagnosis ? [] : meta.consumeClosureNotices();
       const ctx = gatherContext(sessionId, contextLines, {
         targetPaneNumber: meta.targetPaneNumber,
-        closureNotices,
+        closureNotices, diagnosis,
       });
       const hasTools = useTools && toolSpecs.length > 0;
       const systemPrompt = buildSystemPrompt(ctx, hasTools, {
+        diagnosis,
         memoryKey: meta.memoryKey,
         // A plan finished in an earlier request is history, not context for
         // this one; the board keeps showing it, the prompt drops it.
@@ -937,7 +941,7 @@ export class ToolAgent {
       });
 
       const target = ctx.panes.find(p => p.paneNumber === meta.targetPaneNumber);
-      const lessonTarget = hasTools && supportsHostMemory && !mixedTargets && target && meta.memoryKey
+      const lessonTarget = !diagnosis && hasTools && supportsHostMemory && !mixedTargets && target && meta.memoryKey
         && target.sessionId === evidenceSession && hostNotesKey(target.isSSH, target.serverInfo) === meta.memoryKey
         && evidence.canSuggest(selfCheck.unverifiedChange) && !stepsLeftAfterReply(this.todoState.get()).length
         && suggestionsEnabled() ? { key: meta.memoryKey, sessionId: target.sessionId } : undefined;
@@ -979,6 +983,14 @@ export class ToolAgent {
 
         if (stopIfTargetChanged()) return;
 
+        // Providers may return calls outside their declared tool list.
+        // Reject the entire response before recording or dispatching any call.
+        if (diagnosis && response.toolCalls?.some(call => !allowed(call.function.name))) {
+          this.abortController = null;
+          callbacks.onError(new Error(diagnosisBlockedNotice()));
+          return;
+        }
+
         // ── No tool calls → fix code blocks, then done ──
         // Only the tool-less prompt asks for one command per bash block;
         // an agent report may hold heredocs, loops or config snippets, which
@@ -1005,7 +1017,7 @@ export class ToolAgent {
 
           // One self-check pass when the plan is unfinished or the last
           // change was never verified (see ai-self-check.ts).
-          const checkNote = useTools
+          const checkNote = !diagnosis && useTools
             ? selfCheckNote(selfCheck, stepsLeftAfterReply(this.todoState.get()), fixed, iteration < maxIterations - 1)
             : null;
           if (checkNote) {
@@ -1016,7 +1028,7 @@ export class ToolAgent {
           }
 
           if (!fixed.trim()) callbacks.onDegraded?.(emptyReplyNotice());
-          this.todoState.settleAfterReply();
+          if (!diagnosis) this.todoState.settleAfterReply();
           this.abortController = null;
           const draft = lessonTarget && lesson && !response.truncated && suggestionsEnabled()
             ? { ...lessonTarget, text: lesson } : undefined;
@@ -1498,7 +1510,7 @@ export class ToolAgent {
           );
           this.abortController = null;
           // Restart loop — user message is still in this.messages
-          return this.runLoop(sessionId, callbacks);
+          return this.runLoop(sessionId, callbacks, diagnosis);
         }
 
         // ── Context overflow → compress and retry ──
@@ -1609,7 +1621,7 @@ export class ToolAgent {
     this.todoState.interrupt();
     if (stopIfTargetChanged()) return;
     const summary = await this.summarizeAtStepLimit(
-      sessionId, contextLines, providerConfig, useTools ? toolSpecs : [], callbacks,
+      sessionId, contextLines, providerConfig, useTools ? toolSpecs : [], callbacks, diagnosis,
     );
     if (this.aborted) {
       this.abortController = null;
@@ -1645,13 +1657,15 @@ export class ToolAgent {
     providerConfig: AIProviderConfig,
     toolSpecs: ToolSpec[],
     callbacks: AgentCallbacks,
+    diagnosis = false,
   ): Promise<string> {
     const fallback = stepLimitNotice();
     if (this.aborted) return fallback;
     callbacks.onIterationStart?.();
     const meta = getSessionMeta(sessionId);
-    const ctx = gatherContext(sessionId, contextLines, { targetPaneNumber: meta.targetPaneNumber });
+    const ctx = gatherContext(sessionId, contextLines, { targetPaneNumber: meta.targetPaneNumber, diagnosis });
     const systemPrompt = buildSystemPrompt(ctx, toolSpecs.length > 0, {
+      diagnosis,
       memoryKey: meta.memoryKey,
       todoBlock: this.todoState.renderForSystemPrompt(),
       contextLines,
