@@ -45,7 +45,7 @@ export function createHostNotesButton(currentSessionId: () => string): HTMLButto
   btn.innerHTML = NOTES_ICON_SVG;
 
   let popover: HTMLDivElement | null = null;
-  let editor: (HTMLDivElement & { save: () => void }) | null = null;
+  let editor: (HTMLDivElement & { save: () => boolean | void }) | null = null;
 
   const refreshDot = () => {
     const key = hostNotesKeyForSession(currentSessionId());
@@ -53,7 +53,7 @@ export function createHostNotesButton(currentSessionId: () => string): HTMLButto
   };
 
   const close = () => {
-    editor?.save();
+    if (editor?.save() === false) return false;
     popover?.remove();
     popover = null;
     editor = null;
@@ -79,6 +79,8 @@ export function createHostNotesButton(currentSessionId: () => string): HTMLButto
     const rect = anchor.getBoundingClientRect();
     popover = document.createElement('div');
     popover.className = 'ai-host-notes-popover';
+    popover.style.maxHeight = Math.max(90, rect.top - 14) + 'px';
+    popover.style.overflowY = 'auto';
     popover.style.left = `${Math.max(8, rect.left)}px`;
     popover.style.width = `${Math.max(260, rect.width)}px`;
     popover.style.bottom = `${window.innerHeight - rect.top + 6}px`;
@@ -107,7 +109,7 @@ export function createHostNotesButton(currentSessionId: () => string): HTMLButto
     manage.className = 'ai-host-notes-link';
     manage.textContent = t('aiHostNotesManage');
     manage.onclick = () => {
-      close();
+      if (close() === false) return;
       void import('./view-manager').then((m) => m.openSettings('ai'));
     };
     head.append(label, manage);

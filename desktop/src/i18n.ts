@@ -312,6 +312,7 @@ export interface Translations {
   aiRecallConfirm: string;
   aiGroupHostNotes: string;
   aiHostNotesNone: string;
+  aiHostMemoryHint: string;
   aiHostNotesHint: string;
   aiHostNotesLocal: string;
   aiHostNotesDelete: string;
@@ -1158,6 +1159,7 @@ const translations: Record<Language, Translations> = {
     aiRecallConfirm: 'Send the following excerpts from {host} to the AI provider? Check for sensitive information first.',
     aiGroupHostNotes: 'Host Notes',
     aiHostNotesNone: 'No notes yet. When the agent learns something useful about a server (where an app lives, how it is restarted), it saves a note here after you approve it, and uses it the next time you work on that server.',
+    aiHostMemoryHint: 'Add one fact per line. Click Add or Save to apply changes. The agent sees these notes on this host and keeps pinned entries when rewriting. Avoid secrets.',
     aiHostNotesHint: 'The agent sees a host\'s notes whenever it works on that host. One fact per line. Edits save when you leave the box; clearing the text deletes the notes.',
     aiHostNotesLocal: 'This computer',
     aiHostNotesDelete: 'Delete',
@@ -2000,6 +2002,7 @@ const translations: Record<Language, Translations> = {
     aiRecallConfirm: '将绑定到 {host} 的以下历史片段发送给 AI 服务商？请先检查是否包含敏感信息。',
     aiGroupHostNotes: '主机备忘',
     aiHostNotesNone: '还没有备忘。AI 在服务器上做事时学到有用的信息（比如应用目录、重启方法），会在你确认后记在这里，下次在同一台服务器上工作时自动参考。',
+    aiHostMemoryHint: '每行一条，点击添加或保存后生效。AI 在这台主机上工作时会参考这些备忘，整理时保留置顶项。请勿记录密码等敏感信息。',
     aiHostNotesHint: 'AI 在某台主机上工作时会看到它的备忘。每行一条。离开输入框时自动保存，清空文字即删除。',
     aiHostNotesLocal: '本机',
     aiHostNotesDelete: '删除',

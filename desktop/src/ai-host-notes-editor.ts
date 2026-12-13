@@ -1,21 +1,15 @@
-// ─── Host notes: editor ────────────────────────────────────────
-// Textarea bound to one host's notes: grows with its text, shows a
-// character count and saves when it loses focus. Used by Settings › AI ›
-// Host Notes and by the AI panel popover (ai-host-notes-popover.ts).
-// Kept free of terminal/drawer imports so the settings window can load it.
-
+import { supportsHostMemory } from './app-state';
+import { createMemoryEditor } from './ai-host-memory-editor';
 import { t } from './i18n';
 import { getHostNotes, HOST_NOTES_MAX_CHARS, setHostNotes } from './ai-host-notes';
 
-/**
- * Textarea bound to one host's notes. Saves on blur (and through the
- * returned element's `save()`), so closing the popover or leaving the
- * settings page never loses an edit.
- */
+// Both the AI popover and Settings use this factory. Keep the legacy
+// plain-text editor on platforms without structured host memory.
 export function createHostNotesEditor(
   key: string,
   opts: { maxHeight: number; onCleared?: () => void; autofocus?: boolean },
-): HTMLDivElement & { save: () => void } {
+): HTMLDivElement & { save: () => boolean | void } {
+  if (supportsHostMemory) return createMemoryEditor(key, opts);
   const wrap = document.createElement('div') as HTMLDivElement & { save: () => void };
   wrap.className = 'ai-host-notes-editor';
 
