@@ -750,14 +750,85 @@ fn replace_local_atomically(
     result
 }
 
+pub(super) const UNDO_LIMIT: u64 = 256 * 1024;
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct FileUndo {
+    before: String,
+    after: String,
+}
+
+#[derive(serde::Serialize)]
+pub struct AgentWriteResult {
+    pub size: u64,
+    pub undo: Option<FileUndo>,
+}
+
+pub(super) fn file_undo(before: &str, after: &str) -> Option<FileUndo> {
+    if before == after
+        || before.len().max(after.len()) > UNDO_LIMIT as usize
+        || before.contains('\0')
+        || after.contains('\0')
+    {
+        return None;
+    }
+    Some(FileUndo {
+        before: before.to_owned(),
+        after: after.to_owned(),
+    })
+}
+
+// A missing, unreadable, oversized or changed file must never be recreated
+// or overwritten by an undo. Ordinary writes can proceed without a snapshot.
+pub(super) fn prepare_write(
+    previous: Option<String>,
+    content: &str,
+    expected: Option<&str>,
+) -> Result<Option<FileUndo>, String> {
+    if let Some(expected) = expected {
+        if previous.as_deref() != Some(expected) {
+            return Err("file_version_conflict".into());
+        }
+        return Ok(None);
+    }
+    Ok(previous.and_then(|old| file_undo(&old, content)))
+}
+
+fn undo_source(path: &std::path::Path) -> Option<String> {
+    use std::io::Read;
+    let meta = path.symlink_metadata().ok()?;
+    if !meta.is_file() || meta.len() > UNDO_LIMIT {
+        return None;
+    }
+    let mut text = String::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(UNDO_LIMIT + 1)
+        .read_to_string(&mut text)
+        .ok()?;
+    (text.len() <= UNDO_LIMIT as usize).then_some(text)
+}
+
 /// Write a local file by absolute / `~`-prefixed path. Creates parent
 /// directories as needed. Overwrites existing files.
 #[tauri::command]
-pub fn agent_write_file(app: AppHandle, path: String, content: String) -> Result<u64, String> {
+pub fn agent_write_file(
+    app: AppHandle,
+    path: String,
+    content: String,
+    capture_undo: Option<bool>,
+    expected_content: Option<String>,
+) -> Result<AgentWriteResult, String> {
     let resolved = normalize_path(&path);
     let p = std::path::Path::new(&resolved);
     ensure_agent_write_allowed(&app, p)?;
 
+    let previous = if capture_undo.unwrap_or(false) || expected_content.is_some() {
+        undo_source(p)
+    } else {
+        None
+    };
+    let undo = prepare_write(previous, &content, expected_content.as_deref())?;
     if let Some(parent) = p.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
             std::fs::create_dir_all(parent)
@@ -767,11 +838,15 @@ pub fn agent_write_file(app: AppHandle, path: String, content: String) -> Result
 
     store_local_file(p, content.as_bytes())?;
 
-    Ok(content.len() as u64)
+    Ok(AgentWriteResult {
+        size: content.len() as u64,
+        undo,
+    })
 }
 
 #[derive(serde::Serialize, Debug, PartialEq)]
 pub struct AgentEditResult {
+    pub undo: Option<FileUndo>,
     /// Number of occurrences replaced.
     pub replacements: usize,
     /// 1-based line of the first replacement in the edited file.
@@ -825,6 +900,7 @@ pub(crate) fn apply_text_edit(
     Ok((
         edited,
         AgentEditResult {
+            undo: None,
             replacements: if replace_all { count } else { 1 },
             first_line,
             size,
@@ -843,6 +919,7 @@ pub fn agent_edit_file(
     old_string: String,
     new_string: String,
     replace_all: Option<bool>,
+    capture_undo: Option<bool>,
 ) -> Result<AgentEditResult, String> {
     let resolved = normalize_path(&path);
     let p = std::path::Path::new(&resolved);
@@ -859,12 +936,15 @@ pub fn agent_edit_file(
     let bytes = std::fs::read(p).map_err(|e| format!("read failed: {}", e))?;
     let content =
         String::from_utf8(bytes).map_err(|_| "file is not valid UTF-8 text".to_string())?;
-    let (edited, result) = apply_text_edit(
+    let (edited, mut result) = apply_text_edit(
         &content,
         &old_string,
         &new_string,
         replace_all.unwrap_or(false),
     )?;
+    if capture_undo.unwrap_or(false) && !p.is_symlink() {
+        result.undo = file_undo(&content, &edited);
+    }
     store_local_file(p, edited.as_bytes())?;
     Ok(result)
 }
@@ -1787,6 +1867,22 @@ mod agent_fs_tests {
         let past = read_lines_from(input.as_bytes(), 18, 9, 10, 1024).unwrap();
         assert_eq!(past.content.as_deref(), Some(""));
         assert_eq!(past.total_lines, Some(4));
+    }
+
+    #[test]
+    fn undo_requires_exact_content_including_newlines() {
+        let undo = prepare_write(Some("a\r\n".into()), "b", None)
+            .unwrap()
+            .unwrap();
+        assert_eq!(undo.before, "a\r\n");
+        assert!(prepare_write(Some("b\n".into()), &undo.before, Some(&undo.after)).is_err());
+        assert!(prepare_write(None, "a", Some("")).is_err());
+        assert!(prepare_write(Some(String::new()), "a", Some(""))
+            .unwrap()
+            .is_none());
+        assert!(file_undo("a\0", "b").is_none());
+        assert!(file_undo("a", &"b".repeat(UNDO_LIMIT as usize + 1)).is_none());
+        assert!(file_undo("a", "a").is_none());
     }
 
     #[test]

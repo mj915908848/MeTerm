@@ -29,6 +29,7 @@ export type AIChatLayoutMode = 'bottom' | 'side';
  * etc. transparently hit the shared state.
  */
 export interface TabState {
+  restoringFile?: boolean;
   tabId: string;
   // Agent + conversation
   agent: AIAgent;

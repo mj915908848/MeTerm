@@ -124,7 +124,7 @@ test('SSH file tools go over SFTP when it is available, with ~ and cwd resolved'
     if (command === 'sftp_read_file') {
       return { content: 'b\nc', size: 8, is_binary: false, too_large: false, truncated: true, total_lines: 4 };
     }
-    if (command === 'sftp_write_file') return 5;
+    if (command === 'sftp_write_file') return { size: 5 };
     if (command === 'sftp_edit_file') return { replacements: 1, first_line: 3, size: 42 };
     throw new Error(`unexpected ${command}`);
   };
@@ -184,7 +184,7 @@ const localSftp: Invoke = async (command, args) => {
     const content = readFileSync(path, 'utf8');
     return { content, size: content.length, is_binary: false, too_large: false, truncated: false, total_lines: null };
   }
-  if (command === 'sftp_write_file') { writeFileSync(path, String(args.content)); return String(args.content).length; }
+  if (command === 'sftp_write_file') { writeFileSync(path, String(args.content)); return { size: String(args.content).length }; }
   if (command === 'sftp_edit_file') {
     const before = readFileSync(path, 'utf8');
     if (!before.includes(String(args.oldString))) throw 'old_string not found in the file.';
@@ -246,4 +246,17 @@ test('sudo=true is refused on local sessions', async () => {
   const { edit } = sshFileTools();
   const local = { isSSH: false, sessionId: 'local', shellType: 'zsh', cwd: '/' };
   assert.match(await edit.execute({ path: '/etc/hosts', old_string: 'a', new_string: 'b', sudo: true }, local), /only supported on SSH/);
+});
+
+test('SFTP snapshots use resolved paths and stay out of tool results', async () => {
+  const snapshot = { before: 'private previous text', after: 'new' };
+  const { write, edit, context } = sshFileTools(async (_command, args) => {
+    assert.equal(args.captureUndo, true);
+    return { size: 3, first_line: 1, replacements: 1, undo: snapshot };
+  }, '/srv');
+  const changes: unknown[] = [];
+  const ctx = { ...context, recordFileChange: (...args: unknown[]) => changes.push(args) };
+  assert.doesNotMatch(await write.execute({ path: 'doc', content: 'new' }, ctx), /private/);
+  assert.doesNotMatch(await edit.execute({ path: 'doc', old_string: 'old', new_string: 'new' }, ctx), /private/);
+  assert.deepEqual(changes, [['/srv/doc', snapshot], ['/srv/doc', snapshot]]);
 });

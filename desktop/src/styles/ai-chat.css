@@ -1569,3 +1569,9 @@ html.vibrancy-active .ai-host-notes-popover {
 .ai-experience-card .ai-memory-actions { justify-content: flex-end; gap: 16px; }
 .ai-experience-card .ai-memory-actions button:first-child { color: var(--text-muted); }
 .ai-experience-card .ai-memory-actions button:last-child { font-weight: 600; }
+
+.ai-file-changes > div { display: grid; gap: 5px; min-width: 0; }
+.ai-file-changes > div + div { border-top: 1px solid var(--fill-subtle); padding-top: 8px; }
+.ai-file-changes summary { cursor: pointer; color: var(--text-secondary); }
+.ai-file-changes pre { max-height: 180px; overflow: auto; white-space: pre-wrap; user-select: text; }
+.ai-file-changes button { justify-self: start; }
