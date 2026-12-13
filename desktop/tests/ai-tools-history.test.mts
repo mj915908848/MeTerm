@@ -95,3 +95,13 @@ test('no matches and stale reads do not show a dialog', async () => {
     return [row('secret')];
   } }).execute({ query: 'nginx' }, ctx);
 });
+
+test('a declined or approved preview closes history for this turn', async () => {
+  for (const accepted of [true, false]) {
+    let reads = 0;
+    const search = tool({ load: async () => { reads++; return [row('private')]; }, approve: async () => accepted });
+    await search.execute({ query: 'nginx' }, ctx);
+    assert.doesNotMatch(String(await search.execute({ query: '续签' }, ctx)), /private/);
+    assert.equal(reads, 1);
+  }
+});

@@ -130,6 +130,7 @@ export function installAuditLog(): void {
  * exposing the contents. Everything else is clipped for size.
  */
 function safeToolArgs(toolName: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (toolName === 'search_history' || toolName === 'save_host_note') return {};
   if (toolName === 'type_text' && typeof args.text === 'string') {
     return { text: `<redacted ${args.text.length} chars>` };
   }

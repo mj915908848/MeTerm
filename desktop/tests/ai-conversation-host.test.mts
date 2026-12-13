@@ -262,7 +262,7 @@ test('focused pane determines host and different username does not affect identi
   let focusedPaneId = 'b';
   let warnings = 0;
   const mod = loadModule('ai-conversation-host-ui.ts', {
-    './drawer': { DrawerManager: { getServerInfo: (id: string) => id === 'ssh' ? { host: 'Host', port: 22, username: 'root' } : null } },
+    './drawer': { DrawerManager: { getInstance: (id: string) => ({ executorType: id === 'local' ? 'local' : 'ssh' }), getServerInfo: (id: string) => id === 'ssh' ? { host: 'Host', port: 22, username: 'root' } : null } },
     './tabs': { TabManager: { locateSession: () => ({ tab: { get focusedPaneId() { return focusedPaneId; }, splitRoot: {} } }) } },
     './split-pane': { getAllLeaves: () => [{ id: 'a', sessionId: 'local' }, { id: 'b', sessionId: 'ssh' }] },
     './i18n': { t: (key: string) => key },
@@ -277,6 +277,8 @@ test('focused pane determines host and different username does not affect identi
   // Blocked send surfaces an in-app toast instead of blocking the webview.
   assert.equal(mod.allowConversationSend(instance), false);
   assert.equal(warnings, 1);
+  assert.equal(mod.sessionConversationHost('connecting'), undefined);
+  assert.deepEqual(mod.sessionConversationHost('local'), { kind: 'local' });
 });
 test('save captures binding before async IO and explicit snapshots never borrow current host', async () => {
   let release: () => void = () => {};
