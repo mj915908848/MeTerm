@@ -12,7 +12,7 @@
 
 [MIT License](LICENSE) · [Latest release](https://github.com/mj915908848/MeTerm/releases/latest) · [All releases](https://github.com/mj915908848/MeTerm/releases)
 
-[中文](./README.md) · [Download](#download) · [Quick Start](#quick-start) · [Docs](#documentation) · [Acknowledgements](#acknowledgements)
+[中文](./README.md) · [Common tasks](#common-tasks) · [Changelog](UPDATE.md) · [Download](#download) · [Quick Start](#quick-start) · [Docs](#documentation) · [Acknowledgements](#acknowledgements)
 
 </div>
 
@@ -38,6 +38,41 @@
 
 ---
 
+## Common tasks
+
+| Action | macOS | Windows |
+|---|---|---|
+| Save or open a workspace | `⌘⇧P` | `Ctrl+Shift+P` |
+| Switch connections | `⌘⇧O` | `Ctrl+Shift+O` |
+| Find in the current pane | `⌘F` | `Ctrl+Shift+F` |
+| Insert or run a snippet | `⌘⇧S` | `Ctrl+Shift+S` |
+| Toggle synchronized input | `⌘⇧I` | `Ctrl+Shift+I` |
+
+### Save and reopen a workspace
+
+1. Arrange your tabs and panes. Click the layout icon in the toolbar, enter a name and select **Save current window**. MeTerm asks before replacing an existing workspace.
+2. Select **Open** in the workspace list. MeTerm adds tabs to the current window and restores split directions, proportions and focus. If one tab fails to connect, the others can still open.
+
+Each workspace supports up to 64 panes. Layouts, directories and connection identifiers stay on this device. Reopening creates new sessions. Workspaces do not store passwords, terminal output or running processes.
+
+- **Local** sessions open the recorded directory in the default shell.
+- **SSH** uses saved connections. Directory restore is off by default. Enable the shell hook and select the directory option in the workspace panel to let MeTerm try `cd` at the first Bash or Zsh prompt.
+- **JumpServer** checks the asset and account again and may ask you to sign in.
+
+### Review command results
+
+Open command history below the terminal to filter by host or outcome and search commands and directories. In the current pane, copy the last output, rerun a single-line command or draft an AI question about a failure. **Review the draft before sending** as it may include the last 4,000 characters of output.
+
+Exit codes and timing require a shell hook. MeTerm uses the shell's duration when available and otherwise estimates the time from submission to the next prompt. In **Settings › Terminal › Command Assist**, disable result recording or opt into completion notifications for commands taking at least 30 seconds. Notifications also require terminal notification permission.
+
+### Compare file changes
+
+After editing a file, select **Changes** in the editor status bar to compare lines with the last saved text. Before the first save, the comparison uses the text from when you opened the file. This local snapshot cannot detect external changes to a remote file.
+
+You can keep editing during a save. If you save again, the editor queues the latest submitted version until the previous write succeeds. Later edits remain marked as unsaved.
+
+---
+
 ## Key Features
 
 **Three session types:**
@@ -58,13 +93,11 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 
 - AI Assistant & Agent — Floating dialog or side panel, supports OpenAI-compatible / Anthropic / Gemini protocols; Agent mode adds multi-pane awareness, file transfer, task planning, structured search, and per-session PTY lock
 - SFTP File Manager — Breadcrumb navigation, keyboard nav, file search, multi-select, remote copy/move, chmod, bookmarks, speed limit, transfer notifications, drag-and-drop, resume, parallel high-speed transfers via adaptive SFTP pipeline
-- Built-in Editor — Remote file editing, Markdown preview, image preview, word wrap, multi-format formatting (JSON/XML/HTML/CSS). On Windows and macOS, select **Changes** in the editor status bar to compare edits with the last saved version. Saving again during a write queues the latest requested version until that write succeeds.
+- Built-in Editor — Remote file editing, Markdown preview, image preview, word wrap, multi-format formatting (JSON/XML/HTML/CSS), [line-by-line comparison](#compare-file-changes)
 - Shell Hook Integration — OSC 7766/7768 semantic prompts: click-to-move cursor, drag-select-to-edit in command area; automatic fallback when hook is unavailable
 - Command completion & tldr help cards
 - **Find in terminal** — Search the active pane's output with Cmd+F on macOS or Ctrl+Shift+F on Windows. Supports regex and case-sensitive matching.
-- **Workspaces (Windows / macOS)** — Click the layout icon or press Ctrl/Cmd+Shift+P to save the current window by name. Opening appends tabs with their splits, ratios, focus and local directories using the default shell. SSH uses saved connections. Optional directory restore runs cd at the first Bash/Zsh shell hook prompt. JumpServer assets and accounts are checked again. Up to 64 panes. No passwords, scrollback or processes are saved.
 - **Command snippets** — Manage reusable commands in Settings › Terminal › Snippets. Open the palette with Cmd/Ctrl+Shift+S to insert or run a snippet.
-- **Command results (Windows / macOS)** — Open command history below the terminal to filter by host or outcome and search commands and directories. Copy the last output, rerun a single-line command or draft an AI question about a failure. Review the draft before sending it, as it can include the last 4,000 characters of output. Requires a shell hook. Timing uses shell duration when available and otherwise estimates submission to prompt. Under Settings › Terminal › Command Assist, disable results or opt into notifications for commands lasting at least 30 seconds (requires terminal notifications).
 - **Synced input across panes** — Toggle with Cmd/Ctrl+Shift+I to send typing and pastes to all panes in the current tab. Highlighted borders show when it is active.
 - Home quick search — Local commands + web search (requires self-hosted [SearXNG](https://github.com/searxng/searxng))
 - Themes & Backgrounds — 8 terminal color themes and customizable background images
@@ -107,7 +140,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 | macOS (Intel) | `MeTerm_x.x.x_x64.dmg` |
 | Windows (x64) | `MeTerm_x.x.x_x64-setup.exe` |
 
-To upgrade from [v0.4.1](https://github.com/mj915908848/MeTerm/releases/tag/v0.4.1), download the installer from Releases. Starting with v0.4.2, you can check for subsequent releases inside the app.
+On v0.4.2 or later, check for updates in the app. On v0.4.1, download the installer from [Releases](https://github.com/mj915908848/MeTerm/releases/latest).
 
 ### macOS blocks the first launch
 

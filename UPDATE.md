@@ -1,5 +1,47 @@
 # MeTerm 更新记录
 
+## v0.5.0
+
+### 新功能
+
+- **工作区** — 在 macOS 按 `⌘⇧P`，在 Windows 按 `Ctrl+Shift+P`，按名称保存当前窗口。重新打开时追加标签，恢复分屏布局、焦点和本地目录。支持已保存的 SSH 连接和 JumpServer 资产。每个工作区最多 64 个窗格。
+- **命令执行结果** — 打开终端下方的历史记录，按主机、成功或失败筛选，查看退出码和耗时。可复制上次输出、重新运行单行命令，或为失败命令生成 AI 草稿。发送前请检查草稿中的终端输出。
+- **编辑器修改对比** — 点击「查看修改」，逐行对比当前文本与上次保存的快照。保存期间可以继续编辑，再次保存会排队写入最后一次提交的版本。
+
+### 修复与改进
+
+- 保存完成后，后续编辑仍会标记为未保存。写入失败或断线会停止排队保存。
+- 关闭正在连接的窗格后，MeTerm 会回收迟到的会话。后台窗格断线时，标签仍显示焦点窗格的状态。JumpServer 重连保留资产信息。
+- 修正「关于」页面的项目链接。
+
+### 使用提示
+
+- 工作区会新建会话，不恢复运行中的进程或终端输出。SSH 目录恢复默认关闭，开启后会在支持 Shell Hook 的 Bash 或 Zsh 中尝试执行 `cd`。
+- 命令结果需要 Shell Hook。可在「设置 › 终端 › 命令辅助」开启长命令完成通知，阈值为 30 秒，还需允许终端通知。
+
+---
+
+## Changelog (English)
+
+### What's new
+
+- **Workspaces** — Press `⌘⇧P` on macOS or `Ctrl+Shift+P` on Windows to save the current window by name. Reopening adds tabs and restores splits, focus and local directories. A workspace can include saved SSH connections and JumpServer assets, with up to 64 panes.
+- **Command results** — Filter history by host or outcome and check exit codes and elapsed time. Copy the last output, rerun a single-line command or draft an AI question about a failure. Review any terminal output in the draft before sending.
+- **Editor changes** — Select **Changes** to compare the current text with the last saved snapshot line by line. Keep editing during a save and save again to queue the latest submitted version.
+
+### Fixes and improvements
+
+- Completing a save leaves subsequent edits marked as unsaved. Failed writes and disconnects stop queued saves.
+- Closing a pane during connection now releases late sessions. Background disconnects preserve the focused pane's tab status. JumpServer reconnects retain asset details.
+- Fixed the project links in the About window.
+
+### Usage notes
+
+- Workspaces start new sessions without restoring running processes or terminal output. Optional SSH directory restore runs `cd` in Bash or Zsh with a shell hook.
+- Command results require a shell hook. Enable notifications for commands lasting at least 30 seconds in **Settings › Terminal › Command Assist** and allow terminal notifications.
+
+---
+
 ## v0.4.2
 
 ### 新功能与优化
