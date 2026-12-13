@@ -792,6 +792,25 @@ export interface Translations {
   snippetPaletteSearch: string;
   snippetPaletteHint: string;
   snippetPaletteHintMac: string;
+  wsTitle: string;
+  wsClose: string;
+  wsName: string;
+  wsHint: string;
+  wsSave: string;
+  wsOpen: string;
+  wsSaved: string;
+  wsOpening: string;
+  wsDelete: string;
+  wsReplace: string;
+  wsConfirmDelete: string;
+  wsDirectory: string;
+  wsEmpty: string;
+  wsTabs: string;
+  wsPanes: string;
+  wsNotReady: string;
+  wsMissing: string;
+  wsInvalid: string;
+  wsFailed: string;
   snippetManage: string;
   snippetEmpty: string;
   snippetNoMatch: string;
@@ -1615,6 +1634,25 @@ const translations: Record<Language, Translations> = {
     snippetPaletteSearch: 'Search snippets',
     snippetPaletteHint: 'Enter send · Alt+Enter insert without running · Esc close',
     snippetPaletteHintMac: 'Enter send · ⌥Enter insert without running · Esc close',
+    wsTitle: 'Workspaces',
+    wsClose: 'Close',
+    wsName: 'Workspace name',
+    wsHint: 'Save tabs and split layouts in this window. Opening a workspace adds new tabs and keeps existing sessions.',
+    wsSave: 'Save current window',
+    wsOpen: 'Open',
+    wsSaved: 'Saved',
+    wsOpening: 'Opening workspace…',
+    wsDelete: 'Delete',
+    wsReplace: 'Replace saved workspace?',
+    wsConfirmDelete: 'Delete saved workspace?',
+    wsDirectory: 'Restore SSH directories with cd (requires Shell Hook and Bash or Zsh)',
+    wsEmpty: 'No saved workspaces yet.',
+    wsTabs: 'tabs',
+    wsPanes: 'panes',
+    wsNotReady: 'Wait for pending sessions or close ended tabs first.',
+    wsMissing: 'Connection or asset missing or changed',
+    wsInvalid: 'Invalid workspace or too many panes (maximum 64).',
+    wsFailed: 'Could not restore these tabs',
     snippetManage: 'Manage…',
     snippetEmpty: 'No snippets yet. Add them under Settings › Terminal › Snippets.',
     snippetNoMatch: 'No matching snippet',
@@ -2436,6 +2474,25 @@ const translations: Record<Language, Translations> = {
     snippetPaletteSearch: '搜索命令片段',
     snippetPaletteHint: 'Enter 发送 · Alt+Enter 只插入不执行 · Esc 关闭',
     snippetPaletteHintMac: 'Enter 发送 · ⌥Enter 只插入不执行 · Esc 关闭',
+    wsTitle: '工作区',
+    wsClose: '关闭',
+    wsName: '工作区名称',
+    wsHint: '保存当前窗口的标签和分屏布局。打开工作区会新建标签，保留已有会话。',
+    wsSave: '保存当前窗口',
+    wsOpen: '打开',
+    wsSaved: '已保存',
+    wsOpening: '正在打开工作区…',
+    wsDelete: '删除',
+    wsReplace: '覆盖已有工作区？',
+    wsConfirmDelete: '删除已保存的工作区？',
+    wsDirectory: '用 cd 恢复 SSH 目录（需开启 Shell Hook，支持 Bash 和 Zsh）',
+    wsEmpty: '还没有保存的工作区。',
+    wsTabs: '个标签',
+    wsPanes: '个窗格',
+    wsNotReady: '请等待连接完成，或先关闭已结束的会话。',
+    wsMissing: '连接、资产或账号不存在或已变更',
+    wsInvalid: '工作区数据无效或窗格过多（最多 64 个）。',
+    wsFailed: '以下标签未能恢复',
     snippetManage: '管理…',
     snippetEmpty: '还没有命令片段，可以在 设置 › 终端 › 命令片段 里添加。',
     snippetNoMatch: '没有匹配的命令片段',

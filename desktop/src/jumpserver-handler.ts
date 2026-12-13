@@ -335,23 +335,7 @@ export async function connectToAsset(
       }
     }
 
-    // Keep only display/reconnect metadata in WebView state. In particular,
-    // neither JMS username nor password is cached in sshConfigMap.
-    const sshConfig = {
-      name: `${config.name} → ${asset.name}`,
-      host: config.sshHost,
-      port: config.sshPort || 2222,
-      username: account.username,
-      authMethod: 'password' as const,
-      password: '',
-      skipShellHook: true,
-      multiplexSftp: true,
-      proxyType: config.proxyType,
-      proxyHost: config.proxyHost,
-      proxyPort: config.proxyPort,
-      proxyUsername: config.proxyUsername,
-    };
-
+    const sshConfig = jumpSessionMetadata(config, asset, account);
     if (!attachRemoteSession(jsTabId, placeholderSessionId, sessionId, sshConfig, { config, asset, account })) return;
     if (isVisibleTab(jsTabId)) {
       await activateTab(jsTabId);
@@ -370,6 +354,25 @@ export async function connectToAsset(
   } finally {
     inFlightConnects.delete(reentryKey);
   }
+}
+
+export function jumpSessionMetadata(config: JumpServerConfig, asset: JumpServerAsset, account: JumpServerAccount) {
+  // Keep only display/reconnect metadata in WebView state. In particular,
+  // neither JMS username nor password is cached in sshConfigMap.
+  return {
+    name: `${config.name} → ${asset.name}`,
+    host: config.sshHost,
+    port: config.sshPort || 2222,
+    username: account.username,
+    authMethod: 'password' as const,
+    password: '',
+    skipShellHook: true,
+    multiplexSftp: true,
+    proxyType: config.proxyType,
+    proxyHost: config.proxyHost,
+    proxyPort: config.proxyPort,
+    proxyUsername: config.proxyUsername,
+  };
 }
 
 export async function createBoundJumpServerSshSession(

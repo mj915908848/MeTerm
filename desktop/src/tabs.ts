@@ -202,6 +202,20 @@ class TabManagerClass {
     this.notify();
   }
 
+  // Register before attaching so synchronous terminal callbacks can resolve
+  // their owner. Keep focus on the original window until restoration finishes.
+  mountWorkspaceTab(tab: Tab, attach: (leaf: LeafNode) => void): void {
+    this.tabs.push(tab);
+    try {
+      for (const leaf of getAllLeaves(tab.splitRoot)) attach(leaf);
+    } catch (error) {
+      this.tabs = this.tabs.filter(candidate => candidate !== tab);
+      this.notify();
+      throw error;
+    }
+    this.notify();
+  }
+
   insertTab(tab: Tab, index?: number): void {
     if (index !== undefined && index >= 0 && index <= this.tabs.length) {
       this.tabs.splice(index, 0, tab);

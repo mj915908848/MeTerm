@@ -290,6 +290,17 @@ export function renderToolbarActions(): void {
   connBtn.onclick = () => { toggleQuickSwitcher(); };
   toolbarLeftEl.appendChild(connBtn);
 
+  if (isMacPlatform || isWindowsPlatform) {
+    const spaces = document.createElement('button');
+    spaces.type = 'button';
+    spaces.className = 'toolbar-action-btn';
+    spaces.title = t('wsTitle') + (isMacPlatform ? ' (⌘⇧P)' : ' (Ctrl+Shift+P)');
+    spaces.setAttribute('aria-label', spaces.title);
+    spaces.innerHTML = '<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16M10 12h11"/></svg></span>';
+    spaces.onclick = () => { void import('./workspaces').then(m => m.openWorkspaces()); };
+    toolbarLeftEl.appendChild(spaces);
+  }
+
   // Session-scoped buttons: the server-info panel and the file manager both need
   // an active terminal.
   const hasActiveSession = TabManager.tabs.length > 0 && !isHomeView && !isGalleryView;
