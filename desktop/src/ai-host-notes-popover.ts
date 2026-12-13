@@ -27,8 +27,7 @@ export function hostNotesKeyForSession(sessionId: string): string | null {
  * user can see that the agent knows about this host. Null when the
  * host has no notes.
  */
-export function hostNotesLoadedNotice(sessionId: string): string | null {
-  const key = hostNotesKeyForSession(sessionId);
+export function hostNotesLoadedNotice(key: string | null): string | null {
   if (!key) return null;
   const count = getHostNotes(key).split('\n').filter((l) => l.trim()).length;
   if (count === 0) return null;

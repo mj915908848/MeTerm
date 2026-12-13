@@ -6,6 +6,10 @@ import { allowConversationSend, currentConversationHost } from './ai-conversatio
 import { hostsMatch } from './ai-conversation-host';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import { t } from './i18n';
+import { confirm } from '@tauri-apps/plugin-dialog';
+import { isMacPlatform, isWindowsPlatform } from './app-state';
+import { buildToolContext } from './ai-tools-core';
+import { hostNotesKey, conversationNotesKey } from './ai-host-notes';
 import { showToast } from './notify';
 import type { ConversationSummary } from './ai-chat-history-store';
 import { globalCompletionIndex } from './cmd-completion-data';
@@ -194,6 +198,29 @@ class AICapsuleManagerClass {
       }
       return {
         targetPaneNumber: state.activeRunTargetPaneNumber,
+        memoryKey: state.conversationHost && conversationNotesKey(state.conversationHost),
+        historyScope: () => {
+          const host = state.conversationHost;
+          const conversationId = state.currentConversationId;
+          const number = state.activeRunTargetPaneNumber;
+          if (!(isMacPlatform || isWindowsPlatform) || !host || !number || !loadSettings().aiSaveChatHistory) return;
+          const key = conversationNotesKey(host);
+          const target = () => buildToolContext(sessionId).panes.find(p => p.paneNumber === number);
+          const lockedSession = target()?.sessionId;
+          const isCurrent = () => {
+            const pane = target();
+            return !!pane && pane.sessionId === lockedSession && hostNotesKey(pane.isSSH, pane.serverInfo) === key
+              && this.tabStates.get(tabId) === state && state.currentConversationId === conversationId
+              && state.activeRunTargetPaneNumber === number && hostsMatch(host, state.conversationHost)
+              && loadSettings().aiSaveChatHistory;
+          };
+          if (!isCurrent()) return;
+          return {
+            host, conversationId, isCurrent, load: loadConversationSummariesFn,
+            approve: preview => confirm(t('aiRecallConfirm').replace('{host}', () => key) + '\n\n' + preview,
+              { title: t('aiRecallTitle'), kind: 'warning' }),
+          };
+        },
         consumeClosureNotices: () => {
           const notices = state.pendingClosureNotices.map((n) => n.paneNumber);
           state.pendingClosureNotices = [];

@@ -92,6 +92,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 **Terminal enhancements:**
 
 - AI Assistant & Agent — Floating dialog or side panel, supports OpenAI-compatible / Anthropic / Gemini protocols; Agent mode adds multi-pane awareness, file transfer, task planning, structured search, and per-session PTY lock
+- **AI history search (Windows / macOS)** — With AI chat history enabled, ask the Agent “How did we renew the Nginx certificate on this host last time?” Review up to three excerpts from earlier conversations on that host for sensitive information before approving sharing with the model. Host notes follow the pane selected when you send. SSH accounts at the same address and port share a history scope and notes.
 - SFTP File Manager — Breadcrumb navigation, keyboard nav, file search, multi-select, remote copy/move, chmod, bookmarks, speed limit, transfer notifications, drag-and-drop, resume, parallel high-speed transfers via adaptive SFTP pipeline
 - Built-in Editor — Remote file editing, Markdown preview, image preview, word wrap, multi-format formatting (JSON/XML/HTML/CSS), [line-by-line comparison](#compare-file-changes)
 - Shell Hook Integration — OSC 7766/7768 semantic prompts: click-to-move cursor, drag-select-to-edit in command area; automatic fallback when hook is unavailable

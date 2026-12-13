@@ -18,6 +18,7 @@ const TOOL_LABELS: Record<string, LangMap> = {
   write_file:          { en: 'Write File',          zh: '写入文件' },
   edit_file:           { en: 'Edit File',           zh: '修改文件' },
   read_output:         { en: 'Read Output',         zh: '查看完整输出' },
+  search_history:      { en: 'Search Host History', zh: '搜索主机对话历史' },
   save_host_note:      { en: 'Save Host Note',      zh: '记录主机备忘' },
   list_files:          { en: 'List Files',          zh: '列出文件' },
   list_directory:      { en: 'List Directory',      zh: '列出目录' },

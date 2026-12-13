@@ -29,6 +29,18 @@ export function hostNotesKey(isSSH: boolean, serverInfo: string | null | undefin
   return (at >= 0 ? target.slice(at + 1) : target).toLowerCase() || null;
 }
 
+export function conversationNotesKey(host: import('./ai-conversation-host').ConversationHost): string {
+  return host.kind === 'local' ? LOCAL_HOST_KEY : host.address.trim().toLowerCase() + ':' + host.port;
+}
+
+type MemoryPane = { paneNumber: number; isSSH: boolean; serverInfo: string | null };
+
+/** Never fall back to a different pane if the locked pane disappeared. */
+export function targetNotesKey(panes: readonly MemoryPane[], number: number | null): string | null {
+  const pane = panes.find(p => p.paneNumber === number);
+  return pane ? hostNotesKey(pane.isSSH, pane.serverInfo) : null;
+}
+
 function readAll(): Record<string, HostNotesEntry> {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);

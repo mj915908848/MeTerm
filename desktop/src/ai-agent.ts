@@ -25,6 +25,7 @@ import { loadSettings } from './themes';
 import {
   gatherContext, buildSystemPrompt, fixCodeBlocks,
 } from './ai-agent-context';
+import { createHistorySearchTool } from './ai-tools-history';
 import { getSessionMeta } from './ai-agent-session-meta';
 import {
   classifyError, calculateRetryDelay, RETRY_CONFIGS,
@@ -712,6 +713,9 @@ export class ToolAgent {
 
     // Sync web_search tool with current settings (user may have toggled SearXNG)
     syncWebSearchTool(this.toolRegistry);
+    const historyScope = getSessionMeta(sessionId).historyScope?.();
+    this.toolRegistry.unregister('search_history');
+    if (historyScope) this.toolRegistry.register(createHistorySearchTool(historyScope));
 
     // Build tool specs only when tools are supported
     const useTools = this.toolsSupported;
@@ -883,6 +887,7 @@ export class ToolAgent {
       });
       const hasTools = useTools && toolSpecs.length > 0;
       const systemPrompt = buildSystemPrompt(ctx, hasTools, {
+        memoryKey: meta.memoryKey,
         // A plan finished in an earlier request is history, not context for
         // this one; the board keeps showing it, the prompt drops it.
         todoBlock: planUpdatedAt > 0 || this.todoState.get().some((it) => it.status !== 'completed')
@@ -1002,6 +1007,8 @@ export class ToolAgent {
         //    up-front, serially, because the UI can only prompt once at
         //    a time) ──
         const toolCtx = buildToolContext(sessionId);
+        toolCtx.memoryPaneNumber = meta.targetPaneNumber;
+        toolCtx.memoryKey = meta.memoryKey;
         // Attach the current abort signal so long-wait tools
         // (wait_for_user_input / watch_terminal) can unblock when
         // the user cancels the run.
@@ -1578,6 +1585,7 @@ export class ToolAgent {
     try {
       // Tools that manage their own (longer) timeouts internally.
       const selfManagedTimeout = toolName === 'wait_for_user_input'
+        || toolName === 'search_history' // user may take time to inspect excerpts
         || toolName === 'watch_terminal'
         || toolName === 'run_command'
         || toolName === 'upload_file'
@@ -1616,6 +1624,7 @@ export class ToolAgent {
     const meta = getSessionMeta(sessionId);
     const ctx = gatherContext(sessionId, contextLines, { targetPaneNumber: meta.targetPaneNumber });
     const systemPrompt = buildSystemPrompt(ctx, toolSpecs.length > 0, {
+      memoryKey: meta.memoryKey,
       todoBlock: this.todoState.renderForSystemPrompt(),
       contextLines,
       stepLimitReached: true,
