@@ -144,7 +144,9 @@ async function withSudoTemp<T>(
   if (!temp) return `Error: could not read ${path} with sudo: ${describeSudoFailure(out)}`;
   let result: T;
   try {
+    ctx.abortSignal?.throwIfAborted();
     result = await work(temp);
+    ctx.abortSignal?.throwIfAborted();
   } catch (e) {
     await executeViaTerminal(ctx.sessionId, removeTempCommand(temp), 10, ctx.shellType).catch(() => '');
     throw e;
@@ -346,6 +348,7 @@ export function createWriteFileTool(): ToolHandler {
         const dirCmd = `mkdir -p "$(dirname ${safePath})"`;
         const writeCmd = `${dirCmd} && printf '%s' '${safeContent}' > ${safePath}`;
         try {
+          ctx.abortSignal?.throwIfAborted();
           const result = await executeViaTerminal(ctx.sessionId, writeCmd, 15, ctx.shellType);
           // Heuristic error sniff — anything containing the word
           // "denied" or matching common error keywords on the LAST

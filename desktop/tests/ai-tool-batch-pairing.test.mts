@@ -15,7 +15,7 @@ const calls = Array.from({ length: 4 }, (_, i) => ({
 // Execute the real result-draining loop. Importing ToolAgent in Node pulls in
 // the extensionless desktop/Tauri graph, so isolate this AST statement while
 // supplying its run-local dependencies.
-function drainResults(results: Array<{ callId: string; toolName: string; result: string; isError: boolean }>, aborted = false) {
+function drainResults(results: Array<{ callId: string; toolName: string; result: string; isError: boolean }>, aborted = false, uncertainTool = '') {
   const source = readFileSync(new URL('../src/ai-agent.ts', import.meta.url), 'utf8');
   const parsed = ts.createSourceFile('ai-agent.ts', source, ts.ScriptTarget.Latest, true);
   let loop: ts.ForOfStatement | undefined;
@@ -37,8 +37,8 @@ function drainResults(results: Array<{ callId: string; toolName: string; result:
   const agent = { messages: [] as Array<{ tool_call_id: string }>, abortController: {}, aborted };
   const callbacks = { onError: (error: Error) => errors.push(error), onToolResult: () => {}, onAborted: () => aborts++ };
   const drain = new Function('results', 'callbacks', 'MAX_CONSECUTIVE_ERRORS',
-    'isTerminalInterruption', 'evidence', 'resultLooksFailed', `let consecutiveErrors = 0; let terminalInterrupted = false; let tooManyToolErrors = false; let iteration = 0; ${body}`);
-  drain.call(agent, results, callbacks, 3, () => false, new ExperienceEvidence(), resultLooksFailed);
+    'isTerminalInterruption', 'evidence', 'resultLooksFailed', 'uncertainTool', 'uncertainToolNotice', `let consecutiveErrors = 0; let terminalInterrupted = false; let tooManyToolErrors = false; let iteration = 0; ${body}`);
+  drain.call(agent, results, callbacks, 3, () => false, new ExperienceEvidence(), resultLooksFailed, uncertainTool, (name: string) => name + " outcome unknown");
   return { agent, errors, aborts };
 }
 
@@ -78,4 +78,12 @@ test('abort between serial tools supplies a cancellation result for every pendin
     assert.equal(result.isError, true);
     assert.match(result.result as string, /abort|cancel/i);
   }
+});
+
+test('uncertain execution takes priority over the consecutive error limit after draining', () => {
+  const { agent, errors } = drainResults(calls.map(call => ({
+    callId: call.id, toolName: 'write_file', result: 'unknown', isError: true,
+  })), false, 'write_file');
+  assert.equal(agent.messages.length, calls.length);
+  assert.equal(errors[0].message, 'write_file outcome unknown');
 });
