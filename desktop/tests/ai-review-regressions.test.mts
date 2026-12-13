@@ -1,3 +1,4 @@
+import { validateToolArguments } from '../src/ai-tool-arguments.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -58,12 +59,12 @@ function approvalHarness() {
   const preflight = find('ai-agent.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'preflightReadScopeConfirmation').getText();
   const resolveLocalToolPath = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolveLocalToolPath').getText().replace(/^export\s+/, '');
   const resolvePaneTarget = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolvePaneTarget').getText().replace(/^export\s+/, '');
-  const body = `async check(response,callbacks) { const sessionId='test', iteration=1, permMode=this.mode ?? 'acceptSafe', permRules=[], decisions=new Map(), terminalsWritten=new Set(); const toolCtx={resumingTask:this.resumingTask,abortSignal:this.abortController.signal, sessionId, cwd:'/workspace', isSSH:false, panes:[{isDefaultTarget:true, cwd:'/workspace', isSSH:false}]}; ${loop.getText()} ${after.getText()} }`;
+  const body = `async check(response,callbacks) { const sessionId='test', iteration=1, permMode=this.mode ?? 'acceptSafe', permRules=[], decisions=new Map(), terminalsWritten=new Set(); const toolCtx={resumingTask:this.resumingTask,abortSignal:this.abortController.signal, sessionId, cwd:'/workspace', isSSH:false, panes:[{isDefaultTarget:true, cwd:'/workspace', isSSH:false}]}; ${loop.getText()} ${after.getText()} return decisions; }`;
   let preflightCalls = 0;
-  const Agent = new Function('hooks', 'SCOPED_READ_TOOLS', 'invoke', 'decidePermission', 'requiresReadScopeConfirmation', 'abortableOperation',
+  const Agent = new Function('validateToolArguments', 'hooks', 'SCOPED_READ_TOOLS', 'invoke', 'decidePermission', 'requiresReadScopeConfirmation', 'abortableOperation',
     'TERMINAL_INPUT_TOOLS', 'TERMINAL_WRITE_TOOLS', 'terminalSessionFor', 'checkTerminalInput', 'terminalConfirmArgs', 'parseToolArguments',
     compile(`${resolveLocalToolPath}\n${resolvePaneTarget}\n${preflight}\nclass Agent { ${method('completeAbortedToolBatch')} ${body} }`) + ';return Agent;')(
-    { emitPreToolUse: async () => ({}) },
+    validateToolArguments, { emitPreToolUse: async () => ({}) },
     new Set(['read_file', 'grep_search', 'glob_search', 'list_directory']),
     async (command: string, args: { path: string; workspaceRoot: string }) => {
       preflightCalls++;
@@ -83,7 +84,10 @@ function approvalHarness() {
     parseToolArguments,
   );
   const agent = new Agent(); agent.messages = []; agent.aborted = false;
-  agent.abortController = new AbortController(); agent.toolRegistry = { get: () => ({ requiresConfirm: () => false, isDestructive: () => false }) };
+  agent.abortController = new AbortController(); agent.toolRegistry = { get: (name: string) => ({
+    definition: { name, parameters: { properties: { path: { type: 'string' }, command: { type: 'string' }, content: { type: 'string' } },
+      required: name === 'write_file' ? ['path', 'content'] : [] } },
+    requiresConfirm: () => false, isDestructive: () => false }) };
   return { agent, get preflightCalls() { return preflightCalls; } };
 }
 for (const count of [1, 3]) test(`approval cancellation settles and pairs all ${count} tool calls`, async () => {
@@ -144,11 +148,21 @@ test('resuming asks again for commands and writes even under bypass and respects
     agent.resumingTask = true;
     const approvals: string[] = [];
     const toolCalls = ['run_command', 'write_file', 'edit_file'].map(name => ({
-      id: name, function: { name, arguments: '{"path":"/example","command":"echo test"}' },
+      id: name, function: { name, arguments: '{"path":"/example","command":"echo test","content":"text"}' },
     }));
     await agent.check({ toolCalls }, {
       onConfirmRequired: async (name: string) => { approvals.push(name); return false; },
     });
     assert.deepEqual(approvals, mode === 'plan' ? [] : ['run_command', 'write_file', 'edit_file']);
   }
+});
+
+test('a missing write payload is rejected before permission prompts', async () => {
+  const { agent } = approvalHarness();
+  const toolCalls = [{ id: 'bad', function: { name: 'write_file', arguments: '{"path":"/example"}' } }];
+  const decisions = await agent.check({ toolCalls }, {
+    onConfirmRequired: () => assert.fail('invalid writes must not request approval'),
+  });
+  assert.equal(decisions.get('bad').kind, 'reject');
+  assert.match(decisions.get('bad').message, /content/);
 });

@@ -16,7 +16,7 @@ test('crash during a batch retains ordered results and never fills a stale pendi
   const first = tool('one'), second = tool('two'), stale = tool('old');
   const messages = [turn(), stale, turn(), first, { type: 'user', content: 'follow-up' }, second];
   assert.equal(pendingTool(messages, 'run_command'), first);
-  first.result = 'ok';
+  first.result = '[status: completed, exit: 0]';
   assert.equal(pendingTool(messages, 'run_command'), second);
   const saved = JSON.parse(JSON.stringify(entriesForHistory(messages)));
   const recovery = interruptedRun(saved)!;
@@ -106,6 +106,6 @@ test('resume requires a live matching target before and after confirmation and n
 
 test('repeated pauses count unresolved operations across continuations only', () => {
   const latest = { ...turn(), continuesTask: true };
-  const run = interruptedRun([turn(), tool('unrelated'), turn(), tool('one'), latest, { ...tool('two'), result: 'ok' }]);
+  const run = interruptedRun([turn(), tool('unrelated'), turn(), tool('one'), latest, { ...tool('two'), result: '[status: completed, exit: 0]' }]);
   assert.deepEqual(run, { turn: latest, count: 2, unverified: 1 });
 });

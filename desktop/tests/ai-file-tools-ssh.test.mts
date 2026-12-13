@@ -260,3 +260,12 @@ test('SFTP snapshots use resolved paths and stay out of tool results', async () 
   assert.doesNotMatch(await edit.execute({ path: 'doc', old_string: 'old', new_string: 'new' }, ctx), /private/);
   assert.deepEqual(changes, [['/srv/doc', snapshot], ['/srv/doc', snapshot]]);
 });
+
+test('SSH write_file rejects missing content before IPC but allows intentional empty files', async () => {
+  let writes = 0;
+  const { write, context } = sshFileTools(async () => { writes++; return { size: 0 }; }, '/tmp');
+  assert.match(await write.execute({ path: 'a' }, context), /Error:.*content/);
+  assert.equal(writes, 0);
+  await write.execute({ path: 'a', content: '' }, context);
+  assert.equal(writes, 1);
+});

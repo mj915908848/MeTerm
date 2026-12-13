@@ -4,7 +4,7 @@ import { executeTool } from '../src/ai-tool-execution.ts';
 import { runTools } from '../src/ai-tool-orchestrator.ts';
 
 const handler = (execute: Function, safe = false, name = 'write_file'): any =>
-  ({ definition: { name }, execute, isConcurrencySafe: safe });
+  ({ definition: { name, parameters: { properties: {}, required: [] } }, execute, isConcurrencySafe: safe });
 
 test('serial timeout aborts the child and pairs all skipped calls without retrying', async () => {
   const calls = ['1', '2', '3'].map(id => ({ id, type: 'function', function: { name: 'write_file', arguments: '{}' } }));
@@ -57,5 +57,5 @@ test('self-managed tools keep their own deadline and errors are normalized', asy
   const slow = handler(async () => new Promise(resolve => setTimeout(() => resolve('done'), 15)), false, 'run_command');
   assert.equal((await executeTool(slow, {}, {} as any, 1)).result, 'done');
   const failed = await executeTool(handler(async () => { throw 'IPC failed'; }), {}, {} as any);
-  assert.deepEqual(failed, { result: 'IPC failed', isError: true });
+  assert.deepEqual(failed, { status: 'failed', result: 'IPC failed', isError: true });
 });

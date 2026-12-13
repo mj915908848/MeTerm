@@ -1,3 +1,4 @@
+import { modelToolText } from './ai-tool-outcome.ts';
 // ─── AI Agent: rebuild the model context from persisted chat history ───
 //
 // A saved conversation stores UI-facing entries (`ConvEntry`, see
@@ -57,7 +58,7 @@ function userContent(entry: UserEntry): string | ContentPart[] {
  * Restore image parts and error markers using the live message format. */
 function toolContent(entry: ToolEntry): ChatMessage['content'] {
   if (entry.result === null) return INTERRUPTED_TOOL_RESULT;
-  if (!entry.images?.length) return entry.isError ? `Error: ${entry.result}` : entry.result;
+  if (!entry.images?.length) return modelToolText(entry.result, entry.isError);
   const parts: ContentPart[] = [];
   if (entry.result) parts.push({ type: 'text', text: entry.result });
   for (const image of entry.images) {

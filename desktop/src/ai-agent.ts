@@ -42,7 +42,9 @@ import { type AgentEvent } from './ai-agent-events';
 import { runAgentAsGenerator, type ImageAttachment } from './ai-agent-run';
 import { DIAGNOSIS, diagnosisToolAllowed } from './ai-diagnosis';
 import { resumeContent } from './ai-task-resume';
-import { executeTool } from './ai-tool-execution';
+import { ToolRunGuard } from './ai-tool-guard';
+import { validateToolArguments } from './ai-tool-arguments';
+import { modelToolText } from './ai-tool-outcome';
 import { runTools, type ToolExecResult } from './ai-tool-orchestrator';
 import type { ToolHandler } from './ai-tools';
 import { invoke } from '@tauri-apps/api/core';
@@ -342,16 +344,6 @@ export class ToolAgent {
    *  can emit SessionEnd with the right session. */
   private lastSessionId = '';
   /**
-   * Sliding window of the most recent tool-call hashes (toolName + JSON
-   * args). Used by the repeat-action detector to spot the LLM looping on
-   * the same identical call (e.g. spamming press_keys(":q","Enter") at
-   * a vim that already exited). When a hash appears 3+ times in the
-   * last 5 calls, a warning is injected into the result so the LLM
-   * realizes it should switch tactics — call read_screen, web_search,
-   * or stop the loop.
-   */
-  private recentToolHashes: string[] = [];
-  /**
    * Persistent task plan maintained by the LLM via the `todo_write`
    * tool. The list is stored on the agent (not on individual tool
    * calls) so it survives across iterations and can be injected into
@@ -464,9 +456,6 @@ export class ToolAgent {
     this.aborted = false;
     this.messages = buildRestoredMessages(entries);
     this.pendingUserMessages = [];
-    // Loops only make sense within a single run; a restored transcript is not a
-    // continuation of the run that produced it.
-    this.recentToolHashes = [];
   }
 
   // ─── Public API ─────────────────────────────────────────────
@@ -494,9 +483,6 @@ export class ToolAgent {
   ): void {
     this.abort();
     this.aborted = false;
-    // Reset the repeat-action sliding window each new turn — loops only
-    // make sense within the scope of a single agentic run.
-    this.recentToolHashes = [];
 
     // Do not resend the previous turn's approved raw history excerpts,
     // particularly after the user changes providers. Keep the tool pair.
@@ -601,7 +587,6 @@ export class ToolAgent {
     this.pendingUserMessages = [];
     this.toolsSupported = true;
     this.lastResolvedModel = '';
-    this.recentToolHashes = [];
     // Reset the persistent task plan — a fresh conversation should
     // never inherit todos from the previous one.
     this.todoState.clear();
@@ -677,6 +662,7 @@ export class ToolAgent {
     sessionId: string,
     callbacks: AgentCallbacks,
     diagnosis = false,
+    guard = new ToolRunGuard(),
   ): Promise<void> {
     this.runUsage = null;
     const settings = loadSettings();
@@ -1126,6 +1112,12 @@ export class ToolAgent {
             continue;
           }
           let args: Record<string, unknown> = parsedArgs.args;
+          const invalid = validateToolArguments(handler.definition, args);
+          if (invalid) {
+            callbacks.onToolCall?.(toolCall.function.name, {});
+            decisions.set(toolCall.id, { kind: 'reject', message: invalid });
+            continue;
+          }
 
           // PreToolUse hook (in-process) — may deny or mutate args.
           const hookResult = await hooks.emitPreToolUse({
@@ -1141,7 +1133,15 @@ export class ToolAgent {
             callbacks.onToolCall?.(toolCall.function.name, args);
             continue;
           }
-          if (hookResult.replaceArgs) args = hookResult.replaceArgs;
+          if (hookResult.replaceArgs) {
+            args = hookResult.replaceArgs;
+            const invalidReplacement = validateToolArguments(handler.definition, args);
+            if (invalidReplacement) {
+              callbacks.onToolCall?.(toolCall.function.name, {});
+              decisions.set(toolCall.id, { kind: 'reject', message: invalidReplacement });
+              continue;
+            }
+          }
 
           // Notify UI about this tool call (for card rendering).
           callbacks.onToolCall?.(toolCall.function.name, args);
@@ -1274,6 +1274,11 @@ export class ToolAgent {
               continue;
             }
             const finalArgs = approvedHook.replaceArgs ?? approvedArgs;
+            const invalidFinal = validateToolArguments(handler.definition, finalArgs);
+            if (invalidFinal) {
+              decisions.set(toolCall.id, { kind: 'reject', message: invalidFinal });
+              continue;
+            }
             const finalPermission = decidePermission(
               toolCall.function.name,
               finalArgs,
@@ -1362,38 +1367,17 @@ export class ToolAgent {
               else evidenceSession = sid;
             }
             const started = Date.now();
-            const out = await executeTool(handler as ToolHandler, decision.args, toolCtx);
+            const resolved = terminalSessionFor(toolCtx, decision.args);
+            if (!resolved && decision.args.pane != null) return rejected('Requested pane is unavailable. Ask for a new target.');
+            const session = resolved ?? sessionId;
+            const out = await guard.execute(handler, decision.args, toolCtx, session, iteration);
             if (out.uncertain) uncertainTool = toolCall.function.name;
             // Confirmation is the read/write classifier, but it also asks for
             // compound or sudo read-only commands, so look at the command too.
             const changes = (handler as ToolHandler).requiresConfirm(decision.args)
               && (toolCall.function.name !== 'run_command' || commandLooksMutating(String(decision.args.command ?? '')));
-            noteToolCall(selfCheck, toolCall.function.name, changes, out.isError || resultLooksFailed(out.result));
+            noteToolCall(selfCheck, toolCall.function.name, changes, out.status !== 'success');
             if (toolCall.function.name === 'todo_write' && !out.isError) planUpdatedAt = iteration;
-
-            // ── Repeat-action loop detection ──
-            // Track this call in a sliding window of size 5; if the
-            // exact same (toolName, args) hash has appeared 3+ times,
-            // prepend a warning to the result so the LLM realizes it
-            // is looping and switches tactics (read_screen, web_search,
-            // or just stop). The warning is injected even on success
-            // because the problem is BEHAVIORAL, not result-based.
-            const argsHash = (() => {
-              try { return JSON.stringify(decision.args); } catch { return '?'; }
-            })();
-            const hash = `${toolCall.function.name}:${argsHash}`;
-            this.recentToolHashes.push(hash);
-            if (this.recentToolHashes.length > 5) this.recentToolHashes.shift();
-            const repeatCount = this.recentToolHashes.filter(h => h === hash).length;
-            if (repeatCount >= 3) {
-              const warning =
-                `[WARNING: You have called ${toolCall.function.name} with the EXACT same arguments ${repeatCount} times in a row. The terminal state is NOT changing the way you expected — you are stuck in a loop. STOP. Do NOT make a 4th identical call. Instead: (a) call read_screen to see what is actually on the screen right now (the text-based tools may be misleading you), (b) if you are trying to exit a TUI you don't recognize, call web_search "how to quit <program-name>" before sending any more keys, (c) reconsider whether the action you keep repeating even applies — the program may have already moved on.]\n\n`;
-              if (typeof out.result === 'string') {
-                out.result = warning + out.result;
-              } else {
-                out.result = { ...out.result, text: warning + out.result.text };
-              }
-            }
 
             // PostToolUse hook — fire-and-forget. Flatten multimodal
             // results to text for the audit log (image bytes never go
@@ -1428,7 +1412,7 @@ export class ToolAgent {
           let uiText: string;
           let uiImages: Array<{ mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'; data: string; label?: string }> | undefined;
           if (typeof r.result === 'string') {
-            normalizedContent = r.isError ? `Error: ${r.result}` : r.result;
+            normalizedContent = modelToolText(r.result, r.isError);
             uiText = r.result;
           } else {
             // Multimodal: build a ContentPart[] with text + image blocks.
@@ -1449,7 +1433,7 @@ export class ToolAgent {
             content: normalizedContent,
           });
           // UI callback: text + optional images attached via onToolImages.
-          evidence.observe(r.toolName, uiText, r.isError || resultLooksFailed(uiText));
+          evidence.observe(r.toolName, uiText, r.isError || resultLooksFailed(uiText, r.toolName));
           callbacks.onToolResult?.(r.toolName, uiText, r.isError);
           terminalInterrupted ||= isTerminalInterruption(r.toolName, uiText);
           if (uiImages && uiImages.length > 0) {
@@ -1510,7 +1494,7 @@ export class ToolAgent {
           );
           this.abortController = null;
           // Restart loop — user message is still in this.messages
-          return this.runLoop(sessionId, callbacks, diagnosis);
+          return this.runLoop(sessionId, callbacks, diagnosis, guard);
         }
 
         // ── Context overflow → compress and retry ──
