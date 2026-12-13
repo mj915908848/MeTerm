@@ -1,3 +1,4 @@
+import { RunStats, type Finish } from './ai-run-stats';
 import { requestProfile, profileAllows, followUpProfile, type ToolProfile } from './ai-tool-profile';
 // ─── AI Agent ─────────────────────────────────────────────────────
 // Terminal-aware AI agent with Tool Use + Agentic Loop.
@@ -26,7 +27,7 @@ import { loadSettings } from './themes';
 import {
   gatherContext, buildSystemPrompt, fixCodeBlocks,
 } from './ai-agent-context';
-import { supportsHostMemory, supportsToolProfiles } from './app-state';
+import { supportsHostMemory, supportsToolProfiles, supportsAgentStats } from './app-state';
 import { hostNotesKey } from './ai-host-notes';
 import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
 import { createHistorySearchTool } from './ai-tools-history';
@@ -667,9 +668,29 @@ export class ToolAgent {
     callbacks: AgentCallbacks,
     diagnosis = false,
     profile: ToolProfile = 'full',
-    guard = new ToolRunGuard(),
   ): Promise<void> {
     this.runUsage = null;
+    const stats = supportsAgentStats ? new RunStats() : undefined;
+    let finish: Finish = 'error';
+    const tracked: AgentCallbacks = {
+      ...callbacks,
+      onComplete: (...args) => {
+        finish = args[2] ? 'limit' : 'complete';
+        callbacks.onComplete(...args);
+      },
+      onAborted: steps => { finish = 'cancelled'; callbacks.onAborted?.(steps); },
+    };
+    try {
+      await this.runAttempt(sessionId, tracked, diagnosis, profile, new ToolRunGuard(stats), stats);
+    } finally {
+      stats?.save(finish);
+    }
+  }
+
+  private async runAttempt(
+    sessionId: string, callbacks: AgentCallbacks, diagnosis: boolean, profile: ToolProfile,
+    guard: ToolRunGuard, stats?: RunStats,
+  ): Promise<void> {
     const settings = loadSettings();
     const resolved = resolveActiveModel(settings.aiProviders, settings.aiActiveModel);
     if (!resolved) {
@@ -698,6 +719,11 @@ export class ToolAgent {
       temperature: settings.aiTemperature,
       enableThinking: settings.aiEnableThinking,
       thinkingBudget: settings.aiThinkingBudget,
+    };
+
+    const makeProvider = (config: AIProviderConfig) => {
+      const provider = createProvider(config);
+      return stats ? stats.track(provider, config.model) : provider;
     };
 
     const configuredMax: number = settings.aiAgentMaxIterations ?? DEFAULT_MAX_ITERATIONS;
@@ -853,7 +879,7 @@ export class ToolAgent {
             ...providerConfig,
             maxTokens: Math.min(providerConfig.maxTokens, COMPACT_MAX_OUTPUT),
           };
-          const compactProvider = createProvider(compactConfig);
+          const compactProvider = makeProvider(compactConfig);
           const summarized = await summarizeOlderMessages(
             this.messages,
             compactProvider,
@@ -951,7 +977,7 @@ export class ToolAgent {
         ...this.messages,
       ];
 
-      const provider = createProvider(providerConfig);
+      const provider = makeProvider(providerConfig);
       this.abortController = new AbortController();
 
       try {
@@ -1522,7 +1548,7 @@ export class ToolAgent {
           );
           this.abortController = null;
           // Restart loop — user message is still in this.messages
-          return this.runLoop(sessionId, callbacks, diagnosis, profile, guard);
+          return this.runAttempt(sessionId, callbacks, diagnosis, profile, guard, stats);
         }
 
         // ── Context overflow → compress and retry ──
@@ -1633,7 +1659,7 @@ export class ToolAgent {
     this.todoState.interrupt();
     if (stopIfTargetChanged()) return;
     const summary = await this.summarizeAtStepLimit(
-      sessionId, contextLines, providerConfig, useTools ? toolSpecs : [], callbacks, diagnosis, profile,
+      sessionId, contextLines, makeProvider(providerConfig), useTools ? toolSpecs : [], callbacks, diagnosis, profile,
     );
     if (this.aborted) {
       this.abortController = null;
@@ -1666,7 +1692,7 @@ export class ToolAgent {
   private async summarizeAtStepLimit(
     sessionId: string,
     contextLines: number,
-    providerConfig: AIProviderConfig,
+    provider: AIProvider,
     toolSpecs: ToolSpec[],
     callbacks: AgentCallbacks,
     diagnosis = false,
@@ -1687,7 +1713,7 @@ export class ToolAgent {
     this.abortController = new AbortController();
     try {
       const response = await this.callLLM(
-        createProvider(providerConfig),
+        provider,
         [
           { role: 'system', content: systemPrompt.text, stablePrefixChars: systemPrompt.stablePrefixChars },
           ...this.messages,
