@@ -14,7 +14,8 @@ use tauri::State;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::fs::{
-    apply_text_edit, read_lines_from, AgentEditResult, AgentReadResult, AGENT_EDIT_MAX_BYTES,
+    apply_text_edit, file_undo, prepare_write, read_lines_from, AgentEditResult, AgentReadResult,
+    AgentWriteResult, AGENT_EDIT_MAX_BYTES, UNDO_LIMIT,
 };
 use crate::server::ServerState;
 
@@ -220,11 +221,30 @@ pub async fn sftp_write_file(
     session_id: String,
     path: String,
     content: String,
-) -> Result<u64, String> {
+    capture_undo: Option<bool>,
+    expected_content: Option<String>,
+) -> Result<AgentWriteResult, String> {
     let sftp = sftp_for(&state, &session_id)?;
+    let previous = if (capture_undo.unwrap_or(false) || expected_content.is_some())
+        && sftp
+            .symlink_metadata(path.clone())
+            .await
+            .is_ok_and(|m| m.is_regular())
+    {
+        read_remote_bytes(&sftp, &path, UNDO_LIMIT)
+            .await
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+    } else {
+        None
+    };
+    let undo = prepare_write(previous, &content, expected_content.as_deref())?;
     create_parent_dirs(&sftp, &path).await?;
     store_remote_file(&sftp, &path, content.as_bytes()).await?;
-    Ok(content.len() as u64)
+    Ok(AgentWriteResult {
+        size: content.len() as u64,
+        undo,
+    })
 }
 
 #[tauri::command]
@@ -235,17 +255,26 @@ pub async fn sftp_edit_file(
     old_string: String,
     new_string: String,
     replace_all: Option<bool>,
+    capture_undo: Option<bool>,
 ) -> Result<AgentEditResult, String> {
     let sftp = sftp_for(&state, &session_id)?;
     let bytes = read_remote_bytes(&sftp, &path, AGENT_EDIT_MAX_BYTES).await?;
     let content =
         String::from_utf8(bytes).map_err(|_| "file is not valid UTF-8 text".to_string())?;
-    let (edited, result) = apply_text_edit(
+    let (edited, mut result) = apply_text_edit(
         &content,
         &old_string,
         &new_string,
         replace_all.unwrap_or(false),
     )?;
+    if capture_undo.unwrap_or(false)
+        && sftp
+            .symlink_metadata(path.clone())
+            .await
+            .is_ok_and(|m| m.is_regular())
+    {
+        result.undo = file_undo(&content, &edited);
+    }
     store_remote_file(&sftp, &path, edited.as_bytes()).await?;
     Ok(result)
 }

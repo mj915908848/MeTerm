@@ -1042,6 +1042,7 @@ export class ToolAgent {
         //    up-front, serially, because the UI can only prompt once at
         //    a time) ──
         const toolCtx = buildToolContext(sessionId);
+        toolCtx.recordFileChange = meta.recordFileChange;
         toolCtx.memoryPaneNumber = meta.targetPaneNumber;
         toolCtx.memoryKey = meta.memoryKey;
         toolCtx.memoryRevision = systemPrompt.memoryRevision;

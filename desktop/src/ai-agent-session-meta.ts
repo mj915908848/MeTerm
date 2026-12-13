@@ -12,6 +12,7 @@
 // headless use), a no-op default is returned.
 
 export interface SessionMeta {
+  recordFileChange?: import('./ai-file-undo').FileRecorder;
   isTargetCurrent?: () => boolean;
   memoryKey?: string;
   historyScope?: () => import('./ai-tools-history').HistoryScope | undefined;

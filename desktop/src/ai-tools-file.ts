@@ -28,6 +28,11 @@ import {
   sudoCommitCommand, sudoStageCommand, tempFileCommand,
 } from './ai-sudo-file';
 
+interface AgentWriteResult {
+  size: number;
+  undo?: import('./ai-file-undo').FileSnapshot | null;
+}
+
 interface AgentReadResult {
   content: string | null;
   size: number;
@@ -318,8 +323,8 @@ export function createWriteFileTool(): ToolHandler {
         if (unsupported) return unsupported;
         try {
           return await withSudoTemp(ctx, filePath, { stage: false, commit: true, mkdirs: true }, async (temp) => {
-            const written = await invoke<number>('sftp_write_file', { sessionId: ctx.sessionId, path: temp, content });
-            return `File written successfully with sudo: ${filePath} (${written} bytes)`;
+            const written = await invoke<AgentWriteResult>('sftp_write_file', { sessionId: ctx.sessionId, path: temp, content });
+            return `File written successfully with sudo: ${filePath} (${written.size} bytes)`;
           });
         } catch (e) {
           return `Error writing file: ${fmtError(e)}`;
@@ -330,12 +335,14 @@ export function createWriteFileTool(): ToolHandler {
         const sftpPath = resolveSftpPath(filePath, ctx.cwd ?? '');
         if (sftpPath) {
           try {
-            const written = await invoke<number>('sftp_write_file', {
+            const written = await invoke<AgentWriteResult>('sftp_write_file', {
               sessionId: ctx.sessionId,
               path: sftpPath,
               content,
+              captureUndo: !!ctx.recordFileChange && !hasSensitivePathComponent(sftpPath),
             });
-            return `File written successfully: ${filePath} (${written} bytes)`;
+            if (!ctx.abortSignal?.aborted) ctx.recordFileChange?.(sftpPath, written.undo);
+            return `File written successfully: ${filePath} (${written.size} bytes)`;
           } catch (e) {
             if (!sftpUnavailable(e)) return `Error writing file: ${fmtError(e)}`;
           }
@@ -368,11 +375,13 @@ export function createWriteFileTool(): ToolHandler {
       const localPath = resolveLocalToolPath(filePath, ctx.cwd);
       if (!localPath) return 'Error: cannot resolve a relative path because the terminal working directory is unavailable.';
       try {
-        const written = await invoke<number>('agent_write_file', {
+        const written = await invoke<AgentWriteResult>('agent_write_file', {
           path: localPath,
           content,
+          captureUndo: !!ctx.recordFileChange && !hasSensitivePathComponent(localPath),
         });
-        return `File written successfully: ${filePath} (${written} bytes)`;
+        if (!ctx.abortSignal?.aborted) ctx.recordFileChange?.(localPath, written.undo);
+        return `File written successfully: ${filePath} (${written.size} bytes)`;
       } catch (e) {
         return `Error writing file: ${fmtError(e)}`;
       }
@@ -382,10 +391,9 @@ export function createWriteFileTool(): ToolHandler {
 
 // ─── edit_file ──────────────────────────────────────────────────
 
-interface AgentEditResult {
+interface AgentEditResult extends AgentWriteResult {
   replacements: number;
   first_line: number;
-  size: number;
 }
 
 export function createEditFileTool(): ToolHandler {
@@ -444,11 +452,17 @@ export function createEditFileTool(): ToolHandler {
             sessionId: ctx.sessionId,
             path: sftpPath,
             ...params,
+            captureUndo: !!ctx.recordFileChange && !hasSensitivePathComponent(sftpPath),
           });
+          if (!ctx.abortSignal?.aborted) ctx.recordFileChange?.(sftpPath, result.undo);
         } else {
           const localPath = resolveLocalToolPath(filePath, ctx.cwd);
           if (!localPath) return 'Error: cannot resolve a relative path because the terminal working directory is unavailable.';
-          result = await invoke<AgentEditResult>('agent_edit_file', { path: localPath, ...params });
+          result = await invoke<AgentEditResult>('agent_edit_file', {
+            path: localPath, ...params,
+            captureUndo: !!ctx.recordFileChange && !hasSensitivePathComponent(localPath),
+          });
+          if (!ctx.abortSignal?.aborted) ctx.recordFileChange?.(localPath, result.undo);
         }
       } catch (e) {
         if (ctx.isSSH && sftpUnavailable(e)) {

@@ -528,7 +528,7 @@ export function sendToLLMFrom(
   text: string,
   host: ChatOpsHost,
 ): boolean {
-  if (!allowConversationSend(instance)) return false;
+  if (!allowConversationSend(instance) || instance.state.restoringFile) return false;
   // Guard: if the agent is already streaming, inject the message into
   // the running conversation instead of starting a new run. This
   // prevents the race condition where a quick-prompt click or side-panel

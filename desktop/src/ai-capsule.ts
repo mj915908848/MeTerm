@@ -1,3 +1,4 @@
+import { createFileRecorder } from './ai-file-undo';
 import type { CommandResult } from './command-tracker';
 import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
@@ -200,10 +201,14 @@ class AICapsuleManagerClass {
       const host = state.conversationHost;
       const conversationId = state.currentConversationId;
       // Focus may move freely. Replacing the session, host or conversation invalidates the run.
-      const isTargetCurrent = () => this.tabStates.get(tabId) === state
-        && state.currentConversationId === conversationId && state.activeRunTargetPaneNumber === number
+      const ownsSession = () => this.tabStates.get(tabId) === state
+        && state.currentConversationId === conversationId
         && hostsMatch(host, state.conversationHost) && matchesRunTarget(sessionId, tabId, number, host);
+      const isTargetCurrent = () => state.activeRunTargetPaneNumber === number && ownsSession();
       return {
+        recordFileChange: (isMacPlatform || isWindowsPlatform) && host && number
+          ? createFileRecorder(state, host, sessionId, number, ownsSession, isTargetCurrent)
+          : undefined,
         targetPaneNumber: number,
         isTargetCurrent,
         memoryKey: host && isTargetCurrent() ? conversationNotesKey(host) : undefined,
