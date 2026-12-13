@@ -84,7 +84,7 @@ function dispatchEvent(ev: AgentEvent, cb: AgentCallbacks): void {
       // No legacy callback for this — we rely on onComplete below.
       break;
     case 'complete':
-      cb.onComplete(ev.text);
+      cb.onComplete(ev.text, ev.experience);
       break;
     case 'aborted':
       cb.onAborted?.(ev.stepsCompleted);

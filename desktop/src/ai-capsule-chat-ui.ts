@@ -13,7 +13,9 @@ import { notifyAgentComplete, notifyAgentError } from './ai-notifications';
 import { attachLightboxClick } from './ai-image-lightbox';
 import { removeEmptyState } from './ai-empty-state';
 import { conversationNotesKey } from './ai-host-notes';
-import { hostNotesLoadedNotice } from './ai-host-notes-popover';
+import { experienceCard } from './ai-experience-card';
+import { supportsHostMemory } from './app-state';
+import { hostNotesLoadedNotice, hostNotesKeyForSession } from './ai-host-notes-popover';
 import { TabManager } from './tabs';
 
 export const LLM_SEND_SVG = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8L7 3.5 13.5 2.5 12.5 9 8 13.5z"/><path d="M2.5 8L6.5 6.5 9.5 9.5 8 13.5"/><circle cx="9.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`;
@@ -550,6 +552,7 @@ export function buildAgentCallbacks(
     showConfirmCard: (inst: AICapsuleInstance, toolName: string, args: Record<string, unknown>) => Promise<boolean | string>;
   },
 ): AgentCallbacks {
+  const conversationId = instance.currentConversationId;
   const finalizeDeps = {
     addHistory: deps.addHistory,
     bindCommandButtons: deps.bindCommandButtons,
@@ -583,11 +586,24 @@ export function buildAgentCallbacks(
     },
     onToolImages: (toolName, images) => deps.updateToolResultImages?.(instance, toolName, images),
     onConfirmRequired: (toolName, args) => deps.showConfirmCard(instance, toolName, args),
-    onComplete: (fullText) => {
+    onComplete: (fullText, experience) => {
       // The agent settles a plan step left in_progress when the run ends
       // with a reply; record that so a restored chat shows the same board.
       recordLocalPlanUpdate(instance, 'Local task-plan update after the run ended with a reply. No tool was executed for this update.');
       finalizeMessage(instance, fullText, finalizeDeps);
+      const container = instance.chatPanel?.querySelector('.ai-chat-messages');
+      if (!supportsHostMemory || !experience || !container) return;
+      const card = experienceCard(experience, () => {
+        const located = TabManager.locateSession(experience.sessionId);
+        return !!located && located.tab.id === instance.tabId
+          && instance.currentConversationId === conversationId
+          && !!instance.conversationHost && conversationNotesKey(instance.conversationHost) === experience.key
+          && hostNotesKeyForSession(experience.sessionId) === experience.key;
+      });
+      if (card) {
+        container.append(card);
+        scrollChatToEnd(container);
+      }
     },
     onError: (err) => {
       instance.agent.interruptTodos();

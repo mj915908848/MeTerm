@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { ExperienceEvidence } from '../src/ai-experience.ts';
+import { resultLooksFailed } from '../src/ai-self-check.ts';
 import { runTools } from '../src/ai-tool-orchestrator.ts';
 
 const calls = Array.from({ length: 4 }, (_, i) => ({
@@ -12,7 +14,7 @@ const calls = Array.from({ length: 4 }, (_, i) => ({
 
 // Execute the real result-draining loop. Importing ToolAgent in Node pulls in
 // the extensionless desktop/Tauri graph, so isolate this AST statement while
-// supplying only its message history and callbacks.
+// supplying its run-local dependencies.
 function drainResults(results: Array<{ callId: string; toolName: string; result: string; isError: boolean }>, aborted = false) {
   const source = readFileSync(new URL('../src/ai-agent.ts', import.meta.url), 'utf8');
   const parsed = ts.createSourceFile('ai-agent.ts', source, ts.ScriptTarget.Latest, true);
@@ -35,8 +37,8 @@ function drainResults(results: Array<{ callId: string; toolName: string; result:
   const agent = { messages: [] as Array<{ tool_call_id: string }>, abortController: {}, aborted };
   const callbacks = { onError: (error: Error) => errors.push(error), onToolResult: () => {}, onAborted: () => aborts++ };
   const drain = new Function('results', 'callbacks', 'MAX_CONSECUTIVE_ERRORS',
-    'isTerminalInterruption', `let consecutiveErrors = 0; let terminalInterrupted = false; let tooManyToolErrors = false; let iteration = 0; ${body}`);
-  drain.call(agent, results, callbacks, 3, () => false);
+    'isTerminalInterruption', 'evidence', 'resultLooksFailed', `let consecutiveErrors = 0; let terminalInterrupted = false; let tooManyToolErrors = false; let iteration = 0; ${body}`);
+  drain.call(agent, results, callbacks, 3, () => false, new ExperienceEvidence(), resultLooksFailed);
   return { agent, errors, aborts };
 }
 

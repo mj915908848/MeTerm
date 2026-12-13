@@ -43,7 +43,7 @@ export type Change =
   | { kind: 'add'; text: string; category: Category }
   | { kind: 'edit'; index: number; text: string; category: Category }
   | { kind: 'pin' | 'delete'; index: number }
-  | { kind: 'append' | 'replace'; text: string };
+  | { kind: 'append' | 'replace' | 'experience'; text: string };
 
 export function changeFacts(current: Fact[], change: Change, now: number): Fact[] {
   const next = current.slice();
@@ -65,6 +65,7 @@ export function changeFacts(current: Fact[], change: Change, now: number): Fact[
       break;
     }
     case 'add':
+    case 'experience':
     case 'append':
     case 'replace': {
       const existing = new Map(current.map(f => [identity(f.text), f]));
@@ -76,9 +77,9 @@ export function changeFacts(current: Fact[], change: Change, now: number): Fact[
         if (seen.has(id)) continue;
         seen.add(id);
         next.push(existing.get(id) ?? { ...fact, origin: change.kind === 'add' ? 'user' : 'agent',
-          category: change.kind === 'add' ? change.category : 'general' });
+          category: change.kind === 'add' ? change.category : change.kind === 'experience' ? 'experience' : 'general' });
       }
-      if (change.kind === 'add' && next.length === current.length) throw new Error('duplicate');
+      if ((change.kind === 'add' || change.kind === 'experience') && next.length === current.length) throw new Error('duplicate');
       break;
     }
   }

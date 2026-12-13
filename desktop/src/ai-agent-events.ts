@@ -59,7 +59,7 @@ export type AgentEvent =
   /** The agent finalized an assistant message (no more tool calls this turn). */
   | { type: 'assistant_message'; content: string }
   /** The entire run has completed successfully. */
-  | { type: 'complete'; text: string }
+  | { type: 'complete'; text: string; experience?: import('./ai-experience').ExperienceDraft }
   /** The run was aborted (user / abort signal). */
   | { type: 'aborted'; stepsCompleted: number }
   /** Tools were disabled because the model doesn't support them. */
