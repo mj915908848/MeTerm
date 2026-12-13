@@ -61,6 +61,12 @@ function generateTabId(): string {
 class TabManagerClass {
   tabs: Tab[] = [];
   activeTabId: string | null = null;
+  // Bound at startup to keep UI teardown dependencies out of the tab model.
+  private releaseSession!: (id: string) => void;
+  setSessionRelease(release: (id: string) => void): void {
+    this.releaseSession = release;
+  }
+
   private listeners = new Set<() => void>();
 
   subscribe(listener: () => void): () => void {
@@ -72,7 +78,7 @@ class TabManagerClass {
     this.listeners.forEach((listener) => listener());
   }
 
-  private updateStatus(tabId: string, sessionId: string, status: SessionStatus): void {
+  updateStatus(tabId: string, sessionId: string, status: SessionStatus): void {
     const tab = this.tabs.find((t) => t.id === tabId);
     if (!tab) return;
     // Only update tab-level status if this is the focused session
@@ -83,7 +89,7 @@ class TabManagerClass {
     }
   }
 
-  private updateTitle(tabId: string, sessionId: string, title: string): void {
+  updateTitle(tabId: string, sessionId: string, title: string): void {
     const tab = this.tabs.find((t) => t.id === tabId);
     if (!tab) return;
     const focusedLeaf = findLeafById(tab.splitRoot, tab.focusedPaneId);
@@ -91,6 +97,22 @@ class TabManagerClass {
       tab.title = title || tab.title;
       this.notify();
     }
+  }
+
+  addPendingTab(kind: 'ssh' | 'js', title: string): Tab {
+    const pane = generatePaneId();
+    const id = `tab-${kind}-${pane}`;
+    const tab: Tab = {
+      id, title, status: 'connecting',
+      splitRoot: { type: 'leaf', id: pane, sessionId: `pending-${id}` },
+      focusedPaneId: pane,
+      paneCounterNext: 2,
+      paneNumbers: new Map([[pane, 1]]),
+    };
+    this.tabs.push(tab);
+    this.activeTabId = id;
+    this.notify();
+    return tab;
   }
 
   async addTab(port: number, token: string, shell?: string, cwd?: string): Promise<void> {
@@ -217,8 +239,7 @@ class TabManagerClass {
     // Destroy all sessions in the split tree
     const leaves = getAllLeaves(tab.splitRoot);
     for (const leaf of leaves) {
-      TerminalRegistry.destroy(leaf.sessionId);
-      invoke('delete_session', { sessionId: leaf.sessionId }).catch(() => {});
+      this.releaseSession(leaf.sessionId);
     }
 
     this.tabs = this.tabs.filter((t) => t.id !== tabId);
@@ -258,48 +279,65 @@ class TabManagerClass {
     direction: SplitDirection,
     port: number,
     authToken: string,
-    sshConfig?: SSHConnectionConfig,
+    remote?: {
+      config: SSHConnectionConfig;
+      connect?: () => Promise<string>;
+      attach: (id: string) => void;
+    },
     shell?: string,
   ): Promise<{ paneId: string; sessionId: string } | null> {
     const tab = this.tabs.find((t) => t.id === tabId);
     if (!tab) return null;
 
+    const source = findLeafById(tab.splitRoot, paneId)?.sessionId;
+    if (!source || source.startsWith('pending-')) return null;
+
     // Create new session — SSH or local
     let newSessionId: string;
-    if (sshConfig) {
-      newSessionId = await createSSHSessionForConfig(sshConfig, port, authToken);
+    if (remote) {
+      newSessionId = remote.connect ? await remote.connect()
+        : await createSSHSessionForConfig(remote.config, port, authToken);
     } else {
       const raw = await invoke<string>('create_session', { shell: shell || null });
       const parsed = JSON.parse(raw) as SessionCreateResponse;
       newSessionId = parsed.id;
     }
 
-    // Split the tree
+    // The tab, pane or source connection can disappear while awaiting the broker.
+    if (!this.tabs.includes(tab) || findLeafById(tab.splitRoot, paneId)?.sessionId !== source) {
+      this.releaseSession(newSessionId);
+      return null;
+    }
+    const oldRoot = tab.splitRoot;
     const newRoot = splitLeaf(tab.splitRoot, paneId, direction, newSessionId);
-    tab.splitRoot = newRoot;
 
     // Find the new leaf (it will be the second child of the new branch)
     const allLeaves = getAllLeaves(newRoot);
     const newLeaf = allLeaves.find((l) => l.sessionId === newSessionId);
-    if (!newLeaf) return null;
+    if (!newLeaf) {
+      this.releaseSession(newSessionId);
+      return null;
+    }
+    tab.splitRoot = newRoot;
 
     // Allocate a fresh pane number for the newly-split pane.
     // Numbers are monotonic per-tab and never recycled.
     tab.paneNumbers.set(newLeaf.id, tab.paneCounterNext);
     tab.paneCounterNext += 1;
 
-    // Create terminal for new session
-    TerminalRegistry.create(
-      newSessionId,
-      port,
-      authToken,
-      (status) => {
-        this.updateStatus(tabId, newSessionId, status);
-      },
-      (title) => {
-        this.updateTitle(tabId, newSessionId, title);
-      },
-    );
+    try {
+      if (remote) remote.attach(newSessionId);
+      else TerminalRegistry.create(
+        newSessionId, port, authToken,
+        status => this.updateStatus(tabId, newSessionId, status),
+        title => this.updateTitle(tabId, newSessionId, title),
+      );
+    } catch (error) {
+      tab.splitRoot = oldRoot;
+      tab.paneNumbers.delete(newLeaf.id);
+      this.releaseSession(newSessionId);
+      throw error;
+    }
 
     this.notify();
     return { paneId: newLeaf.id, sessionId: newSessionId };
@@ -320,8 +358,7 @@ class TabManagerClass {
     const closedNumber = tab.paneNumbers.get(paneId);
 
     // Destroy the session
-    TerminalRegistry.destroy(leaf.sessionId);
-    invoke('delete_session', { sessionId: leaf.sessionId }).catch(() => {});
+    this.releaseSession(leaf.sessionId);
 
     // Remove from tree
     const newRoot = removeLeaf(tab.splitRoot, paneId);

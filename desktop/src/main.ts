@@ -30,6 +30,7 @@ import './styles/fullscreen-mac.css';
 import '@xterm/xterm/css/xterm.css';
 
 import { TabManager } from './tabs';
+import { releaseSession } from './session-manager';
 import { TerminalRegistry } from './terminal';
 import { loadSettings } from './themes';
 import {
@@ -149,6 +150,7 @@ async function init(): Promise<void> {
 
   setLanguage(settings.language);
   setCloseAllSessionsHandler(closeAllSessions);
+  TabManager.setSessionRelease(releaseSession);
   setOverlayCallbacks({ activateTab, renderTabs, showHomeView, terminalPanelEl });
   setViewManagerCallbacks({ renderTabs, renderToolbarActions });
   setSessionActionsCallbacks({ renderTabs, renderToolbarActions });

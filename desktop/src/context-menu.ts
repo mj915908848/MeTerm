@@ -11,9 +11,7 @@
 
 import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { DrawerManager } from './drawer';
-import { AICapsuleManager } from './ai-capsule';
-import { getAllLeaves, countLeaves, findLeafById } from './split-pane';
+import { getAllLeaves, countLeaves } from './split-pane';
 import { StatusBar } from './status-bar';
 import { t } from './i18n';
 import { buildFieldMenu, isFieldInputType } from './editable-menu-model';
@@ -31,14 +29,8 @@ import { activateTab, showHomeView, openSettings, connectionLabelFor } from './v
 import { doSplitPane, createNewSession, closeAllSessions } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
-  pendingMasterRequests,
-  reclaimSessionIds,
-  removeKickedOverlay, removeReconnectOverlay,
-} from './overlays';
-import {
   settings,
-  sshConfigMap, sessionProgressMap,
-  jumpServerConfigMap,
+  sshConfigMap,
 } from './app-state';
 import type { SSHConnectionConfig } from './ssh';
 
@@ -110,20 +102,6 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
   };
 
   const closeTab = async (tabId: string) => {
-    const closingTab = TabManager.tabs.find((t) => t.id === tabId);
-    if (closingTab) {
-      const closingLeaves = getAllLeaves(closingTab.splitRoot);
-      for (const leaf of closingLeaves) {
-        DrawerManager.destroy(leaf.sessionId);
-        AICapsuleManager.destroy(leaf.sessionId);
-        sshConfigMap.delete(leaf.sessionId);
-        jumpServerConfigMap.delete(leaf.sessionId);
-        reclaimSessionIds.delete(leaf.sessionId);
-        sessionProgressMap.delete(leaf.sessionId);
-        removeKickedOverlay(leaf.sessionId);
-        removeReconnectOverlay(leaf.sessionId);
-      }
-    }
     await TabManager.closeTab(tabId);
   };
 
@@ -593,20 +571,6 @@ export function showCustomContextMenu(event: MouseEvent): void {
   });
   addItem(t('contextMenuCloseSession'), () => {
     if (TabManager.activeTabId) {
-      const activeTab = TabManager.getActiveTab();
-      if (activeTab) {
-        const closingLeaves = getAllLeaves(activeTab.splitRoot);
-        for (const leaf of closingLeaves) {
-          DrawerManager.destroy(leaf.sessionId);
-          AICapsuleManager.destroy(leaf.sessionId);
-          sshConfigMap.delete(leaf.sessionId);
-          jumpServerConfigMap.delete(leaf.sessionId);
-          reclaimSessionIds.delete(leaf.sessionId);
-          sessionProgressMap.delete(leaf.sessionId);
-          removeKickedOverlay(leaf.sessionId);
-          removeReconnectOverlay(leaf.sessionId);
-        }
-      }
       void TabManager.closeTab(TabManager.activeTabId).then(async () => {
         if (TabManager.activeTabId) {
           await activateTab(TabManager.activeTabId);
@@ -675,18 +639,6 @@ export function showCustomContextMenu(event: MouseEvent): void {
         }
       });
       addItem(t('closePane'), () => {
-        const closingLeaf = findLeafById(activeTabForCtx.splitRoot, activeTabForCtx.focusedPaneId);
-        if (closingLeaf) {
-          DrawerManager.destroy(closingLeaf.sessionId);
-          AICapsuleManager.destroy(closingLeaf.sessionId);
-          sshConfigMap.delete(closingLeaf.sessionId);
-          jumpServerConfigMap.delete(closingLeaf.sessionId);
-          reclaimSessionIds.delete(closingLeaf.sessionId);
-          { const pr = pendingMasterRequests.get(closingLeaf.sessionId); if (pr) { clearTimeout(pr.timerId); pendingMasterRequests.delete(closingLeaf.sessionId); } }
-          sessionProgressMap.delete(closingLeaf.sessionId);
-          removeKickedOverlay(closingLeaf.sessionId);
-          removeReconnectOverlay(closingLeaf.sessionId);
-        }
         void TabManager.closePane(activeTabForCtx.id, activeTabForCtx.focusedPaneId).then(async () => {
           if (TabManager.activeTabId) {
             await activateTab(TabManager.activeTabId);

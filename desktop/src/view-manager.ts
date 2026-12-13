@@ -218,10 +218,10 @@ export function syncPaneStatusBar(): void {
 
 /** Label the status bar's connection capsule shows for a session. */
 export function connectionLabelFor(sessionId: string | null): string {
-  const ssh = sessionId ? sshConfigMap.get(sessionId) : undefined;
-  if (ssh) return `${ssh.username}@${ssh.host}`;
   const js = sessionId ? jumpServerConfigMap.get(sessionId) : undefined;
   if (js) return `${js.account.username}@${js.asset.address}`;
+  const ssh = sessionId ? sshConfigMap.get(sessionId) : undefined;
+  if (ssh) return `${ssh.username}@${ssh.host}`;
   return t('statusLocal');
 }
 
