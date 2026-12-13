@@ -378,6 +378,8 @@ export interface AppSettings {
   tldrEnabled: boolean;
   cmdCompletionEnabled: boolean;
   /** Auto-inject shell hook on SSH/remote sessions for command history & AI Agent */
+  commandTracking?: boolean;
+  commandNotifications?: boolean;
   shellHookInjection: boolean;
   /** Auto-create a new local session on app startup */
   autoNewSession: boolean;

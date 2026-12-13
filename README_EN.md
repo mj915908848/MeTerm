@@ -63,6 +63,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 - Command completion & tldr help cards
 - **Find in terminal** — Search the active pane's output with Cmd+F on macOS or Ctrl+Shift+F on Windows. Supports regex and case-sensitive matching.
 - **Command snippets** — Manage reusable commands in Settings › Terminal › Snippets. Open the palette with Cmd/Ctrl+Shift+S to insert or run a snippet.
+- **Command results (Windows / macOS)** — Open command history below the terminal to filter by host or outcome and search commands and directories. Copy the last output, rerun a single-line command or draft an AI question about a failure. Review the draft before sending it, as it can include the last 4,000 characters of output. Requires a shell hook. Timing uses shell duration when available and otherwise estimates submission to prompt. Under Settings › Terminal › Command Assist, disable results or opt into notifications for commands lasting at least 30 seconds (requires terminal notifications).
 - **Synced input across panes** — Toggle with Cmd/Ctrl+Shift+I to send typing and pastes to all panes in the current tab. Highlighted borders show when it is active.
 - Home quick search — Local commands + web search (requires self-hosted [SearXNG](https://github.com/searxng/searxng))
 - Themes & Backgrounds — 8 terminal color themes and customizable background images

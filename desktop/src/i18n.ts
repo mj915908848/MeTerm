@@ -648,6 +648,21 @@ export interface Translations {
   cmdCompletionEnable: string;
   cmdCompletionHint: string;
   // Shell hook injection
+  commandTracking: string;
+  commandTrackingHint: string;
+  commandNotify: string;
+  commandNotifyHint: string;
+  commandDone: string;
+  commandAll: string;
+  commandSuccess: string;
+  commandFailure: string;
+  commandHost: string;
+  commandCopyOutput: string;
+  commandRerun: string;
+  commandAnalyze: string;
+  commandQuestion: string;
+  commandUnavailable: string;
+  commandCopied: string;
   shellHookEnable: string;
   shellHookHint: string;
   settingsGroupCommandAssist: string;
@@ -1535,6 +1550,21 @@ const translations: Record<Language, Translations> = {
     tldrExamples: 'Examples',
     cmdCompletionEnable: 'Enable command completion (inline ghost text)',
     cmdCompletionHint: 'Shows grey suggestions in the terminal; press → to accept. Suggestions come from your command history first, then the tldr index.',
+    commandTracking: 'Command results',
+    commandTrackingHint: 'With a shell hook, save exit status, starting directory and elapsed time in command history.',
+    commandNotify: 'Notify when long commands finish',
+    commandNotifyHint: 'Requires command results and terminal notifications. Triggers after 30 seconds or more.',
+    commandDone: 'Command finished',
+    commandAll: 'All results',
+    commandSuccess: 'Succeeded',
+    commandFailure: 'Failed',
+    commandHost: 'History host',
+    commandCopyOutput: 'Copy last output',
+    commandRerun: 'Run again',
+    commandAnalyze: 'Draft AI question',
+    commandQuestion: 'Explain this failed command and suggest a fix. Do not execute it.',
+    commandUnavailable: 'Command or output unavailable',
+    commandCopied: 'Output copied',
     shellHookEnable: 'Inject shell hook into SSH sessions',
     shellHookHint: 'Records full command history (including Tab completions) and lets the AI agent see exactly when a command finishes, its exit code and the current directory. When off, history comes from keyboard input only and the agent has to guess when commands finish.',
     settingsGroupCommandAssist: 'Command Assist',
@@ -2335,6 +2365,21 @@ const translations: Record<Language, Translations> = {
     tldrExamples: '示例',
     cmdCompletionEnable: '启用命令补全（行内提示文字）',
     cmdCompletionHint: '在终端里显示灰色建议，按 → 接受。优先来自你的历史命令，其次是 tldr 命令索引。',
+    commandTracking: '命令执行结果',
+    commandTrackingHint: '需 Shell Hook。历史记录保存退出码、提交时的目录和耗时。',
+    commandNotify: '长命令完成通知',
+    commandNotifyHint: '需开启命令执行结果和终端通知。命令耗时达到 30 秒时通知。',
+    commandDone: '命令已结束',
+    commandAll: '全部结果',
+    commandSuccess: '成功',
+    commandFailure: '失败',
+    commandHost: '历史记录主机',
+    commandCopyOutput: '复制上次输出',
+    commandRerun: '重新运行',
+    commandAnalyze: '生成 AI 分析草稿',
+    commandQuestion: '请分析下面的命令为什么失败，给出修复建议，请勿执行。',
+    commandUnavailable: '命令或输出已不可用',
+    commandCopied: '输出已复制',
     shellHookEnable: '在 SSH 会话中注入 Shell Hook',
     shellHookHint: '用于记录完整的命令历史（包括 Tab 补全的命令），也让 AI Agent 准确知道命令何时结束、退出码和当前目录。关闭后命令历史只能从键盘输入记录，Agent 只能靠猜测判断命令是否结束。',
     settingsGroupCommandAssist: '命令辅助',

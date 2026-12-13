@@ -814,3 +814,50 @@ html.vibrancy-active .ai-prompt-hint {
   -webkit-backdrop-filter: blur(20px);
 }
 
+
+/* Shell results reuse the history trigger so the most recent status stays visible. */
+.ai-bar-btn-history[data-result] {
+  width: auto;
+  gap: 4px;
+  font: 11px var(--font-mono);
+}
+.ai-bar-btn-history[data-result]::after { content: attr(data-result); }
+.ai-bar-btn-history[data-success="true"]::after,
+.ai-history-meta[data-success="true"] { color: #38b985; }
+.ai-bar-btn-history[data-success="false"]::after,
+.ai-history-meta[data-success="false"] { color: #ed7777; }
+.command-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 8px 8px;
+}
+.command-filters :is(select, button) {
+  max-width: 100%;
+  font: inherit;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding: 3px 6px;
+  color: var(--text-primary);
+  background: rgb(var(--bg-settings));
+  cursor: pointer;
+}
+.command-filters select:first-child { flex: 1 1 110px; min-width: 0; }
+.command-filters :is(select, button):hover { border-color: var(--accent); }
+.command-cwd {
+  display: block;
+  color: var(--text-muted);
+  margin-top: 2px;
+  font-size: 11px;
+}
+.command-summary {
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12px var(--font-mono);
+  color: var(--text-primary);
+  padding: 4px 0;
+}

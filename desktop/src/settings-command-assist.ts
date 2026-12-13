@@ -1,3 +1,4 @@
+import { supportsCommandTracking } from './app-state';
 // Settings › Terminal › Command Assist: tldr help, inline command
 // completion and SSH shell-hook injection. None of these need an AI
 // provider, so they live with the terminal settings.
@@ -73,5 +74,12 @@ export function createCommandAssistRows(
   const hookRow = switchRow('shell-hook-enable', t('shellHookEnable'), current.shellHookInjection,
     (on) => update({ shellHookInjection: on }), t('shellHookHint'));
 
-  return [tldrRow, dataRow, completionRow, hookRow];
+  const rows: HTMLElement[] = [tldrRow, dataRow, completionRow, hookRow];
+  if (supportsCommandTracking) {
+    rows.push(switchRow('command-tracking', t('commandTracking'), current.commandTracking !== false,
+      on => update({ commandTracking: on }), t('commandTrackingHint')));
+    rows.push(switchRow('command-notifications', t('commandNotify'), !!current.commandNotifications,
+      on => update({ commandNotifications: on }), t('commandNotifyHint')));
+  }
+  return rows;
 }

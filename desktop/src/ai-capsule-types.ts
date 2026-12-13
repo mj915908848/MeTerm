@@ -1,6 +1,9 @@
 import { AIAgent } from './ai-agent';
 
 export interface HistoryEntry {
+  cwd?: string;
+  durationMs?: number;
+  exitCode?: number;
   command: string;
   timestamp: number;
   source: 'manual' | 'ai';
@@ -102,6 +105,7 @@ export interface AICapsuleInstance {
   element: HTMLDivElement;
   selectedModel: string;
   history: HistoryEntry[];
+  filteredHistory?: HistoryEntry[];
   lineBuffer: string;
   unsubInput: (() => void) | null;
   unsubShellIdle: (() => void) | null;
