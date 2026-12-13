@@ -667,3 +667,29 @@ html.vibrancy-active #editor-window-container {
   opacity: 0.55;
   font-size: 11px;
 }
+
+.editor-diff-dialog {
+  width: min(90vw, 960px);
+  max-height: 85vh;
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--fill-hover);
+  border-radius: 12px;
+  background: rgb(var(--bg-card, 37, 37, 38));
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.editor-diff-dialog::backdrop { background: rgba(0, 0, 0, .38); }
+.editor-diff-dialog > div { margin-top: 8px; color: var(--text-secondary); }
+.editor-diff-dialog pre {
+  max-height: 58vh;
+  overflow: auto;
+  font: 13px/1.6 var(--font-mono);
+  tab-size: 4;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.editor-diff-dialog span { display: block; min-width: 100%; width: max-content; }
+.editor-diff-dialog .added { background: rgba(46, 175, 99, .18); }
+.editor-diff-dialog .removed { background: rgba(230, 74, 74, .18); }
+.editor-diff-dialog button { float: right; }

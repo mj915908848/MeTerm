@@ -9,7 +9,7 @@ import { confirm } from '@tauri-apps/plugin-dialog';
 import { loadSettings, resolveIsDark } from './themes';
 import { t } from './i18n';
 import { EditorView, basicSetup } from 'codemirror';
-import { EditorState, Compartment, type Extension } from '@codemirror/state';
+import { EditorState, Compartment, type Text, type Extension } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { createOverlayScrollbar } from './overlay-scrollbar';
@@ -57,6 +57,10 @@ import {
   type EditorMenuCommand,
 } from './editor-menu-model';
 import { showEditorContextMenu } from './editor-context-menu';
+import { EditorSaveState } from './editor-save-state';
+import { showEditorDiff } from './editor-diff-dialog';
+
+const supportsEditorChanges = /Windows|Macintosh|Mac OS/i.test(navigator.userAgent);
 
 interface TabInfo {
   tabId: string;
@@ -68,7 +72,9 @@ interface TabInfo {
   editorView: EditorView | null;
   wrapperEl: HTMLDivElement;
   isDirty: boolean;
-  isSaving: boolean;
+  save?: EditorSaveState<Text>;
+  feedback?: 'saved' | 'failed' | 'modified';
+  feedbackTimer?: ReturnType<typeof setTimeout>;
   content: string;
   loaded: boolean;
   forcedLang: string; // user-selected language override (empty = auto-detect)
@@ -251,7 +257,10 @@ function buildExtensions(tab: TabInfo): Extension[] {
       { key: 'Shift-Alt-f', run: () => { formatActiveTab(); return true; } },
     ]),
     EditorView.updateListener.of((update) => {
-      if (update.docChanged && !tab.isDirty) { tab.isDirty = true; renderTabs(); updateWindowTitle(); }
+      if (update.docChanged) {
+        if (tab.feedback !== 'failed') tab.feedback = undefined;
+        syncDirty(tab, update.state.doc);
+      }
       if (update.selectionSet || update.docChanged) updateStatusBar();
       if (update.docChanged && tab.previewOpen) refreshMdPreview(tab);
     }),
@@ -273,6 +282,8 @@ async function activateTab(tabId: string): Promise<void> {
   const tab = tabs.get(tabId);
   if (!tab) return;
   activeTabId = tabId;
+
+  if (!tab.editorView) statusBarEl.textContent = '';
 
   // Show/hide wrappers
   for (const [id, t] of tabs) {
@@ -371,6 +382,9 @@ async function activateTab(tabId: string): Promise<void> {
     tab.wrapperEl.appendChild(imageView);
   }
 
+  if (tab.editorView) {
+    tab.save ??= new EditorSaveState(tab.editorView.state.doc, (a, b) => a.eq(b));
+  }
   tab.editorView?.requestMeasure();
   renderTabs();
   updateWindowTitle();
@@ -386,6 +400,7 @@ async function closeTab(tabId: string): Promise<void> {
   }
   if (tab.editorView) tab.editorView.destroy();
   tab.wrapperEl.remove();
+  clearTimeout(tab.feedbackTimer);
   tabs.delete(tabId);
   void emitTo(tab.ownerLabel, EDITOR_TAB_CLOSED_EVENT, { tabId } satisfies EditorTabClosed);
   if (tabs.size === 0) {
@@ -396,49 +411,72 @@ async function closeTab(tabId: string): Promise<void> {
   else renderTabs();
 }
 
+function syncDirty(tab: TabInfo, doc: Text): void {
+  const dirty = tab.save?.dirty(doc) ?? true;
+  if (dirty === tab.isDirty) return;
+  tab.isDirty = dirty;
+  renderTabs();
+  updateWindowTitle();
+}
+
 function saveTab(tabId: string): void {
   const tab = tabs.get(tabId);
-  if (!tab || !tab.filePath || !tab.editorView || tab.isImage || tab.isSaving) return;
-  const content = tab.editorView.state.doc.toString();
+  if (!tab?.filePath || !tab.editorView || tab.isImage || !tab.save) return;
+  if (tab.save.pending && !supportsEditorChanges) return;
+  const doc = tab.editorView.state.doc;
+  const content = doc.toString();
   if (!editorTextFitsLimit(content)) {
-    setSaveBtnState('failed');
+    saveFeedback(tab, 'failed');
     return;
   }
-  tab.isSaving = true;
-  setSaveBtnState('saving');
+  if (tab.save.request(doc)) sendSnapshot(tab, doc, content);
+}
+
+function sendSnapshot(tab: TabInfo, doc: Text, content = doc.toString()): void {
+  const { tabId } = tab;
+  saveFeedback(tab, undefined);
   void emitTo(tab.ownerLabel, EDITOR_SAVE_REQUEST_EVENT, {
     tabId,
     content,
   } satisfies EditorSaveRequest).catch(() => {
-    if (tabs.get(tabId) === tab) {
-      tab.isSaving = false;
-      setSaveBtnState('failed');
-    }
+    if (tabs.get(tabId) === tab && tab.save?.pending === doc) finishSave(tab, false);
   });
 }
 
-/** Update the save button state text, auto-reset after 3s */
-function setSaveBtnState(state: 'saving' | 'saved' | 'failed' | 'timeout'): void {
-  const btn = document.getElementById('editor-save-btn');
-  if (!btn) return;
-  const labels: Record<string, string> = {
-    saving: t('editorSaving'),
-    saved: t('editorSaved'),
-    failed: t('editorSaveFailed'),
-    timeout: t('editorSaveFailed'),
-  };
-  btn.textContent = labels[state] || state;
-  btn.classList.toggle('saving', state === 'saving');
-  btn.classList.toggle('success', state === 'saved');
-  btn.classList.toggle('error', state === 'failed' || state === 'timeout');
-  if (state !== 'saving') {
-    setTimeout(() => {
-      if (btn.textContent !== t('editorSaving')) {
-        btn.textContent = navigator.userAgent.includes('Windows') ? 'Ctrl+S' : '⌘S';
-        btn.classList.remove('success', 'error');
-      }
+function finishSave(tab: TabInfo, success: boolean): void {
+  if (!tab.save?.pending) return;
+  const next = tab.save.finish(success);
+  // Markdown preview can temporarily detach the view while loading a language.
+  const current = tab.editorView?.state.doc ?? EditorState.create({ doc: tab.content }).doc;
+  syncDirty(tab, current);
+  if (next) sendSnapshot(tab, next);
+  else saveFeedback(tab, !success ? 'failed' : tab.isDirty ? 'modified' : 'saved');
+}
+
+function saveFeedback(tab: TabInfo, state: TabInfo['feedback']): void {
+  clearTimeout(tab.feedbackTimer);
+  tab.feedback = state;
+  if (tab.tabId === activeTabId) updateStatusBar();
+  if (state && state !== 'failed') {
+    tab.feedbackTimer = setTimeout(() => {
+      tab.feedback = undefined;
+      if (tabs.get(tab.tabId) === tab && tab.tabId === activeTabId) updateStatusBar();
     }, 3000);
   }
+}
+
+function renderSaveButton(tab: TabInfo): void {
+  const btn = document.getElementById('editor-save-btn');
+  if (!btn) return;
+  const state = tab.save?.pending ? 'saving' : tab.feedback;
+  const labels = {
+    saving: t('editorSaving'), saved: t('editorSaved'),
+    failed: t('editorSaveFailed'), modified: t('editorModified'),
+  };
+  btn.textContent = state ? labels[state] : navigator.userAgent.includes('Windows') ? 'Ctrl+S' : '⌘S';
+  btn.classList.toggle('saving', state === 'saving');
+  btn.classList.toggle('success', state === 'saved');
+  btn.classList.toggle('error', state === 'failed');
 }
 
 // ── Tab strip widths ──
@@ -669,17 +707,33 @@ function updateStatusBar(): void {
     });
     statusBarEl.appendChild(previewBtn);
 
+    if (supportsEditorChanges) {
+      const diff = document.createElement('button');
+      diff.id = 'editor-diff-btn';
+      diff.className = 'editor-format-btn';
+      diff.textContent = t('editorDiff');
+      diff.onclick = () => {
+        const current = activeTabId ? tabs.get(activeTabId) : null;
+        if (current?.save && current.editorView) {
+          showEditorDiff(current.filePath, current.save.saved, current.editorView.state.doc);
+        }
+      };
+      statusBarEl.appendChild(diff);
+    }
+
     // Save button
     const saveBtn = document.createElement('button');
     saveBtn.id = 'editor-save-btn';
     saveBtn.className = 'editor-save-btn';
-    saveBtn.textContent = navigator.userAgent.includes('Windows') ? 'Ctrl+S' : '⌘S';
     saveBtn.addEventListener('click', () => {
       if (activeTabId) saveTab(activeTabId);
     });
     statusBarEl.appendChild(saveBtn);
   }
 
+  renderSaveButton(tab);
+  const diff = document.getElementById('editor-diff-btn');
+  if (diff) diff.style.display = tab.isDirty ? '' : 'none';
   infoSpan.textContent = `Ln ${line.number}, Col ${col}  ·  ${state.doc.lines} lines  ·  UTF-8`;
 
   // Update language label
@@ -856,7 +910,6 @@ function handleOpen(item: EditorOpen): void {
       editorView: null,
       wrapperEl: wrapper,
       isDirty: false,
-      isSaving: false,
       content: '',
       loaded: false,
       forcedLang: '',
@@ -902,14 +955,7 @@ function handleContent(data: EditorContent): void {
 function handleSaveResult(result: EditorSaveResult): void {
   if (!result || !isValidEditorNonce(result.tabId) || typeof result.success !== 'boolean') return;
   const tab = tabs.get(result.tabId);
-  if (!tab || !tab.isSaving) return;
-  tab.isSaving = false;
-  if (result.success) {
-    tab.isDirty = false;
-    renderTabs();
-    updateWindowTitle();
-  }
-  if (result.tabId === activeTabId) setSaveBtnState(result.success ? 'saved' : 'failed');
+  if (tab) finishSave(tab, result.success);
 }
 
 // ── Right-click menu ──
@@ -1097,9 +1143,8 @@ async function installEditorEventListeners(): Promise<void> {
       if (!isValidEditorNonce(tabId)) return;
       const tab = tabs.get(tabId);
       if (!tab) return;
-      tab.isSaving = false;
+      finishSave(tab, false);
       if (!tab.loaded) showTabError(tab, 'Session disconnected');
-      if (tabId === activeTabId) setSaveBtnState('failed');
     }),
   ]);
   await listen<EditorMainCloseRequest>(EDITOR_MAIN_CLOSE_REQUEST_EVENT, async event => {

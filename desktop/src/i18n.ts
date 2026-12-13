@@ -740,6 +740,12 @@ export interface Translations {
   editorLargeFileTitle: string;
   editorUnsavedChanges: string;
   editorSaving: string;
+  editorModified: string;
+  editorDiff: string;
+  editorDiffHint: string;
+  editorDiffLimit: string;
+  editorDiffEmpty: string;
+  editorDiffClose: string;
   editorSaved: string;
   editorSaveFailed: string;
   editorReadOnly: string;
@@ -1542,6 +1548,12 @@ const translations: Record<Language, Translations> = {
     editorLargeFileTitle: 'Large File Warning',
     editorUnsavedChanges: 'You have unsaved changes. Discard and close?',
     editorSaving: 'Saving...',
+    editorModified: 'New edits unsaved',
+    editorDiff: 'Changes',
+    editorDiffHint: '− Last saved  /  + Current edits',
+    editorDiffLimit: 'Too many changes to preview. You can still edit and save.',
+    editorDiffEmpty: 'No changes since the last save.',
+    editorDiffClose: 'Close',
     editorSaved: 'Saved',
     editorSaveFailed: 'Save failed',
     editorReadOnly: 'Read-only',
@@ -2342,6 +2354,12 @@ const translations: Record<Language, Translations> = {
     editorLargeFileTitle: '大文件警告',
     editorUnsavedChanges: '有未保存的更改，是否丢弃并关闭？',
     editorSaving: '保存中...',
+    editorModified: '仍有修改未保存',
+    editorDiff: '查看修改',
+    editorDiffHint: '− 上次保存  /  + 当前编辑',
+    editorDiffLimit: '文件或改动过大，无法预览。仍可编辑和保存。',
+    editorDiffEmpty: '与上次保存的内容一致。',
+    editorDiffClose: '关闭',
     editorSaved: '已保存',
     editorSaveFailed: '保存失败',
     editorReadOnly: '只读',
