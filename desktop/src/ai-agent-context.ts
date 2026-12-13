@@ -10,6 +10,8 @@
 // on terminal tools; omit it to use the "default target" (the pane
 // locked in when the user hit Send).
 
+import { supportsHostMemory } from './app-state';
+import { preferenceContext } from './ai-personal-preferences';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { stripAnsi, TOKEN_BUDGET, knownShellType } from './ai-tools-core';
@@ -337,10 +339,14 @@ export function buildSystemPrompt(
   },
 ): SystemPrompt {
   const lang = getLanguage();
-  const langInstr = lang === 'zh'
+  const personal = preferenceContext(supportsHostMemory);
+  const defaultLanguage = lang === 'zh'
     ? '请使用中文回复用户。'
     : 'Reply in the same language the user uses.';
 
+  const langInstr = personal
+    ? 'Follow the current user’s language request, then their saved reply language preference. Otherwise: ' + defaultLanguage
+    : defaultLanguage;
   const topology = renderTopologySection(
     ctx,
     opts?.contextLines ?? TOKEN_BUDGET.defaultContextLines,
@@ -429,7 +435,7 @@ ${toolInstructions}
 `;
   return {
     text: `${stable}${topology}
-${hostNotesSection}${attachmentsSection}${todoSection}${planSection}${stepLimitSection}`,
+${personal}${hostNotesSection}${attachmentsSection}${todoSection}${planSection}${stepLimitSection}`,
     stablePrefixChars: stable.length,
   };
 }

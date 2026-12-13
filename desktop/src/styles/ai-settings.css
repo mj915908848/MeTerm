@@ -1109,3 +1109,20 @@ html.vibrancy-active .tldr-popup {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+
+.ai-personal > .settings-switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: var(--text-primary); font-size: var(--fs-sm); cursor: pointer;
+}
+.ai-personal { padding: 10px 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ai-personal > label:not(.settings-switch-row) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+}
+.ai-personal textarea { grid-column: 1 / -1; resize: vertical; min-height: 54px; }
+.ai-personal [role="status"] { flex: 1 1 110px; color: var(--text-muted); font-size: var(--fs-xs); }
+.ai-personal .ai-memory-actions button:first-child { color: #e66465; }
+.ai-personal .ai-memory-actions button:last-child { font-weight: 600; }
