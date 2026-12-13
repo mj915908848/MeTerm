@@ -62,6 +62,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 - Shell Hook Integration — OSC 7766/7768 semantic prompts: click-to-move cursor, drag-select-to-edit in command area; automatic fallback when hook is unavailable
 - Command completion & tldr help cards
 - **Find in terminal** — Search the active pane's output with Cmd+F on macOS or Ctrl+Shift+F on Windows. Supports regex and case-sensitive matching.
+- **Workspaces (Windows / macOS)** — Click the layout icon or press Ctrl/Cmd+Shift+P to save the current window by name. Opening appends tabs with their splits, ratios, focus and local directories using the default shell. SSH uses saved connections. Optional directory restore runs cd at the first Bash/Zsh shell hook prompt. JumpServer assets and accounts are checked again. Up to 64 panes. No passwords, scrollback or processes are saved.
 - **Command snippets** — Manage reusable commands in Settings › Terminal › Snippets. Open the palette with Cmd/Ctrl+Shift+S to insert or run a snippet.
 - **Synced input across panes** — Toggle with Cmd/Ctrl+Shift+I to send typing and pastes to all panes in the current tab. Highlighted borders show when it is active.
 - Home quick search — Local commands + web search (requires self-hosted [SearXNG](https://github.com/searxng/searxng))

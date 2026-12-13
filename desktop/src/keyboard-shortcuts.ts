@@ -12,7 +12,7 @@ import { activateTab, showHomeView, openSettings, connectionLabelFor } from './v
 import { createNewSession, doSplitPane } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
-  settings, setSettings, isHomeView,
+  settings, setSettings, isHomeView, isWindowsPlatform, isMacPlatform,
 } from './app-state';
 import { showQuickHelp } from './tldr-card';
 import { toggleQuickSwitcher } from './quick-switcher';
@@ -23,6 +23,7 @@ import { toggleInputBroadcast } from './terminal-broadcast';
 
 export function setupKeyboardShortcuts(): void {
   document.addEventListener('keydown', async (event) => {
+    if (event.target instanceof Element && event.target.closest('.ws-dialog')) return;
     const isMac = navigator.userAgent.includes('Mac');
 
     // ── Tab switching: Ctrl+Tab / Ctrl+Shift+Tab (next/prev) ──
@@ -51,6 +52,13 @@ export function setupKeyboardShortcuts(): void {
     }
 
     const key = event.key.toLowerCase();
+
+    if ((isMacPlatform || isWindowsPlatform) && key === 'p' && event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      (await import('./workspaces')).openWorkspaces();
+      return;
+    }
 
     // Connection quick switcher (Cmd/Ctrl+Shift+O). Before the Windows terminal-focus
     // guard below because the shortcut is meant to work from the terminal. Plain Ctrl+O (no Shift) still reaches the terminal.
