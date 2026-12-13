@@ -1,0 +1,40 @@
+.ai-skills {
+  width: min(540px, 90vw);
+  max-height: 85vh;
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--border-primary);
+  border-radius: 14px;
+  color: var(--text-primary);
+  background: rgb(var(--bg-settings));
+  box-shadow: 0 16px 56px #0004;
+  font: inherit;
+  font-size: 13px;
+}
+.ai-skills::backdrop { background: #0006; }
+.ai-skills :is(header, nav, label, footer) { display: flex; align-items: center; gap: 8px; }
+.ai-skills header { justify-content: space-between; font-size: 17px; }
+.ai-skills header button { font-size: 18px; padding: 2px 8px; }
+.ai-skills > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ai-skills :is(p, small, label, footer span) { color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+.ai-skills :is(button, input, select, textarea) {
+  font: inherit;
+  border: 1px solid var(--border-primary);
+  background: var(--fill);
+  color: inherit;
+  min-width: 0;
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+.ai-skills :is(input, select) { flex: 1; }
+.ai-skills option { background: rgb(var(--bg-settings)); }
+.ai-skills textarea { resize: vertical; line-height: 1.6; }
+.ai-skills button { cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.ai-skills button:hover { background: var(--fill-hover); }
+.ai-skills button.primary { background: var(--accent); color: white; }
+.ai-skills button:disabled { opacity: .5; cursor: default; }
+.ai-skills footer { justify-content: flex-end; }
+.ai-skills footer span { margin-right: auto; }
+.ai-skills pre { margin: 0; padding: 12px; background: var(--fill-subtle); border-radius: 8px; max-height: 25vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; user-select: text; }
+.ai-skills [role=status]:empty { display: none; }
+.ai-skills [role=status] { margin-bottom: 0; color: var(--error-text); }

@@ -1,5 +1,6 @@
 import { AppSettings } from './themes';
-import { t } from './i18n';
+import { t, getLanguage } from './i18n';
+import { openSkills, supportsSkills } from './ai-skills-dialog';
 import { invoke } from '@tauri-apps/api/core';
 import { PROVIDER_PRESETS, fetchModels, type ProviderType, type AIProviderEntry } from './ai-provider';
 import { flushSettingsSecrets } from './settings-secrets';
@@ -35,6 +36,7 @@ export function createAIPage(
     createGroup(t('aiGroupProviders'), [createProviderList(current, update)]),
     createGroup(t('aiGroupReply'), [...createReplyRows(current, update), ...createAdvancedRows(current, update)]),
     createGroup(t('aiGroupAgent'), createAgentRows(current, update)),
+    ...(supportsSkills ? [createGroup('Agent Skills', [skillSettingsRow()])] : []),
     createGroup(t('aiGroupWebSearch'), createWebSearchRows(current, update)),
     createGroup(t('aiGroupChatHistory'), createChatHistoryRows(current, update)),
     ...(supportsHostMemory ? [createGroup(t('aiGroupPersonalPreferences'), [createPersonalPreferences()])] : []),
@@ -44,6 +46,17 @@ export function createAIPage(
       ...createHostNotesRows(),
     ]),
   ]);
+}
+
+function skillSettingsRow(): HTMLElement {
+  const zh = getLanguage() === 'zh';
+  const manage = document.createElement('button');
+  manage.className = 'ai-host-notes-link';
+  manage.type = 'button';
+  manage.textContent = zh ? '管理技能' : 'Manage skills';
+  manage.onclick = () => openSkills();
+  return settingRow(zh ? '自定义任务模板' : 'Custom task templates', manage,
+    zh ? '在 AI 面板顶部选择技能，填写参数并预览。' : 'Choose a skill in the AI chat header, fill in its inputs and preview it.');
 }
 
 function stopKeyPropagation(el: HTMLInputElement | HTMLSelectElement): void {
