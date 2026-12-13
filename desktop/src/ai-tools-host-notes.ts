@@ -4,6 +4,7 @@
 // the user runs in full-auto, because whatever is saved is shown to the
 // model again on every later run against that host.
 
+import { supportsHostMemory } from './app-state';
 import { ToolHandler, resolvePaneTarget } from './ai-tools-core';
 import {
   appendedHostNotes,
@@ -13,6 +14,7 @@ import {
   HOST_NOTES_MAX_CHARS,
   LOCAL_HOST_KEY,
   setHostNotes,
+  updateMemory,
   toBullets,
 } from './ai-host-notes';
 
@@ -23,7 +25,7 @@ export function createSaveHostNoteTool(): ToolHandler {
       description:
         'Save a durable fact about the locked target host so you see it again in later conversations about that host: where an app or its config lives, how it is deployed or restarted, ports, versions, quirks you had to work around. ' +
         'Do not save current state or findings (load, errors, disk health today) — only what stays true. Write ONE fact per line, each short (aim for under ~100 characters), e.g. "sshd config: /etc/ssh/sshd_config + drop-ins in sshd_config.d/" — not one long paragraph; every line becomes its own bullet. ' +
-        'mode "append" (default) adds the lines to the existing notes; mode "replace" overwrites all notes for the host — use it to correct or condense outdated notes. ' +
+        'mode "append" (default) adds the lines to the existing notes; mode "replace" rewrites the notes for the host (pinned facts are retained where supported) — use it to correct or condense outdated notes. ' +
         `Limit ${HOST_NOTES_MAX_CHARS} characters per host. NEVER save passwords, tokens, keys or other secrets.`,
       parameters: {
         type: 'object',
@@ -48,7 +50,7 @@ export function createSaveHostNoteTool(): ToolHandler {
       if (mode !== 'append' && mode !== 'replace') {
         return 'Error: mode must be "append" or "replace".';
       }
-      if (!note && mode === 'append') return 'Error: save_host_note requires a non-empty "note".';
+      if (!toBullets(note).length) return 'Error: save_host_note requires a non-empty "note".';
       const target = resolvePaneTarget(ctx, args.pane ?? ctx.memoryPaneNumber);
       if (!target.ok) return `Error: ${target.error}`;
       const key = hostNotesKey(target.pane.isSSH, target.pane.serverInfo);
@@ -56,11 +58,23 @@ export function createSaveHostNoteTool(): ToolHandler {
       if (key !== ctx.memoryKey || key !== targetNotesKey(ctx.panes, ctx.memoryPaneNumber ?? null)) {
         return 'Error: only the host selected at send time can be updated. Start a conversation on the desired host.';
       }
-      const next = mode === 'replace' ? toBullets(note).join('\n') : appendedHostNotes(getHostNotes(key), note);
+      if (ctx.abortSignal?.aborted || !ctx.memoryCurrent?.()) return 'Error: the target changed or the run was cancelled.';
+      let next: string;
       try {
-        setHostNotes(key, next);
+        if (supportsHostMemory) {
+          // Append merges into the latest list. Replacement must use the
+          // exact version from the prompt, even when approval was automatic.
+          if (mode === 'replace' && !ctx.memoryRevision) return 'Error: missing notes revision.';
+          next = updateMemory(key, { kind: mode, text: toBullets(note).join('\n') },
+            mode === 'replace' ? ctx.memoryRevision : undefined);
+        } else {
+          next = mode === 'replace' ? toBullets(note).join('\n') : appendedHostNotes(getHostNotes(key), note);
+          setHostNotes(key, next);
+        }
       } catch (e) {
-        return `Error: ${e instanceof Error ? e.message : String(e)}. Condense the notes and save them with mode "replace".`;
+        if (e instanceof Error && e.message === 'stale') return 'Error: host notes changed. Do not overwrite the newer version.';
+        if (e instanceof Error && e.message === 'limit') return 'Error: notes are full. Ask the user to review them.';
+        return 'Error: could not save host notes.';
       }
       const host = key === LOCAL_HOST_KEY ? 'this computer' : key;
       return next

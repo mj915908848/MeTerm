@@ -138,7 +138,7 @@ export function hostNoteAppendLabel(): string {
 }
 
 export function hostNoteReplaceLabel(): string {
-  return getLanguage() === 'zh' ? '替换这台主机的全部备忘为：' : 'Replace all of this host\'s notes with:';
+  return getLanguage() === 'zh' ? '更新这台主机的备忘（保留置顶项）' : 'Rewrite notes for this host (keep pinned entries)';
 }
 
 /** Notice shown when a reply stopped at the output-token limit. */

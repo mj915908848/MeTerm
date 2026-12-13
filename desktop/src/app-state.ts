@@ -49,6 +49,7 @@ export function setLastFocusedMainWindowLabel(label: string): void { lastFocused
 export const ua = navigator.userAgent.toLowerCase();
 export const isWindowsPlatform = ua.includes('windows');
 export const isMacPlatform = ua.includes('macintosh') || ua.includes('mac os');
+export const supportsHostMemory = isWindowsPlatform || isMacPlatform;
 export const supportsCommandTracking = isWindowsPlatform || isMacPlatform;
 document.documentElement.classList.toggle('platform-windows', isWindowsPlatform);
 document.documentElement.classList.toggle('platform-macos', isMacPlatform);

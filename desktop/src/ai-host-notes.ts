@@ -7,8 +7,8 @@
 //
 // Keyed by host:port without the user name: the notes describe the
 // machine, whoever logs in. Local panes share the key "local". Stored in
-// localStorage, which every MeTerm window shares. Import-free (apart
-// from localStorage) so node tests can load it.
+// localStorage, which every MeTerm window shares. No UI dependencies.
+import { changeFacts, factsFromText, type Change, type Fact } from './ai-host-memory.ts';
 
 const STORAGE_KEY = 'meterm-host-notes';
 /** Longest note text kept per host. */
@@ -17,6 +17,7 @@ export const LOCAL_HOST_KEY = 'local';
 
 export interface HostNotesEntry {
   notes: string;
+  facts?: Fact[];
   updatedAt: number;
 }
 
@@ -41,34 +42,36 @@ export function targetNotesKey(panes: readonly MemoryPane[], number: number | nu
   return pane ? hostNotesKey(pane.isSSH, pane.serverInfo) : null;
 }
 
-function readAll(): Record<string, HostNotesEntry> {
+function readAll(strict = false): Record<string, HostNotesEntry> {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid host notes');
     const out: Record<string, HostNotesEntry> = {};
     for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
       const entry = value as Partial<HostNotesEntry> | null;
       if (entry && typeof entry.notes === 'string' && entry.notes.trim()) {
         out[key] = { notes: entry.notes, updatedAt: Number(entry.updatedAt) || 0 };
+        if (Array.isArray(entry.facts)) out[key].facts = entry.facts;
       }
     }
     return out;
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return {};
   }
 }
 
 function writeAll(all: Record<string, HostNotesEntry>): void {
-  globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(all));
+  globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
   if (typeof window !== 'undefined' && typeof Event === 'function') {
     window.dispatchEvent(new Event('meterm-host-notes-changed'));
   }
 }
 
 export function getHostNotes(key: string): string {
-  return readAll()[key]?.notes ?? '';
+  return readAll()[key]?.notes.slice(0, HOST_NOTES_MAX_CHARS) ?? '';
 }
 
 /** Notes plus last-change time; null when the host has none. */
@@ -93,7 +96,7 @@ export function setHostNotes(key: string, notes: string, now = Date.now()): void
   if (text.length > HOST_NOTES_MAX_CHARS) {
     throw new Error(`notes are ${text.length} characters; the limit is ${HOST_NOTES_MAX_CHARS}`);
   }
-  const all = readAll();
+  const all = readAll(true);
   if (text) all[key] = { notes: text, updatedAt: now };
   else delete all[key];
   writeAll(all);
@@ -111,4 +114,26 @@ export function toBullets(text: string): string[] {
 /** The notes after adding each line of `note` as its own bullet (not saved). */
 export function appendedHostNotes(current: string, note: string): string {
   return [current.trim(), ...toBullets(note)].filter(Boolean).join('\n');
+}
+
+export function memorySnapshot(key: string, entry = getHostNotesEntry(key)) {
+  return {
+    revision: JSON.stringify(entry),
+    facts: entry ? factsFromText(entry.notes, entry.updatedAt, entry.facts) : [],
+  };
+}
+
+/** Re-read before mutating, so a stale editor never edits a different row. */
+export function updateMemory(key: string, change: Change, revision?: string, now = Date.now()) {
+  const all = readAll(true);
+  const current = memorySnapshot(key, all[key] ?? null);
+  if (revision !== undefined && current.revision !== revision) throw new Error('stale');
+  const facts = changeFacts(current.facts, change, now);
+  if (change.kind === 'append' && facts.length === current.facts.length) return all[key]?.notes ?? '';
+  const notes = facts.map(f => f.text).join('\n');
+  if (notes.length > HOST_NOTES_MAX_CHARS) throw new Error('limit');
+  if (notes) all[key] = { notes, updatedAt: now, facts };
+  else delete all[key];
+  writeAll(all);
+  return notes;
 }
