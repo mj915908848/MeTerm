@@ -50,7 +50,7 @@ export function createSaveHostNoteTool(): ToolHandler {
       if (mode !== 'append' && mode !== 'replace') {
         return 'Error: mode must be "append" or "replace".';
       }
-      if (!note && mode === 'append') return 'Error: save_host_note requires a non-empty "note".';
+      if (!toBullets(note).length) return 'Error: save_host_note requires a non-empty "note".';
       const target = resolvePaneTarget(ctx, args.pane ?? ctx.memoryPaneNumber);
       if (!target.ok) return `Error: ${target.error}`;
       const key = hostNotesKey(target.pane.isSSH, target.pane.serverInfo);
@@ -58,16 +58,23 @@ export function createSaveHostNoteTool(): ToolHandler {
       if (key !== ctx.memoryKey || key !== targetNotesKey(ctx.panes, ctx.memoryPaneNumber ?? null)) {
         return 'Error: only the host selected at send time can be updated. Start a conversation on the desired host.';
       }
+      if (ctx.abortSignal?.aborted || !ctx.memoryCurrent?.()) return 'Error: the target changed or the run was cancelled.';
       let next: string;
       try {
         if (supportsHostMemory) {
-          next = updateMemory(key, { kind: mode, text: toBullets(note).join('\n') });
+          // Append merges into the latest list. Replacement must use the
+          // exact version from the prompt, even when approval was automatic.
+          if (mode === 'replace' && !ctx.memoryRevision) return 'Error: missing notes revision.';
+          next = updateMemory(key, { kind: mode, text: toBullets(note).join('\n') },
+            mode === 'replace' ? ctx.memoryRevision : undefined);
         } else {
           next = mode === 'replace' ? toBullets(note).join('\n') : appendedHostNotes(getHostNotes(key), note);
           setHostNotes(key, next);
         }
       } catch (e) {
-        return `Error: ${e instanceof Error ? e.message : String(e)}. Condense the notes and save them with mode "replace".`;
+        if (e instanceof Error && e.message === 'stale') return 'Error: host notes changed. Do not overwrite the newer version.';
+        if (e instanceof Error && e.message === 'limit') return 'Error: notes are full. Ask the user to review them.';
+        return 'Error: could not save host notes.';
       }
       const host = key === LOCAL_HOST_KEY ? 'this computer' : key;
       return next

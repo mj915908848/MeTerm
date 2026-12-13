@@ -64,14 +64,14 @@ function readAll(strict = false): Record<string, HostNotesEntry> {
 }
 
 function writeAll(all: Record<string, HostNotesEntry>): void {
-  globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(all));
+  globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
   if (typeof window !== 'undefined' && typeof Event === 'function') {
     window.dispatchEvent(new Event('meterm-host-notes-changed'));
   }
 }
 
 export function getHostNotes(key: string): string {
-  return readAll()[key]?.notes ?? '';
+  return readAll()[key]?.notes.slice(0, HOST_NOTES_MAX_CHARS) ?? '';
 }
 
 /** Notes plus last-change time; null when the host has none. */
@@ -129,6 +129,7 @@ export function updateMemory(key: string, change: Change, revision?: string, now
   const current = memorySnapshot(key, all[key] ?? null);
   if (revision !== undefined && current.revision !== revision) throw new Error('stale');
   const facts = changeFacts(current.facts, change, now);
+  if (change.kind === 'append' && facts.length === current.facts.length) return all[key]?.notes ?? '';
   const notes = facts.map(f => f.text).join('\n');
   if (notes.length > HOST_NOTES_MAX_CHARS) throw new Error('limit');
   if (notes) all[key] = { notes, updatedAt: now, facts };

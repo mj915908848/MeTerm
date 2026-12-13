@@ -85,3 +85,14 @@ test('corrupt stores are not overwritten and unrelated metadata cannot inject no
   }));
   assert.equal(notes.memorySnapshot('local').facts[0].text, 'actual');
 });
+
+test('agent replacement respects the version seen before approval and repeats do not change timestamps', () => {
+  memory.clear();
+  notes.updateMemory('local', { kind: 'append', text: 'first' }, undefined, 1);
+  const { revision } = notes.memorySnapshot('local');
+  notes.updateMemory('local', { kind: 'append', text: '- first' }, undefined, 2);
+  assert.equal(notes.memorySnapshot('local').revision, revision);
+  notes.updateMemory('local', { kind: 'add', category: 'general', text: 'new' }, revision, 3);
+  assert.throws(() => notes.updateMemory('local', { kind: 'replace', text: 'rewrite' }, revision), /stale/);
+  assert.equal(notes.getHostNotes('local'), 'first\nnew');
+});

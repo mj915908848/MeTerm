@@ -26,6 +26,7 @@ import {
   gatherContext, buildSystemPrompt, fixCodeBlocks,
 } from './ai-agent-context';
 import { createHistorySearchTool } from './ai-tools-history';
+import { getHostNotesEntry } from './ai-host-notes';
 import { getSessionMeta } from './ai-agent-session-meta';
 import {
   classifyError, calculateRetryDelay, RETRY_CONFIGS,
@@ -888,6 +889,8 @@ export class ToolAgent {
       // consumed (flushed) here so each notice surfaces EXACTLY ONCE
       // — the next iteration will see an empty list for them.
       const meta = getSessionMeta(sessionId);
+      // Capture the version the model saw, before network and approval delays.
+      const memoryRevision = meta.memoryKey ? JSON.stringify(getHostNotesEntry(meta.memoryKey)) : undefined;
       const closureNotices = meta.consumeClosureNotices();
       const ctx = gatherContext(sessionId, contextLines, {
         targetPaneNumber: meta.targetPaneNumber,
@@ -1017,6 +1020,11 @@ export class ToolAgent {
         const toolCtx = buildToolContext(sessionId);
         toolCtx.memoryPaneNumber = meta.targetPaneNumber;
         toolCtx.memoryKey = meta.memoryKey;
+        toolCtx.memoryRevision = memoryRevision;
+        toolCtx.memoryCurrent = () => {
+          const live = getSessionMeta(sessionId);
+          return live.memoryKey === meta.memoryKey && live.targetPaneNumber === meta.targetPaneNumber;
+        };
         // Attach the current abort signal so long-wait tools
         // (wait_for_user_input / watch_terminal) can unblock when
         // the user cancels the run.
