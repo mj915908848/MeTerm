@@ -64,6 +64,11 @@ function clipResult(text: string): string {
 export function entriesForHistory(messages: ConvEntry[]): ConvEntry[] {
   return messages.map((entry) => {
     if (entry.type !== 'tool_call') return entry;
+    // The approval covers sharing an excerpt in the current run. Do not
+    // duplicate the original transcript or replay it on a future restore.
+    if (entry.toolName === 'search_history') {
+      return { ...entry, args: {}, result: '[History excerpts omitted]', images: undefined };
+    }
     let args = entry.args;
     if (entry.toolName === 'type_text' && typeof args.text === 'string') {
       args = { ...args, text: `<redacted ${args.text.length} chars>` };

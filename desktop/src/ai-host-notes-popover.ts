@@ -4,12 +4,12 @@
 // button shows that host already has notes.
 
 import { t, tf } from './i18n';
-import { DrawerManager } from './drawer';
+import { sessionConversationHost } from './ai-conversation-host-ui';
 import {
   getHostNotes,
   HOST_NOTES_CHANGED_EVENT,
   HOST_NOTES_STORAGE_KEY,
-  hostNotesKey,
+  conversationNotesKey,
 } from './ai-host-notes';
 import { hostNotesTitle } from './ai-host-notes-labels';
 import { createHostNotesEditor } from './ai-host-notes-editor';
@@ -18,8 +18,8 @@ const NOTES_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="no
 
 /** Notes key of the host behind a terminal session ("local" for local panes). */
 export function hostNotesKeyForSession(sessionId: string): string | null {
-  const info = DrawerManager.getServerInfo(sessionId);
-  return info ? hostNotesKey(true, `${info.username}@${info.host}:${info.port}`) : hostNotesKey(false, null);
+  const host = sessionConversationHost(sessionId);
+  return host ? conversationNotesKey(host) : null;
 }
 
 /**
@@ -27,8 +27,7 @@ export function hostNotesKeyForSession(sessionId: string): string | null {
  * user can see that the agent knows about this host. Null when the
  * host has no notes.
  */
-export function hostNotesLoadedNotice(sessionId: string): string | null {
-  const key = hostNotesKeyForSession(sessionId);
+export function hostNotesLoadedNotice(key: string | null): string | null {
   if (!key) return null;
   const count = getHostNotes(key).split('\n').filter((l) => l.trim()).length;
   if (count === 0) return null;

@@ -9,6 +9,7 @@ import {
   appendedHostNotes,
   getHostNotes,
   hostNotesKey,
+  targetNotesKey,
   HOST_NOTES_MAX_CHARS,
   LOCAL_HOST_KEY,
   setHostNotes,
@@ -20,7 +21,7 @@ export function createSaveHostNoteTool(): ToolHandler {
     definition: {
       name: 'save_host_note',
       description:
-        'Save a durable fact about the host of a pane so you see it again in later conversations about that host: where an app or its config lives, how it is deployed or restarted, ports, versions, quirks you had to work around. ' +
+        'Save a durable fact about the locked target host so you see it again in later conversations about that host: where an app or its config lives, how it is deployed or restarted, ports, versions, quirks you had to work around. ' +
         'Do not save current state or findings (load, errors, disk health today) — only what stays true. Write ONE fact per line, each short (aim for under ~100 characters), e.g. "sshd config: /etc/ssh/sshd_config + drop-ins in sshd_config.d/" — not one long paragraph; every line becomes its own bullet. ' +
         'mode "append" (default) adds the lines to the existing notes; mode "replace" overwrites all notes for the host — use it to correct or condense outdated notes. ' +
         `Limit ${HOST_NOTES_MAX_CHARS} characters per host. NEVER save passwords, tokens, keys or other secrets.`,
@@ -31,7 +32,7 @@ export function createSaveHostNoteTool(): ToolHandler {
           mode: { type: 'string', description: '"append" (default) or "replace"' },
           pane: {
             type: 'number',
-            description: 'Optional pane number whose host the note is about. Omit for the default target.',
+            description: 'Optional pane on the locked host. Omit for the locked target.',
           },
         },
         required: ['note'],
@@ -48,10 +49,13 @@ export function createSaveHostNoteTool(): ToolHandler {
         return 'Error: mode must be "append" or "replace".';
       }
       if (!note && mode === 'append') return 'Error: save_host_note requires a non-empty "note".';
-      const target = resolvePaneTarget(ctx, args.pane);
+      const target = resolvePaneTarget(ctx, args.pane ?? ctx.memoryPaneNumber);
       if (!target.ok) return `Error: ${target.error}`;
       const key = hostNotesKey(target.pane.isSSH, target.pane.serverInfo);
       if (!key) return 'Error: the host of this pane is unknown, so notes cannot be saved for it.';
+      if (key !== ctx.memoryKey || key !== targetNotesKey(ctx.panes, ctx.memoryPaneNumber ?? null)) {
+        return 'Error: only the host selected at send time can be updated. Start a conversation on the desired host.';
+      }
       const next = mode === 'replace' ? toBullets(note).join('\n') : appendedHostNotes(getHostNotes(key), note);
       try {
         setHostNotes(key, next);

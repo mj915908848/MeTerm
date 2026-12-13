@@ -62,6 +62,8 @@ export interface PaneInfo {
 }
 
 export interface ToolContext {
+  memoryKey?: string;
+  memoryPaneNumber?: number | null;
   /** The DEFAULT-target session for this run (the pane the user
    *  locked in when they hit Send). Individual tool calls may
    *  override by passing `pane: <number>`. */

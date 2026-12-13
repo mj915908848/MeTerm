@@ -12,6 +12,7 @@ import type { AgentCallbacks } from './ai-agent';
 import { notifyAgentComplete, notifyAgentError } from './ai-notifications';
 import { attachLightboxClick } from './ai-image-lightbox';
 import { removeEmptyState } from './ai-empty-state';
+import { conversationNotesKey } from './ai-host-notes';
 import { hostNotesLoadedNotice } from './ai-host-notes-popover';
 import { TabManager } from './tabs';
 
@@ -496,7 +497,7 @@ export function showError(instance: AICapsuleInstance, message: string): void {
 /** At the first message of a conversation, say which host notes the agent will see. */
 export function announceHostNotes(instance: AICapsuleInstance): void {
   if (instance.messages.some((m) => m.type === 'user')) return;
-  const notice = hostNotesLoadedNotice(instance.sessionId);
+  const notice = hostNotesLoadedNotice(instance.conversationHost ? conversationNotesKey(instance.conversationHost) : null);
   if (notice) appendSystemNotice(instance, notice);
 }
 
