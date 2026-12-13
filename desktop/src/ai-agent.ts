@@ -29,7 +29,6 @@ import { supportsHostMemory } from './app-state';
 import { hostNotesKey } from './ai-host-notes';
 import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
 import { createHistorySearchTool } from './ai-tools-history';
-import { getHostNotesEntry } from './ai-host-notes';
 import { getSessionMeta } from './ai-agent-session-meta';
 import {
   classifyError, calculateRetryDelay, RETRY_CONFIGS,
@@ -895,8 +894,6 @@ export class ToolAgent {
       // consumed (flushed) here so each notice surfaces EXACTLY ONCE
       // — the next iteration will see an empty list for them.
       const meta = getSessionMeta(sessionId);
-      // Capture the version the model saw, before network and approval delays.
-      const memoryRevision = meta.memoryKey ? JSON.stringify(getHostNotesEntry(meta.memoryKey)) : undefined;
       const closureNotices = meta.consumeClosureNotices();
       const ctx = gatherContext(sessionId, contextLines, {
         targetPaneNumber: meta.targetPaneNumber,
@@ -1035,7 +1032,7 @@ export class ToolAgent {
         const toolCtx = buildToolContext(sessionId);
         toolCtx.memoryPaneNumber = meta.targetPaneNumber;
         toolCtx.memoryKey = meta.memoryKey;
-        toolCtx.memoryRevision = memoryRevision;
+        toolCtx.memoryRevision = systemPrompt.memoryRevision;
         toolCtx.memoryCurrent = () => {
           const live = getSessionMeta(sessionId);
           return live.memoryKey === meta.memoryKey && live.targetPaneNumber === meta.targetPaneNumber;

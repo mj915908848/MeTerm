@@ -67,12 +67,17 @@ test('chat and Agent prompts refresh per request, keeping preferences outside th
     compilerOptions: { target: ts.ScriptTarget.ES2021, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const platform = { supportsHostMemory: true };
+  let reads = 0;
+  const notes = {
+    targetNotesKey: () => 'local', HOST_NOTES_MAX_CHARS: 4000, LOCAL_HOST_KEY: 'local',
+    getHostNotesEntry: () => ({ notes: 'saved fact', updatedAt: ++reads, facts: [{ internal: 'private-metadata' }] }),
+  };
   const deps = new Map<string, unknown>([
     ['./app-state', platform], ['./ai-personal-preferences', { preferenceContext }],
     ['./ai-tools-core', { TOKEN_BUDGET: { defaultContextLines: 3, systemContextChars: 4000 } }],
     ['./ai-env-facts', { localDateStamp: () => '2026-01-01' }],
     ['./i18n', { getLanguage: () => 'en' }],
-    ['./ai-host-notes', { targetNotesKey: () => null }],
+    ['./ai-host-notes', notes],
   ]);
   const mod = {} as typeof import('../src/ai-agent-context.ts');
   new Function('exports', 'require', js)(mod, (key: string) => deps.get(key) ?? {});
@@ -83,6 +88,15 @@ test('chat and Agent prompts refresh per request, keeping preferences outside th
     const prompt = mod.buildSystemPrompt(ctx, tools);
     assert.ok(prompt.text.indexOf('MyWorkflowHint') > prompt.stablePrefixChars);
   }
+  const mismatch = mod.buildSystemPrompt(ctx, true, { memoryKey: 'remote:22' });
+  assert.equal(reads, 0);
+  assert.equal(mismatch.memoryRevision, undefined);
+  assert.doesNotMatch(mismatch.text, /saved fact/);
+  const matching = mod.buildSystemPrompt(ctx, true, { memoryKey: 'local' });
+  assert.equal(reads, 1);
+  assert.equal(JSON.parse(matching.memoryRevision!).updatedAt, 1);
+  assert.match(matching.text, /saved fact/);
+  assert.doesNotMatch(matching.text, /private-metadata/);
   platform.supportsHostMemory = false;
   assert.doesNotMatch(mod.buildSystemPrompt(ctx, true).text, /MyWorkflowHint/);
   platform.supportsHostMemory = true;
