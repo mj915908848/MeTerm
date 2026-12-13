@@ -492,6 +492,14 @@ export class ToolAgent {
     // make sense within the scope of a single agentic run.
     this.recentToolHashes = [];
 
+    // Do not resend the previous turn's approved raw history excerpts,
+    // particularly after the user changes providers. Keep the tool pair.
+    for (const message of this.messages) {
+      if (message.role === 'tool' && message.name === 'search_history') {
+        message.content = '[History excerpts omitted]';
+      }
+    }
+
     // Flush any pending injected messages to history first
     this.flushPendingMessages();
 

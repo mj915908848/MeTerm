@@ -12,17 +12,24 @@ import { confirm } from '@tauri-apps/plugin-dialog';
 import { buildToolCard } from './ai-capsule-tool-ui';
 import { thinkingIcon } from './ai-icons';
 
-export function currentConversationHost(instance: AICapsuleInstance): ConversationHost {
+// Missing SSH metadata is not evidence of a local shell.
+export function sessionConversationHost(sessionId: string): ConversationHost | undefined {
+  const info = DrawerManager.getServerInfo(sessionId);
+  if (info) return info.host.trim() ? sshConversationHost(info.host, info.port) : undefined;
+  return DrawerManager.getInstance(sessionId)?.executorType === 'local' ? { kind: 'local' } : undefined;
+}
+
+export function currentConversationHost(instance: AICapsuleInstance): ConversationHost | undefined {
   const located = TabManager.locateSession(instance.sessionId);
   const leaf = located ? getAllLeaves(located.tab.splitRoot).find(p => p.id === located.tab.focusedPaneId) : undefined;
-  const info = DrawerManager.getServerInfo(leaf?.sessionId ?? instance.sessionId);
-  return info ? sshConversationHost(info.host, info.port) : { kind: 'local' };
+  return sessionConversationHost(leaf?.sessionId ?? instance.sessionId);
 }
 export function conversationHostLabel(host: ConversationHost | undefined): string {
   return !host ? t('aiChatHostUnbound') : host.kind === 'local' ? t('aiChatHostLocal') : host.displayName;
 }
 export function allowConversationSend(instance: AICapsuleInstance): boolean {
-  if (!instance.conversationHost || hostsMatch(instance.conversationHost, currentConversationHost(instance))) return true;
+  const current = currentConversationHost(instance);
+  if (current && (!instance.conversationHost || hostsMatch(instance.conversationHost, current))) return true;
   showToast({ title: t('aiChatHostMismatchTitle'), body: t('aiChatHostMismatch') });
   return false;
 }
@@ -72,6 +79,7 @@ export function previewHostConversation(conv: ChatConversation, instance: AICaps
     button.onclick = async () => {
       if (button.disabled) return;
       const target = currentConversationHost(instance);
+      if (!target) { status.textContent = t('aiChatBindFailedStatus'); return; }
       button.disabled = true;
       try {
         const accepted = await confirm(
