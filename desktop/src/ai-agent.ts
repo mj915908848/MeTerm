@@ -25,6 +25,9 @@ import { loadSettings } from './themes';
 import {
   gatherContext, buildSystemPrompt, fixCodeBlocks,
 } from './ai-agent-context';
+import { supportsHostMemory } from './app-state';
+import { hostNotesKey } from './ai-host-notes';
+import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
 import { createHistorySearchTool } from './ai-tools-history';
 import { getSessionMeta } from './ai-agent-session-meta';
 import {
@@ -232,7 +235,7 @@ export interface AgentCallbacks {
   /** Reasoning/thinking token — displayed in a distinct style (collapsible, dimmed). */
   onReasoning?: (token: string) => void;
   /** Agent completed (or reached max iterations). */
-  onComplete: (fullText: string) => void;
+  onComplete: (fullText: string, experience?: ExperienceDraft) => void;
   /** Unrecoverable error. */
   onError: (error: Error) => void;
 
@@ -752,6 +755,9 @@ export class ToolAgent {
     let llmRetryCount = 0;
     let contextCompressions = 0;
     const selfCheck = newSelfCheckState();
+    const evidence = new ExperienceEvidence();
+    let evidenceSession: string | undefined;
+    let mixedTargets = false;
     let planUpdatedAt = 0;
 
     // The persistent todo listener (installed via setTodoUpdateListener
@@ -909,6 +915,12 @@ export class ToolAgent {
           && this.todoState.get().some((it) => it.status === 'in_progress'),
       });
 
+      const target = ctx.panes.find(p => p.paneNumber === meta.targetPaneNumber);
+      const lessonTarget = hasTools && supportsHostMemory && !mixedTargets && target && meta.memoryKey
+        && target.sessionId === evidenceSession && hostNotesKey(target.isSSH, target.serverInfo) === meta.memoryKey
+        && evidence.canSuggest(selfCheck.unverifiedChange) && !stepsLeftAfterReply(this.todoState.get()).length
+        && suggestionsEnabled() ? { key: meta.memoryKey, sessionId: target.sessionId } : undefined;
+      if (lessonTarget) systemPrompt.text += experiencePrompt;
       this.lastSystemPromptTokens = estimateTextTokens(systemPrompt.text);
 
       const fullMessages: ChatMessage[] = [
@@ -925,7 +937,7 @@ export class ToolAgent {
           provider,
           fullMessages,
           hasTools ? toolSpecs : undefined,
-          callbacks,
+          lessonTarget ? { ...callbacks, onToken: streamAnswer(token => callbacks.onToken(token)) } : callbacks,
           this.abortController.signal,
         );
 
@@ -949,12 +961,13 @@ export class ToolAgent {
         // an agent report may hold heredocs, loops or config snippets, which
         // splitting line by line would break.
         if (!response.toolCalls || response.toolCalls.length === 0) {
-          const fixed = hasTools ? response.text : fixCodeBlocks(response.text);
+          const { answer, lesson } = lessonTarget ? splitLesson(response.text) : { answer: response.text };
+          const fixed = hasTools ? answer : fixCodeBlocks(answer);
           this.messages.push({
             role: 'assistant',
             content: fixed,
             ...(response.reasoning ? { reasoning_content: response.reasoning } : {}),
-            ...(response.anthropicContent ? { anthropic_content: response.anthropicContent } : {}),
+            ...(response.anthropicContent && answer === response.text ? { anthropic_content: response.anthropicContent } : {}),
           });
 
           // If user injected messages while we were streaming,
@@ -982,7 +995,9 @@ export class ToolAgent {
           if (!fixed.trim()) callbacks.onDegraded?.(emptyReplyNotice());
           this.todoState.settleAfterReply();
           this.abortController = null;
-          callbacks.onComplete(fixed);
+          const draft = lessonTarget && lesson && !response.truncated && suggestionsEnabled()
+            ? { ...lessonTarget, text: lesson } : undefined;
+          callbacks.onComplete(fixed, draft);
           return;
         }
 
@@ -1288,6 +1303,11 @@ export class ToolAgent {
                 if (approved === false) return rejected('User rejected this action.');
               }
             }
+            if (supportsHostMemory && toolCall.function.name !== 'todo_write') {
+              const sid = terminalSessionFor(toolCtx, decision.args);
+              if (!sid || (evidenceSession && evidenceSession !== sid)) mixedTargets = true;
+              else evidenceSession = sid;
+            }
             const started = Date.now();
             const out = await this.safeExecute(handler as ToolHandler, decision.args, toolCtx, toolCall.function.name);
             // Confirmation is the read/write classifier, but it also asks for
@@ -1374,6 +1394,7 @@ export class ToolAgent {
             content: normalizedContent,
           });
           // UI callback: text + optional images attached via onToolImages.
+          evidence.observe(r.toolName, uiText, r.isError || resultLooksFailed(uiText));
           callbacks.onToolResult?.(r.toolName, uiText, r.isError);
           terminalInterrupted ||= isTerminalInterruption(r.toolName, uiText);
           if (uiImages && uiImages.length > 0) {

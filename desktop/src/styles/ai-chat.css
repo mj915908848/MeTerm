@@ -1552,3 +1552,20 @@ html.vibrancy-active .ai-host-notes-popover {
 .ai-memory-row .ai-memory-actions { margin-top: 5px; }
 .ai-memory-row button:last-child { color: #e66465; margin-left: auto; }
 .ai-memory-status { color: var(--text-primary); font-size: var(--fs-xs); }
+
+.ai-experience-card {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 12px;
+  margin: 6px 0;
+  border-radius: var(--radius-lg);
+  background: var(--fill-subtle);
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.ai-experience-card .ai-memory-actions { justify-content: flex-end; gap: 16px; }
+.ai-experience-card .ai-memory-actions button:first-child { color: var(--text-muted); }
+.ai-experience-card .ai-memory-actions button:last-child { font-weight: 600; }

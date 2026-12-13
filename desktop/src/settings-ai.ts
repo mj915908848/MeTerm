@@ -7,6 +7,7 @@ import { createSettingsSelect } from './custom-select';
 import { THINKING_BUDGET_TIERS } from './ai-thinking-budget';
 import { CHAT_HISTORY_LIMITS } from './ai-chat-history-store';
 import { createGroup, createPage } from './settings-layout';
+import { EXPERIENCE_SETTING, suggestionsEnabled } from './ai-experience';
 import { supportsHostMemory } from './app-state';
 import { createPersonalPreferences } from './settings-ai-personal';
 import { createHostNotesRows } from './settings-ai-host-notes';
@@ -37,7 +38,11 @@ export function createAIPage(
     createGroup(t('aiGroupWebSearch'), createWebSearchRows(current, update)),
     createGroup(t('aiGroupChatHistory'), createChatHistoryRows(current, update)),
     ...(supportsHostMemory ? [createGroup(t('aiGroupPersonalPreferences'), [createPersonalPreferences()])] : []),
-    createGroup(t('aiGroupHostNotes'), createHostNotesRows()),
+    createGroup(t('aiGroupHostNotes'), [
+      supportsHostMemory ? switchRow('ai-suggest-experience', t('aiSuggestExperience'), suggestionsEnabled(),
+        on => localStorage.setItem(EXPERIENCE_SETTING, on ? 'on' : 'off'), t('aiSuggestExperienceHint')) : null,
+      ...createHostNotesRows(),
+    ]),
   ]);
 }
 
