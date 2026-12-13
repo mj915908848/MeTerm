@@ -1,3 +1,4 @@
+import type { CommandResult } from './command-tracker';
 import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { DrawerManager } from './drawer';
@@ -649,7 +650,7 @@ class AICapsuleManagerClass {
   // ─── Terminal command capture (delegated) ──
 
   private startTerminalCapture(instance: AICapsuleInstance): void {
-    startTerminalCaptureFn(instance, (inst, cmd, src) => this.addHistory(inst, cmd, src));
+    startTerminalCaptureFn(instance, (inst, cmd, src, result) => this.addHistory(inst, cmd, src, result));
   }
 
   // ─── History management (delegated to ai-capsule-history.ts) ──
@@ -658,8 +659,8 @@ class AICapsuleManagerClass {
     return loadHistoryFn(historyKey);
   }
 
-  private addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai'): void {
-    addHistoryFn(instance, command, source, this.capsules, (inst) => this.renderHistoryPanel(inst));
+  private addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai', result?: CommandResult): void {
+    addHistoryFn(instance, command, source, this.capsules, (inst) => this.renderHistoryPanel(inst), result);
   }
 
   private enterSearchMode(instance: AICapsuleInstance, placeholder: string, onInput: () => void): void {
@@ -672,6 +673,7 @@ class AICapsuleManagerClass {
 
   private renderHistoryPanel(instance: AICapsuleInstance, filter?: string): void {
     renderHistoryPanelFn(instance, {
+      openChat: () => this.openChat(instance),
       ensurePopupResizeHandle: (p, b) => this.ensurePopupResizeHandle(p, b),
       handleDeleteHistoryEntry: (inst, entry) => { void this.handleDeleteHistoryEntry(inst, entry); },
       savedInputValue: this._savedInputValue,
@@ -725,6 +727,7 @@ class AICapsuleManagerClass {
   private closeHistory(instance: AICapsuleInstance): void {
     if (!instance.historyOpen) return;
     instance.historyOpen = false;
+    instance.filteredHistory = undefined;
     const panel = instance.element.querySelector('.ai-bar-history-panel') as HTMLDivElement;
     const btn = instance.element.querySelector('.ai-bar-btn-history') as HTMLButtonElement;
     if (panel) panel.style.display = 'none';

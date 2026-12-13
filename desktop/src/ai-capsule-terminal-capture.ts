@@ -1,3 +1,5 @@
+import { showResult } from './command-result-ui';
+import type { CommandResult } from './command-tracker';
 // ─── AI Capsule: Terminal Command Capture ──────────────────
 // Listens on the session's input stream to maintain a line buffer
 // (used by command completion) and records executed commands into
@@ -7,13 +9,13 @@ import { TerminalRegistry } from './terminal';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { loadSettings } from './themes';
 import { injectShellHook } from './ai-tools';
-import { jumpServerConfigMap, sshConfigMap } from './app-state';
+import { supportsCommandTracking, jumpServerConfigMap, sshConfigMap } from './app-state';
 import type { AICapsuleInstance } from './ai-capsule-types';
 import { shouldRecordTypedLine } from './terminal-history-filter';
 
 export function startTerminalCapture(
   instance: AICapsuleInstance,
-  addHistory: (inst: AICapsuleInstance, cmd: string, src: 'manual' | 'ai') => void,
+  addHistory: (inst: AICapsuleInstance, cmd: string, src: 'manual' | 'ai', result?: CommandResult) => void,
 ): void {
   instance.lineBuffer = '';
   let escState: 'none' | 'esc' | 'csi' | 'ss3' | 'str_seq' | 'str_esc' = 'none';
@@ -78,7 +80,14 @@ export function startTerminalCapture(
     const mt = TerminalRegistry.get(instance.sessionId);
     const lastCmd = mt?.shellState.lastCommand?.trim();
     if (lastCmd) {
-      addHistory(instance, lastCmd, 'manual');
+      const result = mt?.commandTracker?.latest;
+      const settings = supportsCommandTracking && result ? loadSettings() : undefined;
+      if (settings && settings.commandTracking !== false && result?.command === lastCmd) {
+        addHistory(instance, lastCmd, 'manual', result);
+        showResult(instance, result, settings);
+      } else {
+        addHistory(instance, lastCmd, 'manual');
+      }
       globalCompletionIndex.addHistoryEntry(lastCmd);
     }
   });

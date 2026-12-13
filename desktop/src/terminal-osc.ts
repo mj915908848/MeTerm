@@ -88,6 +88,7 @@ export function handleOscEvents(
         // of the user's command history.
         const byAgent = mt.shellState.phase === 'agent_executing';
         const cmd = ev.cmd ?? '';
+        mt.commandTracker?.prompt(byAgent ? '' : cmd, ev.exit, ev.duration_ms);
         mt.shellState.lastExitCode = ev.exit ?? 0;
         mt.shellState.cwd = ev.cwd ?? '';
         mt.shellState.lastCommand = byAgent ? '' : cmd;
@@ -180,7 +181,7 @@ export function registerOscHandlers(
 /** Payload types matching Rust OscEvent serde output */
 interface OscCwd { t: 'cwd'; cwd: string }
 interface OscMarker { t: 'marker'; id: string; data: string }
-interface OscShellState { t: 'shell'; exit: number; cwd: string; cmd: string }
+interface OscShellState { t: 'shell'; exit: number; cwd: string; cmd: string; duration_ms?: number | null }
 interface OscProgress { t: 'progress'; state: number; percent: number }
 interface OscNotify { t: 'notify'; title: string; body: string }
 interface OscClipboardSet { t: 'clip_set'; sel: string; data: string }

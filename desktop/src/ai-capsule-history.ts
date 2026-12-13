@@ -1,3 +1,6 @@
+import { supportsCommandTracking } from './app-state';
+import { matchesStatus, resultLabel, type CommandResult } from './command-tracker';
+import { addResultActions } from './command-result-ui';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import { syncBarInputHeight } from './ai-capsule-bar-dom';
 import { t } from './i18n';
@@ -22,7 +25,10 @@ export function storageKey(historyKey: string): string {
 export function loadHistory(historyKey: string): HistoryEntry[] {
   try {
     const stored = localStorage.getItem(storageKey(historyKey));
-    if (stored) return JSON.parse(stored) as HistoryEntry[];
+    if (stored) {
+      const entries = JSON.parse(stored);
+      if (Array.isArray(entries)) return entries.filter(e => typeof e?.command === 'string');
+    }
   } catch { /* ignore */ }
   return [];
 }
@@ -39,9 +45,10 @@ export function addHistory(
   source: 'manual' | 'ai',
   capsules: Map<string, AICapsuleInstance>,
   renderHistoryPanel: (inst: AICapsuleInstance) => void,
+  result?: CommandResult,
 ): void {
   instance.history = instance.history.filter((h) => h.command !== command);
-  instance.history.unshift({ command, timestamp: Date.now(), source });
+  instance.history.unshift({ ...result, command, timestamp: Date.now(), source });
   if (instance.history.length > MAX_HISTORY) instance.history.length = MAX_HISTORY;
   saveHistory(instance.historyKey, instance.history);
   capsules.forEach((other) => {
@@ -121,6 +128,7 @@ export function formatRelativeTime(timestamp: number): string {
 export function renderHistoryPanel(
   instance: AICapsuleInstance,
   deps: {
+    openChat: () => void;
     ensurePopupResizeHandle: (panel: HTMLElement, aiBar: HTMLElement) => void;
     handleDeleteHistoryEntry: (inst: AICapsuleInstance, entry: HistoryEntry) => void;
     savedInputValue: Map<string, string>;
@@ -135,10 +143,45 @@ export function renderHistoryPanel(
   vp.innerHTML = '';
   deps.ensurePopupResizeHandle(panel, instance.element);
 
-  const filtered = filter
-    ? instance.history.filter(e => fuzzyMatch(e.command, filter))
-    : instance.history;
+  const settings = loadSettings();
+  const enhanced = supportsCommandTracking && settings.commandTracking !== false;
+  const host = enhanced ? panel.dataset.host ?? instance.historyKey : instance.historyKey;
+  const local = host === instance.historyKey;
+  const status = enhanced ? panel.dataset.status ?? '' : '';
+  const query = filter ?? (enhanced && instance.element.querySelector<HTMLTextAreaElement>('.ai-bar-input.searching')?.value || '');
+  if (enhanced) {
+    const bar = document.createElement('div');
+    bar.className = 'command-filters';
+    const select = (key: 'host' | 'status', title: string, choices: [string, string][], selected: string) => {
+      const el = document.createElement('select');
+      el.setAttribute('aria-label', title);
+      el.title = title;
+      for (const [value, text] of choices) el.add(new Option(text, value));
+      el.value = selected;
+      el.onchange = () => {
+        panel.dataset[key] = el.value;
+        renderHistoryPanel(instance, deps, query);
+      };
+      bar.append(el);
+    };
+    const prefix = storageKey('');
+    const hosts = new Set([instance.historyKey]);
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(prefix)) hosts.add(key.slice(prefix.length));
+      }
+    } catch { /* In-memory history remains usable. */ }
+    select('host', t('commandHost'), Array.from(hosts, (h): [string, string] => [h, h]), host);
+    select('status', t('commandAll'), [['', t('commandAll')], ['success', t('commandSuccess')],
+      ['failure', t('commandFailure')]], status);
+    if (local && !query && !status) addResultActions(bar, instance, () => deps.closeHistory(instance), deps.openChat);
+    vp.append(bar);
+  }
+  const entries = local ? instance.history : loadHistory(host);
+  const filtered = entries.filter(e => matchesStatus(e.exitCode, status)
+    && (!query || fuzzyMatch(enhanced ? [e.command, e.cwd].join(' ') : e.command, query)));
 
+  instance.filteredHistory = enhanced ? (local ? filtered : []) : undefined;
   if (filtered.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'ai-history-empty';
@@ -161,6 +204,18 @@ export function renderHistoryPanel(
     const relTime = formatRelativeTime(entry.timestamp);
     const sourceLabel = entry.source === 'ai' ? 'AI' : t('aiSourceManual');
     meta.textContent = `${relTime} \u00B7 ${sourceLabel}`;
+
+    if (enhanced && entry.exitCode != null) {
+      meta.textContent = resultLabel(entry) + ' · ' + relTime;
+      meta.dataset.success = String(entry.exitCode === 0);
+      if (entry.cwd) {
+        row.title = entry.cwd + '\n' + entry.command;
+        const dir = document.createElement('small');
+        dir.className = 'command-cwd';
+        dir.textContent = entry.cwd;
+        cmdSpan.append(dir);
+      }
+    }
 
     const copyBtn = document.createElement('button');
     copyBtn.className = 'ai-history-copy';
@@ -187,7 +242,6 @@ export function renderHistoryPanel(
     });
 
     // Help button (only if tldr is enabled)
-    const settings = loadSettings();
     let helpBtn: HTMLButtonElement | null = null;
     if (settings.tldrEnabled) {
       helpBtn = document.createElement('button');
@@ -209,6 +263,11 @@ export function renderHistoryPanel(
     row.appendChild(meta);
     if (helpBtn) row.appendChild(helpBtn);
     row.appendChild(copyBtn);
+    if (!local) {
+      row.style.cursor = 'default';
+      vp.appendChild(row);
+      return;
+    }
     row.appendChild(delBtn);
 
     row.addEventListener('click', () => {

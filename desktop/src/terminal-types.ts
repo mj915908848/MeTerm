@@ -76,6 +76,7 @@ export interface ManagedTerminal {
   _resetScrollFloor?: () => void;
   /** OSC 7766 marker resolvers — key is marker ID, value resolves with exit code */
   _oscMarkerResolvers: Map<string, (exitCode: number) => void>;
+  commandTracker?: import('./command-tracker').CommandTracker;
   /** Shell integration state — tracked via OSC 7768 prompt hook */
   shellState: {
     /** See ShellPhase — hook-only; never trust it on a hookless session. */

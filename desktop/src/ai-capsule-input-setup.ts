@@ -285,7 +285,7 @@ export function setupInput(instance: AICapsuleInstance, host: InputSetupHost): v
         if (instance.historyOpen) {
           // 选中筛选后的第一条
           const query = input.value.trim();
-          const match = query
+          const match = instance.filteredHistory ? instance.filteredHistory[0] : query
             ? instance.history.find(h => fuzzyMatch(h.command, query))
             : instance.history[0];
           if (match) {

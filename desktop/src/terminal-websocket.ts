@@ -214,6 +214,7 @@ export function handleIncomingMessage(
 }
 
 async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks): Promise<void> {
+  mt.commandTracker = undefined;
   mt.onStatus('connecting');
   const transport = new IpcTransport(mt.id, mt.clientId);
 

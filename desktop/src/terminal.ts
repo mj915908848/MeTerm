@@ -1,3 +1,5 @@
+import { t } from './i18n';
+import { CommandTracker } from './command-tracker';
 import { Terminal } from '@xterm/xterm';
 import { CanvasAddon } from '@xterm/addon-canvas';
 import { FitAddon } from '@xterm/addon-fit';
@@ -20,7 +22,7 @@ import { AppSettings, getTheme, getColorSchemeBg, hexToRgba } from './themes';
 import { loadFont, getFontFamily, getEffectiveFontWeight } from './fonts';
 import { DrawerManager } from './drawer';
 import { registerFileLinkProvider, getSSHDirProbe, clearSSHDirProbe } from './terminal-file-link';
-import { isMacPlatform, isWindowsPlatform } from './app-state';
+import { isMacPlatform, isWindowsPlatform, supportsCommandTracking } from './app-state';
 import type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 export type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 import { patchCanvasBgOpacity, patchOverlayScrollbar, patchCanvasTextRendering, patchCanvasSharpness } from './terminal-patches';
@@ -187,6 +189,14 @@ class TerminalRegistryClass {
   async setSettings(settings: AppSettings): Promise<void> {
     const oldEncoding = this.settings?.encoding;
     this.settings = settings;
+    if (supportsCommandTracking && settings.commandTracking === false) {
+      for (const mt of this.terminals.values()) mt.commandTracker = undefined;
+      document.querySelectorAll<HTMLElement>('.ai-bar-btn-history[data-result]').forEach(button => {
+        delete button.dataset.result;
+        delete button.dataset.success;
+        button.title = t('aiHistory');
+      });
+    }
     await loadFont(settings.fontFamily, settings.enableNerdFont, settings.fontWeight);
     this.terminals.forEach((mt) => {
       this._applySettingsToTerminal(mt);
@@ -678,6 +688,7 @@ class TerminalRegistryClass {
       // consumer actually gates on the OSC 7768 hook. See ShellPhase.
       const encoded = encodeMessage(MsgInput, new TextEncoder().encode(data));
       sendToTerminal(mt, encoded);
+      this.trackSubmission(mt, data);
       this.fanoutInput(mt.id, data, encoded);
       // For SSH sessions: if last pong is stale, send an immediate ping to detect dead connections
       this.maybePingOnInput(mt.id);
@@ -741,6 +752,7 @@ class TerminalRegistryClass {
     getPingTimestamp: (sessionId: string) => this.pingTimestamps.get(sessionId),
     deletePingTimestamp: (sessionId: string) => this.pingTimestamps.delete(sessionId),
     onOscEvent: (mt: ManagedTerminal, payload: Uint8Array) => {
+      if (supportsCommandTracking && this.settings?.commandTracking !== false) mt.commandTracker ??= new CommandTracker();
       handleOscEvents(mt, payload, this.oscCallbacks);
     },
   };
@@ -993,6 +1005,13 @@ class TerminalRegistryClass {
     this.inputFanout = resolver;
   }
 
+  private trackSubmission(mt: ManagedTerminal, data: string): void {
+    if (!supportsCommandTracking || !mt.shellState.hookInjected || !/[\r\n]/.test(data)
+      || data.startsWith('\x1b[200~') || mt.shellState.phase !== 'ready'
+      || mt.terminal.buffer.active.type === 'alternate' || this.settings?.commandTracking === false) return;
+    (mt.commandTracker ??= new CommandTracker()).submit(mt.shellState.cwd);
+  }
+
   private fanoutInput(sessionId: string, data: string, encoded: Uint8Array): void {
     // Mouse and focus reports describe this pane's screen; they mean nothing to the others.
     if (/^\x1b\[(?:<|M|I$|O$)/.test(data)) return;
@@ -1003,6 +1022,7 @@ class TerminalRegistryClass {
       if (!other || other.ended || id === sessionId) continue;
       other._hasUserInput = true;
       other.shellState.lastUserInputAt = Date.now();
+      this.trackSubmission(other, data);
       sendToTerminal(other, encoded);
     }
   }
@@ -1032,6 +1052,7 @@ class TerminalRegistryClass {
   sendCommand(sessionId: string, command: string): void {
     const mt = this.terminals.get(sessionId);
     if (!mt) return;
+    this.trackSubmission(mt, '\n');
     const payload = new TextEncoder().encode('\x15' + command + '\n');
     sendToTerminal(mt, encodeMessage(MsgInput, payload));
   }
@@ -1308,6 +1329,7 @@ class TerminalRegistryClass {
       // on sessions where the hook cannot maintain it.
       const encoded = encodeMessage(MsgInput, new TextEncoder().encode(data));
       sendToTerminal(mt, encoded);
+      this.trackSubmission(mt, data);
       this.fanoutInput(mt.id, data, encoded);
       const listeners = this.inputListeners.get(mt.id);
       if (listeners) {
