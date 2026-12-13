@@ -2,6 +2,8 @@
 // Create / open / minimize / close the chat panel, plus conversation
 // restoration and "send to LLM" logic. Extracted from ai-capsule.ts.
 
+import { showResume, supportsTaskResume } from './ai-task-resume-ui';
+import { trackRun } from './ai-task-resume';
 import { t, tf } from './i18n';
 import { installChatScrollFollow, scrollChatToEnd } from './ai-chat-scroll';
 import { loadSettings } from './themes';
@@ -527,6 +529,7 @@ export function sendToLLMFrom(
   instance: AICapsuleInstance,
   text: string,
   host: ChatOpsHost,
+  resuming = false,
 ): boolean {
   if (!allowConversationSend(instance) || instance.state.restoringFile) return false;
   // Guard: if the agent is already streaming, inject the message into
@@ -564,17 +567,22 @@ export function sendToLLMFrom(
   if (!target || (instance.conversationHost && !hostsMatch(instance.conversationHost, target.host))) return false;
   instance.conversationHost ??= target.host;
   instance.state.activeRunTargetPaneNumber = target.paneNumber;
+  instance.state.resumingTask = supportsTaskResume && resuming;
+  instance.chatPanel?.querySelector('.ai-task-resume')?.remove();
 
   openChat(instance, host);
   announceHostNotes(instance);
   host.appendUserMessage(instance, text, attached.length > 0 ? attached : undefined);
-  instance.messages.push({
+  const turn: Extract<ConvEntry, { type: 'user' }> = {
     type: 'user',
+    ...(supportsTaskResume && { runStatus: 'active' as const }),
+    ...(resuming && { continuesTask: true }),
     content: text,
     images: attached.length > 0 ? attached : undefined,
     timestamp: Date.now(),
     paneNumber: target.paneNumber,
-  });
+  };
+  instance.messages.push(turn);
   clearPendingImages(instance);
   // Clear the strip UI but keep the on-disk files — the agent is
   // about to consume their paths via its system prompt. Files are
@@ -595,7 +603,10 @@ export function sendToLLMFrom(
   host.beginAssistantMessage(instance);
   host.showAgentPulse(instance);
 
-  const agentCallbacks = host.buildAgentCallbacks(instance);
+  const callbacks = host.buildAgentCallbacks(instance);
+  const agentCallbacks = supportsTaskResume
+    ? trackRun(turn, callbacks, () => { if (instance.messages.includes(turn)) void host.saveConversation(instance); })
+    : callbacks;
   // Dispatch via run() generator so Ctrl+C / Escape can cancel via
   // a single AbortController.  The abort handle is stashed on the
   // instance so all cancellation sites route through the same path.
@@ -611,6 +622,11 @@ export function sendToLLMFrom(
     instance.agentDone = null;
     if (instance.agentAbort === handle.abort) instance.agentAbort = null;
     instance.state.activeRunTargetPaneNumber = null;
+    instance.state.resumingTask = false;
+    if (supportsTaskResume && instance.messages.includes(turn)) {
+      showResume(instance, request => sendToLLMFrom(instance, request, host, true));
+      scrollChatToEnd(instance.chatPanel?.querySelector('.ai-chat-messages'));
+    }
   });
   return true;
 }
@@ -773,6 +789,7 @@ export function restoreConversation(
     // so the board is the canonical view of the plan — we need to
     // rehydrate it after a reload.
     restoreTodoBoardFromHistory(instance);
+    showResume(instance, request => sendToLLMFrom(instance, request, host, true));
     collapseToolGroups(msgContainer);
 
     host.bindCommandButtons(instance, msgContainer);

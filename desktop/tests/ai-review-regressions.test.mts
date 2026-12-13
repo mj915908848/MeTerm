@@ -58,7 +58,7 @@ function approvalHarness() {
   const preflight = find('ai-agent.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'preflightReadScopeConfirmation').getText();
   const resolveLocalToolPath = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolveLocalToolPath').getText().replace(/^export\s+/, '');
   const resolvePaneTarget = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolvePaneTarget').getText().replace(/^export\s+/, '');
-  const body = `async check(response,callbacks) { const sessionId='test', iteration=1, permMode='acceptSafe', permRules=[], decisions=new Map(), terminalsWritten=new Set(); const toolCtx={abortSignal:this.abortController.signal, sessionId, cwd:'/workspace', isSSH:false, panes:[{isDefaultTarget:true, cwd:'/workspace', isSSH:false}]}; ${loop.getText()} ${after.getText()} }`;
+  const body = `async check(response,callbacks) { const sessionId='test', iteration=1, permMode=this.mode ?? 'acceptSafe', permRules=[], decisions=new Map(), terminalsWritten=new Set(); const toolCtx={resumingTask:this.resumingTask,abortSignal:this.abortController.signal, sessionId, cwd:'/workspace', isSSH:false, panes:[{isDefaultTarget:true, cwd:'/workspace', isSSH:false}]}; ${loop.getText()} ${after.getText()} }`;
   let preflightCalls = 0;
   const Agent = new Function('hooks', 'SCOPED_READ_TOOLS', 'invoke', 'decidePermission', 'requiresReadScopeConfirmation', 'abortableOperation',
     'TERMINAL_INPUT_TOOLS', 'TERMINAL_WRITE_TOOLS', 'terminalSessionFor', 'checkTerminalInput', 'terminalConfirmArgs', 'parseToolArguments',
@@ -135,4 +135,20 @@ test('cancelling approval removes the card, clears its timer and ignores late cl
   ctl.abort(); assert.equal(await pending, false);
   assert.equal(card.removed, true); assert.equal(approve.disabled, true); assert.equal(timers.size, 0);
   approve.handlers.click(); assert.equal(await pending, false);
+});
+
+test('resuming asks again for commands and writes even under bypass and respects plan denial', async () => {
+  for (const mode of ['bypass', 'plan']) {
+    const { agent } = approvalHarness();
+    agent.mode = mode;
+    agent.resumingTask = true;
+    const approvals: string[] = [];
+    const toolCalls = ['run_command', 'write_file', 'edit_file'].map(name => ({
+      id: name, function: { name, arguments: '{"path":"/example","command":"echo test"}' },
+    }));
+    await agent.check({ toolCalls }, {
+      onConfirmRequired: async (name: string) => { approvals.push(name); return false; },
+    });
+    assert.deepEqual(approvals, mode === 'plan' ? [] : ['run_command', 'write_file', 'edit_file']);
+  }
 });

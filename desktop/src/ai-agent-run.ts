@@ -71,9 +71,9 @@ export async function* runAgentAsGenerator(
       new Promise<boolean | string>((resolve) => {
         queue.push({ type: 'tool_confirm_required', toolName, args, resolve });
       }),
-    onComplete: (fullText, experience) => {
+    onComplete: (fullText, experience, paused) => {
       queue.push({ type: 'assistant_message', content: fullText });
-      queue.push({ type: 'complete', text: fullText, ...(experience && { experience }) });
+      queue.push({ type: 'complete', text: fullText, ...(paused && { paused }), ...(experience && { experience }) });
     },
     onError: (error) => {
       queue.push({ type: 'error', error });

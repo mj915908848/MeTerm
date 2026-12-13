@@ -209,6 +209,7 @@ class AICapsuleManagerClass {
         recordFileChange: (isMacPlatform || isWindowsPlatform) && host && number
           ? createFileRecorder(state, host, sessionId, number, ownsSession, isTargetCurrent)
           : undefined,
+        resumingTask: state.resumingTask,
         targetPaneNumber: number,
         isTargetCurrent,
         memoryKey: host && isTargetCurrent() ? conversationNotesKey(host) : undefined,

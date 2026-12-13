@@ -12,6 +12,7 @@
 // headless use), a no-op default is returned.
 
 export interface SessionMeta {
+  resumingTask?: boolean;
   recordFileChange?: import('./ai-file-undo').FileRecorder;
   isTargetCurrent?: () => boolean;
   memoryKey?: string;
