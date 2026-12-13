@@ -12,6 +12,7 @@
 // headless use), a no-op default is returned.
 
 export interface SessionMeta {
+  isTargetCurrent?: () => boolean;
   memoryKey?: string;
   historyScope?: () => import('./ai-tools-history').HistoryScope | undefined;
   /** pane_number to default all tool calls to. null = "use focus". */

@@ -2,14 +2,12 @@ import type { CommandResult } from './command-tracker';
 import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { DrawerManager } from './drawer';
-import { allowConversationSend, currentConversationHost, sessionConversationHost } from './ai-conversation-host-ui';
+import { allowConversationSend, currentConversationHost, matchesRunTarget } from './ai-conversation-host-ui';
 import { hostsMatch } from './ai-conversation-host';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import { t } from './i18n';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { isMacPlatform, isWindowsPlatform } from './app-state';
-import { TabManager } from './tabs';
-import { getAllLeaves } from './split-pane';
 import { conversationNotesKey } from './ai-host-notes';
 import { showToast } from './notify';
 import type { ConversationSummary } from './ai-chat-history-store';
@@ -194,31 +192,25 @@ class AICapsuleManagerClass {
       if (!state) {
         return {
           targetPaneNumber: null,
+          isTargetCurrent: () => false,
           consumeClosureNotices: () => [],
         };
       }
       const number = state.activeRunTargetPaneNumber;
       const host = state.conversationHost;
-      const target = () => {
-        const tab = TabManager.locateSession(sessionId)?.tab;
-        if (!number || !host || !tab || tab.id !== tabId) return;
-        const leaf = getAllLeaves(tab.splitRoot).find(p => tab.paneNumbers.get(p.id) === number);
-        if (leaf && hostsMatch(host, sessionConversationHost(leaf.sessionId))) return leaf.sessionId;
-      };
-      const lockedSession = target();
+      const conversationId = state.currentConversationId;
+      // Focus may move freely. Replacing the session, host or conversation invalidates the run.
+      const isTargetCurrent = () => this.tabStates.get(tabId) === state
+        && state.currentConversationId === conversationId && state.activeRunTargetPaneNumber === number
+        && hostsMatch(host, state.conversationHost) && matchesRunTarget(sessionId, tabId, number, host);
       return {
         targetPaneNumber: number,
-        memoryKey: lockedSession && host ? conversationNotesKey(host) : undefined,
+        isTargetCurrent,
+        memoryKey: host && isTargetCurrent() ? conversationNotesKey(host) : undefined,
         historyScope: () => {
-          const conversationId = state.currentConversationId;
-          if (!(isMacPlatform || isWindowsPlatform) || !host || !lockedSession || !loadSettings().aiSaveChatHistory) return;
+          if (!(isMacPlatform || isWindowsPlatform) || !host) return;
           const key = conversationNotesKey(host);
-          const isCurrent = () => {
-            return target() === lockedSession
-              && this.tabStates.get(tabId) === state && state.currentConversationId === conversationId
-              && state.activeRunTargetPaneNumber === number && hostsMatch(host, state.conversationHost)
-              && loadSettings().aiSaveChatHistory;
-          };
+          const isCurrent = () => isTargetCurrent() && loadSettings().aiSaveChatHistory;
           if (!isCurrent()) return;
           return {
             host, conversationId, isCurrent, load: loadConversationSummariesFn,
@@ -311,23 +303,16 @@ class AICapsuleManagerClass {
   private getInputSetupHost(): InputSetupHost {
     return {
       looksLikePrompt: (text) => looksLikePrompt(text),
-      injectUserMessage: (inst, text) => this.injectUserMessage(inst, text),
+      sendToLLM: (inst, text) => this.sendToLLMFrom(inst, text),
       collapseActiveThinking: (inst) => this.collapseActiveThinking(inst),
       finalizeMessage: (inst, text) => this.finalizeMessage(inst, text),
       openChat: (inst) => this.openChat(inst),
       minimizeChat: (inst) => this.minimizeChat(inst),
       closeHistory: (inst) => this.closeHistory(inst),
       closeChatHistory: (inst) => this.closeChatHistory(inst),
-      showNoConfigHint: (inst) => this.showNoConfigHint(inst),
-      appendUserMessage: (inst, text, images) => this.appendUserMessage(inst, text, images),
-      beginAssistantMessage: (inst) => this.beginAssistantMessage(inst),
-      showAgentPulse: (inst) => this.showAgentPulse(inst),
       hideAgentPulse: (inst) => this.hideAgentPulse(inst),
       updateButtonHighlight: (inst) => this.updateButtonHighlight(inst),
-      updateChatTitle: (inst, title) => this.updateChatTitle(inst, title),
-      saveConversation: (inst) => this.saveConversation(inst),
       syncBarPlaceholder: (inst) => this.syncBarPlaceholder(inst),
-      buildAgentCallbacks: (inst) => this.buildAgentCallbacks(inst),
       addHistory: (inst, cmd, src) => this.addHistory(inst, cmd, src),
       savedInputValue: this._savedInputValue,
     };
@@ -420,8 +405,8 @@ class AICapsuleManagerClass {
     return !!this.capsules.get(sid)?.chatOpen;
   }
 
-  private sendToLLMFrom(instance: AICapsuleInstance, text: string): void {
-    sendToLLMFromFn(instance, text, this.getChatOpsHost());
+  private sendToLLMFrom(instance: AICapsuleInstance, text: string): boolean {
+    return sendToLLMFromFn(instance, text, this.getChatOpsHost());
   }
 
   private async restoreConversation(instance: AICapsuleInstance, conv: ChatConversation): Promise<void> {

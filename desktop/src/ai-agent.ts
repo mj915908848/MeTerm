@@ -61,7 +61,7 @@ import {
   type PermissionRule,
 } from './ai-permission-rules';
 import { classifyTerminalInput, type TerminalSubmit } from './ai-terminal-submit';
-import { emptyReplyNotice, outputTruncatedNotice, stepLimitNotice } from './ai-tool-i18n';
+import { emptyReplyNotice, outputTruncatedNotice, stepLimitNotice, targetChangedNotice } from './ai-tool-i18n';
 import {
   commandLooksMutating, newSelfCheckState, noteToolCall, resultLooksFailed, selfCheckNote, stepsLeftAfterReply,
 } from './ai-self-check';
@@ -724,7 +724,15 @@ export class ToolAgent {
 
     // Sync web_search tool with current settings (user may have toggled SearXNG)
     syncWebSearchTool(this.toolRegistry);
-    const historyScope = getSessionMeta(sessionId).historyScope?.();
+    const runMeta = getSessionMeta(sessionId);
+    const historyScope = runMeta.historyScope?.();
+    const targetIsCurrent = runMeta.isTargetCurrent ?? (() => true);
+    const stopIfTargetChanged = () => {
+      if (targetIsCurrent()) return false;
+      this.abortController = null;
+      callbacks.onError(new Error(targetChangedNotice()));
+      return true;
+    };
     this.toolRegistry.unregister('search_history');
     if (historyScope) this.toolRegistry.register(createHistorySearchTool(historyScope));
 
@@ -893,7 +901,8 @@ export class ToolAgent {
       // output + current pane topology). Pane closure notices are
       // consumed (flushed) here so each notice surfaces EXACTLY ONCE
       // — the next iteration will see an empty list for them.
-      const meta = getSessionMeta(sessionId);
+      if (stopIfTargetChanged()) return;
+      const meta = runMeta;
       const closureNotices = meta.consumeClosureNotices();
       const ctx = gatherContext(sessionId, contextLines, {
         targetPaneNumber: meta.targetPaneNumber,
@@ -963,6 +972,8 @@ export class ToolAgent {
           callbacks.onAborted?.(iteration);
           return;
         }
+
+        if (stopIfTargetChanged()) return;
 
         // ── No tool calls → fix code blocks, then done ──
         // Only the tool-less prompt asks for one command per bash block;
@@ -1034,6 +1045,7 @@ export class ToolAgent {
         toolCtx.memoryKey = meta.memoryKey;
         toolCtx.memoryRevision = systemPrompt.memoryRevision;
         toolCtx.memoryCurrent = () => {
+          if (!targetIsCurrent()) return false;
           const live = getSessionMeta(sessionId);
           return live.memoryKey === meta.memoryKey && live.targetPaneNumber === meta.targetPaneNumber;
         };
@@ -1316,6 +1328,8 @@ export class ToolAgent {
                 if (approved === false) return rejected('User rejected this action.');
               }
             }
+            // Approval can outlive the pane it was granted for.
+            if (!targetIsCurrent()) return rejected(targetChangedNotice());
             if (supportsHostMemory && toolCall.function.name !== 'todo_write') {
               const sid = terminalSessionFor(toolCtx, decision.args);
               if (!sid || (evidenceSession && evidenceSession !== sid)) mixedTargets = true;
@@ -1572,6 +1586,7 @@ export class ToolAgent {
     // history (which ends in tool results) stays valid for every
     // provider; any tool call it still makes is dropped, not run.
     this.todoState.interrupt();
+    if (stopIfTargetChanged()) return;
     const summary = await this.summarizeAtStepLimit(
       sessionId, contextLines, providerConfig, useTools ? toolSpecs : [], callbacks,
     );

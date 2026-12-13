@@ -99,7 +99,6 @@ test('cross-host and legacy restore only preview, never clear or overwrite activ
     './ai-capsule-file-attach': { clearPendingAttachments: () => {} },
     './ai-image-lightbox': { attachLightboxClick: () => {} },
     './ai-empty-state': { renderEmptyState: () => {} },
-    './ai-capsule-tab-state': { resolveFocusedPaneNumber: () => 1 },
     './ai-conversation-host': { hostsMatch },
     './ai-conversation-host-ui': { currentConversationHost: () => sshConversationHost('a', 22), previewHostConversation: () => previews++, allowConversationSend: () => false },
     './ai-capsule-chat-persistence': { bindLegacyConversation: () => {} },
@@ -260,23 +259,37 @@ test('readonly markdown keeps copy but cannot produce executable command buttons
 });
 test('focused pane determines host and different username does not affect identity', () => {
   let focusedPaneId = 'b';
+  let connected = true;
   let warnings = 0;
   const mod = loadModule('ai-conversation-host-ui.ts', {
     './drawer': { DrawerManager: { getInstance: (id: string) => ({ executorType: id === 'local' ? 'local' : 'ssh' }), getServerInfo: (id: string) => id === 'ssh' ? { host: 'Host', port: 22, username: 'root' } : null } },
-    './tabs': { TabManager: { locateSession: () => ({ tab: { get focusedPaneId() { return focusedPaneId; }, splitRoot: {} } }) } },
+    './tabs': { TabManager: { locateSession: (id: string) => !connected ? null : ({ paneNumber: id === 'ssh' ? 2 : 1, tab: { id: 'tab', paneNumbers: new Map([['a', 1], ['b', 2]]), get focusedPaneId() { return focusedPaneId; }, splitRoot: {} } }) } },
     './split-pane': { getAllLeaves: () => [{ id: 'a', sessionId: 'local' }, { id: 'b', sessionId: 'ssh' }] },
     './i18n': { t: (key: string) => key },
     './notify': { showToast: () => warnings++ },
     './ai-conversation-host': { hostsMatch, sshConversationHost },
     '@tauri-apps/plugin-clipboard-manager': {}, './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': {}, '@tauri-apps/plugin-dialog': {}, './ai-capsule-tool-ui': {}, './ai-icons': {},
   });
-  const instance = { sessionId: 'local', conversationHost: sshConversationHost('host', 22) };
+  const instance = { tabId: 'tab', sessionId: 'local', conversationHost: sshConversationHost('host', 22) };
+  const locked = mod.focusedRunTarget(instance);
+  assert.deepEqual(locked, { paneNumber: 2, sessionId: 'ssh', host: instance.conversationHost });
+  assert.equal(mod.focusedRunTarget({ ...instance, tabId: 'other' }), undefined);
   assert.ok(hostsMatch(mod.currentConversationHost(instance), instance.conversationHost));
   assert.equal(mod.allowConversationSend(instance), true);
+  focusedPaneId = 'gone';
+  assert.equal(mod.focusedRunTarget(instance), undefined);
   focusedPaneId = 'a';
+  assert.equal(mod.focusedRunTarget(instance).sessionId, 'local');
+  assert.equal(locked.sessionId, 'ssh');
+  const stillCurrent = () => mod.matchesRunTarget(locked.sessionId, 'tab', locked.paneNumber, locked.host);
+  assert.equal(stillCurrent(), true);
+  assert.equal(mod.matchesRunTarget('ssh', 'tab', 1, locked.host), false);
+  assert.equal(mod.matchesRunTarget('ssh', 'tab', 2, sshConversationHost('other', 22)), false);
   // Blocked send surfaces an in-app toast instead of blocking the webview.
   assert.equal(mod.allowConversationSend(instance), false);
   assert.equal(warnings, 1);
+  connected = false;
+  assert.equal(stillCurrent(), false);
   assert.equal(mod.sessionConversationHost('connecting'), undefined);
   assert.deepEqual(mod.sessionConversationHost('local'), { kind: 'local' });
 });
@@ -375,10 +388,50 @@ test('legacy preview requires confirmation and freezes target before asynchronou
   } finally { delete (globalThis as any).document; }
 });
 
-test('both AI send paths bind the conversation host and enforce the host gate', () => {
-  for (const file of ['../src/ai-capsule-chat-ops.ts', '../src/ai-capsule-input-setup.ts']) {
-    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
-    assert.match(text, /if \(!allowConversationSend\(instance\)\) return;/, file);
-    assert.match(text, /instance\.conversationHost \?\?= currentConversationHost\(instance\);/, file);
+test('both inputs dispatch to the focused session and late completion preserves a newer lock', async () => {
+  for (const file of ['ai-capsule-input-setup', 'ai-capsule-layout']) {
+    const source = readFileSync(new URL(`../src/${file}.ts`, import.meta.url), 'utf8');
+    assert.match(source, /if \(!(host|callbacks)\.sendToLLM\(/);
   }
+  const source = readFileSync(new URL('../src/ai-capsule-chat-ops.ts', import.meta.url), 'utf8');
+  const fn = source.slice(source.indexOf('export function sendToLLMFrom('), source.indexOf('// ─── Restore Conversation'));
+  const js = ts.transpile(fn.replace('export ', ''), { target: ts.ScriptTarget.ES2022 });
+  const noop = () => {};
+  const sessions: string[] = [];
+  const runs = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  let target: any;
+  const deps = {
+    allowConversationSend: () => true, focusedRunTarget: () => target, hostsMatch,
+    loadSettings: () => ({}), resolveActiveModel: () => ({}), openChat: noop, announceHostNotes: noop,
+    clearPendingImages: noop, clearPendingAttachments: noop, getSideSendButton: noop, updateSideSendButton: noop,
+    document: { dispatchEvent: noop }, CustomEvent: class {},
+    runAgentWithCallbacks: (_agent: unknown, _text: string, id: string) => {
+      const done = runs[sessions.length].promise;
+      sessions.push(id);
+      return { abort: noop, done };
+    },
+  };
+  const send = new Function(...Object.keys(deps), js + ';return sendToLLMFrom;')(...Object.values(deps));
+  const instance: any = { sessionId: 'bar', state: {}, messages: [], pendingImages: [], pendingAttachments: [],
+    agent: { setPendingAttachments: noop } };
+  let injected = 0;
+  const host = { appendUserMessage: noop, updateChatTitle: noop, saveConversation: noop, updateButtonHighlight: noop,
+    beginAssistantMessage: noop, showAgentPulse: noop, buildAgentCallbacks: noop, injectUserMessage: () => injected++ };
+  assert.equal(send(instance, 'no target', host), false);
+  target = { sessionId: 'ssh', paneNumber: 2, host: sshConversationHost('host', 22) };
+  assert.equal(send(instance, 'first', host), true);
+  assert.deepEqual(instance.conversationHost, target.host);
+  assert.equal(instance.messages[0].paneNumber, 2);
+  assert.equal(send(instance, 'follow-up', host), true);
+  assert.equal(injected, 1);
+  instance.isStreaming = false;
+  target = { ...target, sessionId: 'other', paneNumber: 3 };
+  assert.equal(send(instance, 'second', host), true);
+  assert.deepEqual(sessions, ['ssh', 'other']);
+  runs[0].resolve();
+  await runs[0].promise;
+  assert.equal(instance.state.activeRunTargetPaneNumber, 3);
+  runs[1].resolve();
+  await runs[1].promise;
+  assert.equal(instance.state.activeRunTargetPaneNumber, null);
 });

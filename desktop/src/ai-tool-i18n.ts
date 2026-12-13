@@ -159,3 +159,9 @@ export function emptyReplyNotice(): string {
     ? '模型这次没有返回任何回复内容，可以重新发送或换个说法再试。'
     : 'The model ended its turn without any reply text. Try sending again or rephrasing.';
 }
+
+export function targetChangedNotice(): string {
+  return getLanguage() === 'zh'
+    ? '原终端会话或对话已变更，任务已停止。请确认目标后重新发送。'
+    : 'Task stopped because the original terminal session or conversation changed. Check the target and send again.';
+}

@@ -26,9 +26,8 @@ import { clearPendingImages } from './ai-capsule-image-attach';
 import { clearPendingAttachments } from './ai-capsule-file-attach';
 import { attachLightboxClick } from './ai-image-lightbox';
 import { renderEmptyState } from './ai-empty-state';
-import { resolveFocusedPaneNumber } from './ai-capsule-tab-state';
 import { hostsMatch } from './ai-conversation-host';
-import { allowConversationSend, currentConversationHost, previewHostConversation } from './ai-conversation-host-ui';
+import { allowConversationSend, currentConversationHost, focusedRunTarget, previewHostConversation } from './ai-conversation-host-ui';
 import { bindLegacyConversation } from './ai-capsule-chat-persistence';
 import { announceHostNotes, attachPersistentTodoListener, buildUserMessageActions } from './ai-capsule-chat-ui';
 import { renderTodoBoard as renderTodoBoardImport, restoreTodoBoardFromHistory, appendToolCardGrouped, appendToRunGroup, collapseToolGroups } from './ai-capsule-tool-ui';
@@ -528,8 +527,8 @@ export function sendToLLMFrom(
   instance: AICapsuleInstance,
   text: string,
   host: ChatOpsHost,
-): void {
-  if (!allowConversationSend(instance)) return;
+): boolean {
+  if (!allowConversationSend(instance)) return false;
   // Guard: if the agent is already streaming, inject the message into
   // the running conversation instead of starting a new run. This
   // prevents the race condition where a quick-prompt click or side-panel
@@ -538,8 +537,9 @@ export function sendToLLMFrom(
   if (instance.isStreaming) {
     if (text) {
       host.injectUserMessage(instance, text);
+      return true;
     }
-    return;
+    return false;
   }
 
   // Snapshot pending images before we clear them — they'll be attached
@@ -547,22 +547,23 @@ export function sendToLLMFrom(
   // attachment is queued.
   const attached = instance.pendingImages.slice();
   const attachedFiles = instance.pendingAttachments.slice();
-  if (!text && attached.length === 0 && attachedFiles.length === 0) return;
+  if (!text && attached.length === 0 && attachedFiles.length === 0) return false;
 
   const settings = loadSettings();
   const resolved = resolveActiveModel(settings.aiProviders, settings.aiActiveModel);
   if (!resolved) {
     openChat(instance, host);
     host.showNoConfigHint(instance);
-    return;
+    return false;
   }
 
   // Lock the target pane for this run: whichever pane has current
   // focus at Send time is the one the agent commands operate on
   // for the entire run, even if the user switches focus mid-stream.
-  const lockedPaneNumber = resolveFocusedPaneNumber(instance.sessionId);
-  instance.conversationHost ??= currentConversationHost(instance);
-  instance.state.activeRunTargetPaneNumber = lockedPaneNumber || null;
+  const target = focusedRunTarget(instance);
+  if (!target || (instance.conversationHost && !hostsMatch(instance.conversationHost, target.host))) return false;
+  instance.conversationHost ??= target.host;
+  instance.state.activeRunTargetPaneNumber = target.paneNumber;
 
   openChat(instance, host);
   announceHostNotes(instance);
@@ -572,7 +573,7 @@ export function sendToLLMFrom(
     content: text,
     images: attached.length > 0 ? attached : undefined,
     timestamp: Date.now(),
-    paneNumber: lockedPaneNumber || undefined,
+    paneNumber: target.paneNumber,
   });
   clearPendingImages(instance);
   // Clear the strip UI but keep the on-disk files — the agent is
@@ -599,18 +600,19 @@ export function sendToLLMFrom(
   // a single AbortController.  The abort handle is stashed on the
   // instance so all cancellation sites route through the same path.
   const handle = runAgentWithCallbacks(
-    instance.agent, text, instance.sessionId, agentCallbacks,
+    instance.agent, text, target.sessionId, agentCallbacks,
     attached.length > 0 ? attached : undefined,
   );
   instance.agentAbort = handle.abort;
   instance.agentDone = handle.done;
   void handle.done.finally(() => {
-    if (instance.agentAbort === handle.abort) {
-      instance.agentAbort = null;
-    }
-    if (instance.agentDone === handle.done) instance.agentDone = null;
+    // A previous run may finish after its replacement has already started.
+    if (instance.agentDone !== handle.done) return;
+    instance.agentDone = null;
+    if (instance.agentAbort === handle.abort) instance.agentAbort = null;
     instance.state.activeRunTargetPaneNumber = null;
   });
+  return true;
 }
 
 // ─── Restore Conversation ───────────────────────────────────

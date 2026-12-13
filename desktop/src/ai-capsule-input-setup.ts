@@ -5,23 +5,16 @@
 
 import { t } from './i18n';
 import { syncBarInputHeight } from './ai-capsule-bar-dom';
-import { announceHostNotes } from './ai-capsule-chat-ui';
 import { loadSettings, updateSettings } from './themes';
 import { TerminalRegistry } from './terminal';
-import { resolveActiveModel } from './ai-provider';
 import type { AICapsuleInstance } from './ai-capsule-types';
 import { fuzzyMatch } from './ai-capsule-history';
-import { runAgentWithCallbacks } from './ai-agent-runner';
-import { clearPendingImages } from './ai-capsule-image-attach';
-import { clearPendingAttachments } from './ai-capsule-file-attach';
-import { resolveFocusedPaneNumber } from './ai-capsule-tab-state';
-import { allowConversationSend, currentConversationHost } from './ai-conversation-host-ui';
 
 export interface InputSetupHost {
   // Prompt detection
   looksLikePrompt(text: string): boolean;
   // Streaming state hooks
-  injectUserMessage(instance: AICapsuleInstance, text: string): void;
+  sendToLLM(instance: AICapsuleInstance, text: string): boolean;
   collapseActiveThinking(instance: AICapsuleInstance): void;
   finalizeMessage(instance: AICapsuleInstance, text: string): void;
   // Chat panel control
@@ -30,20 +23,9 @@ export interface InputSetupHost {
   closeHistory(instance: AICapsuleInstance): void;
   closeChatHistory(instance: AICapsuleInstance): void;
   // UI feedback
-  showNoConfigHint(instance: AICapsuleInstance): void;
-  appendUserMessage(
-    instance: AICapsuleInstance,
-    text: string,
-    images?: Array<{ mediaType: string; data: string; label?: string }>,
-  ): void;
-  beginAssistantMessage(instance: AICapsuleInstance): void;
-  showAgentPulse(instance: AICapsuleInstance): void;
   hideAgentPulse(instance: AICapsuleInstance): void;
   updateButtonHighlight(instance: AICapsuleInstance): void;
-  updateChatTitle(instance: AICapsuleInstance, title?: string): void;
-  saveConversation(instance: AICapsuleInstance): Promise<void>;
   syncBarPlaceholder(instance: AICapsuleInstance): void;
-  buildAgentCallbacks(instance: AICapsuleInstance): import('./ai-agent').AgentCallbacks;
   addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai'): void;
   // Search-mode state refs
   savedInputValue: Map<string, string>;
@@ -109,77 +91,10 @@ export function setupInput(instance: AICapsuleInstance, host: InputSetupHost): v
   };
 
   const sendToLLM = () => {
-    const text = input.value.trim();
-    // Snapshot pending images + file attachments before we clear them —
-    // they ride this turn.
-    const attached = instance.pendingImages.slice();
-    const attachedFiles = instance.pendingAttachments.slice();
-    if (!text && attached.length === 0 && attachedFiles.length === 0) return;
-    // Same host gate as the side panel's sendToLLMFrom: a conversation bound to
-    // another host must not continue here.
-    if (!allowConversationSend(instance)) return;
-
-    // Check if AI is configured
-    const settings = loadSettings();
-    const resolved = resolveActiveModel(settings.aiProviders, settings.aiActiveModel);
-    if (!resolved) {
-      host.openChat(instance);
-      host.showNoConfigHint(instance);
-      return;
-    }
-
-    // Lock the target pane for this run: whichever pane the user
-    // currently has focused is the one the agent will operate on
-    // for the whole run, even if the user switches focus mid-stream.
-    // Reset in the finally() handler below.
-    const lockedPaneNumber = resolveFocusedPaneNumber(instance.sessionId);
-    instance.conversationHost ??= currentConversationHost(instance);
-    instance.state.activeRunTargetPaneNumber = lockedPaneNumber || null;
-
-    // Open chat panel and send
-    host.openChat(instance);
-    announceHostNotes(instance);
-    host.appendUserMessage(instance, text, attached.length > 0 ? attached : undefined);
-    instance.messages.push({
-      type: 'user',
-      content: text,
-      images: attached.length > 0 ? attached : undefined,
-      timestamp: Date.now(),
-      paneNumber: lockedPaneNumber || undefined,
-    });
-    clearPendingImages(instance);
-    clearPendingAttachments(instance, /* deleteFiles */ false);
-    instance.agent.setPendingAttachments(attachedFiles);
-    host.updateChatTitle(instance);
-    void host.saveConversation(instance);
+    if (!host.sendToLLM(instance, input.value.trim())) return;
     input.value = '';
     syncBarInputHeight(input);
     instance.state.draftText = '';
-
-    // Start streaming
-    instance.isStreaming = true;
-    instance.streamBuffer = '';
-    document.dispatchEvent(new CustomEvent('status-bar-ai', { detail: { active: true, key: instance.tabId } }));
-    host.updateButtonHighlight(instance);
-    host.beginAssistantMessage(instance);
-    host.showAgentPulse(instance);
-
-    const agentCallbacks = host.buildAgentCallbacks(instance);
-    const handle = runAgentWithCallbacks(
-      instance.agent, text, instance.sessionId, agentCallbacks,
-      attached.length > 0 ? attached : undefined,
-    );
-    instance.agentAbort = handle.abort;
-    instance.agentDone = handle.done;
-    void handle.done.finally(() => {
-      if (instance.agentAbort === handle.abort) {
-        instance.agentAbort = null;
-      }
-      if (instance.agentDone === handle.done) instance.agentDone = null;
-      // Release the target-pane lock once the run is done. The next
-      // send snapshots a fresh lock from the user's current focus.
-      instance.state.activeRunTargetPaneNumber = null;
-    });
   };
 
   // ── IME composition tracking ──
@@ -226,10 +141,7 @@ export function setupInput(instance: AICapsuleInstance, host: InputSetupHost): v
     if (instance.isStreaming) {
       const text = input.value.trim();
       if (text) {
-        host.injectUserMessage(instance, text);
-        input.value = '';
-        syncBarInputHeight(input);
-        instance.state.draftText = '';
+        sendToLLM();
       } else {
         instance.agentAbort?.();
         instance.agent.abort();
@@ -335,10 +247,7 @@ export function setupInput(instance: AICapsuleInstance, host: InputSetupHost): v
         // Streaming with chat open → inject message into running agent
         const text = input.value.trim();
         if (text) {
-          host.injectUserMessage(instance, text);
-          input.value = '';
-          syncBarInputHeight(input);
-          instance.state.draftText = '';
+          sendToLLM();
         }
         e.preventDefault();
       } else if (e.ctrlKey || e.metaKey) {

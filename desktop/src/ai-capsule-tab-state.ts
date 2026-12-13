@@ -16,18 +16,6 @@ import type { TabState } from './ai-capsule-types';
 import { getSavedLayoutMode } from './ai-capsule-layout';
 
 /**
- * Resolve the pane number that a send action should lock in as the
- * agent run's target. Reads the CURRENT focused pane of the tab that
- * owns `sessionId`; returns 0 when the session is not in any tab.
- */
-export function resolveFocusedPaneNumber(sessionId: string): number {
-  const located = TabManager.locateSession(sessionId);
-  if (!located) return 0;
-  const focusedNum = located.tab.paneNumbers.get(located.tab.focusedPaneId);
-  return focusedNum ?? located.paneNumber;
-}
-
-/**
  * Resolve the tabId that owns this session. Falls back to an
  * orphan bucket keyed by sessionId so TabState never accidentally
  * crosses between unrelated sessions in the pathological case
