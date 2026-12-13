@@ -6,19 +6,12 @@
 
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { DrawerManager } from './drawer';
-import { AICapsuleManager } from './ai-capsule';
-import { SplitPaneManager, getAllLeaves, countLeaves, findLeafById, getAdjacentLeaf } from './split-pane';
+import { SplitPaneManager, countLeaves, getAdjacentLeaf } from './split-pane';
 import { StatusBar } from './status-bar';
 import { activateTab, showHomeView, openSettings, connectionLabelFor } from './view-manager';
 import { createNewSession, doSplitPane } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
-  removeKickedOverlay, removeReconnectOverlay,
-  reclaimSessionIds,
-} from './overlays';
-import {
-  sshConfigMap, sessionProgressMap, jumpServerConfigMap,
   settings, setSettings, isHomeView,
 } from './app-state';
 import { showQuickHelp } from './tldr-card';
@@ -150,33 +143,12 @@ export function setupKeyboardShortcuts(): void {
         const leafCount = countLeaves(activeTab.splitRoot);
         if (leafCount > 1) {
           // Multi-pane: close focused pane only
-          const closingLeaf = findLeafById(activeTab.splitRoot, activeTab.focusedPaneId);
-          if (closingLeaf) {
-            DrawerManager.destroy(closingLeaf.sessionId);
-            AICapsuleManager.destroy(closingLeaf.sessionId);
-            sshConfigMap.delete(closingLeaf.sessionId);
-            jumpServerConfigMap.delete(closingLeaf.sessionId);
-            sessionProgressMap.delete(closingLeaf.sessionId);
-            removeKickedOverlay(closingLeaf.sessionId);
-            removeReconnectOverlay(closingLeaf.sessionId);
-          }
           await TabManager.closePane(activeTab.id, activeTab.focusedPaneId);
           if (TabManager.activeTabId) {
             await activateTab(TabManager.activeTabId);
           }
         } else {
           // Single pane: close the tab
-          const closingLeaves = getAllLeaves(activeTab.splitRoot);
-          for (const leaf of closingLeaves) {
-            DrawerManager.destroy(leaf.sessionId);
-            AICapsuleManager.destroy(leaf.sessionId);
-            sshConfigMap.delete(leaf.sessionId);
-            jumpServerConfigMap.delete(leaf.sessionId);
-            reclaimSessionIds.delete(leaf.sessionId);
-            sessionProgressMap.delete(leaf.sessionId);
-            removeKickedOverlay(leaf.sessionId);
-            removeReconnectOverlay(leaf.sessionId);
-          }
           await TabManager.closeTab(activeTab.id);
           if (TabManager.activeTabId) {
             await activateTab(TabManager.activeTabId);

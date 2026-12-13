@@ -15,21 +15,18 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { getDefaultShellPath } from './context-menu';
-import { AICapsuleManager } from './ai-capsule';
-import { SplitPaneManager, getAllLeaves, findLeafById } from './split-pane';
+import { createRemoteTerminal } from './session-manager';
+import { createBoundJumpServerSshSession } from './jumpserver-handler';
+import { SplitPaneManager, findLeafById } from './split-pane';
 import { StatusBar } from './status-bar';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { createWindowAtPosition } from './window-utils';
-import {
-  removeKickedOverlay, removeReconnectOverlay,
-  reclaimSessionIds,
-} from './overlays';
 import { activateTab, showHomeView, connectionLabelFor } from './view-manager';
 import {
   port, authToken, metermReady, setPort, setAuthToken, setMetermReady,
   settings,
-  sshConfigMap, sessionProgressMap,
+  sshConfigMap,
   jumpServerConfigMap,
 } from './app-state';
 
@@ -57,16 +54,13 @@ export async function doSplitPane(
   if (!tab) return;
   const focusedLeaf = findLeafById(tab.splitRoot, paneId);
   const sshConfig = focusedLeaf ? sshConfigMap.get(focusedLeaf.sessionId) : undefined;
-  const result = await TabManager.splitPane(tabId, paneId, direction, port, authToken, sshConfig);
-  if (result && sshConfig) {
-    sshConfigMap.set(result.sessionId, sshConfig);
-    DrawerManager.create(result.sessionId, 'ssh');
-    DrawerManager.updateServerInfo(result.sessionId, {
-      host: sshConfig.host,
-      username: sshConfig.username,
-      port: sshConfig.port,
-    });
-  } else if (result) {
+  const jump = focusedLeaf ? jumpServerConfigMap.get(focusedLeaf.sessionId) : undefined;
+  const result = await TabManager.splitPane(tabId, paneId, direction, port, authToken, sshConfig ? {
+    config: sshConfig,
+    connect: jump ? () => createBoundJumpServerSshSession(jump.config, jump.asset, jump.account) : undefined,
+    attach: id => createRemoteTerminal(id, sshConfig, jump),
+  } : undefined);
+  if (result && !sshConfig) {
     // 本地会话分屏：也创建文件抽屉
     DrawerManager.create(result.sessionId, 'local');
   }
@@ -127,20 +121,6 @@ export async function ensureMeTermReady(): Promise<boolean> {
 
 export async function closeAllSessions(): Promise<void> {
   const terminalPanelEl = document.getElementById('terminal-panel') as HTMLDivElement;
-  // Destroy drawers/AI for all sessions across all tabs
-  for (const tab of TabManager.tabs) {
-    const leaves = getAllLeaves(tab.splitRoot);
-    for (const leaf of leaves) {
-      DrawerManager.destroy(leaf.sessionId);
-      AICapsuleManager.destroy(leaf.sessionId);
-      sshConfigMap.delete(leaf.sessionId);
-      jumpServerConfigMap.delete(leaf.sessionId);
-      reclaimSessionIds.delete(leaf.sessionId);
-      sessionProgressMap.delete(leaf.sessionId);
-      removeKickedOverlay(leaf.sessionId);
-      removeReconnectOverlay(leaf.sessionId);
-    }
-  }
   const tabIds = TabManager.tabs.map((tab) => tab.id);
   for (const tabId of tabIds) {
     await TabManager.closeTab(tabId);

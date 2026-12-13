@@ -18,20 +18,14 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { planTabWidths } from './tab-layout';
 import { syncTabMarqueeFor } from './tab-marquee';
-import { DrawerManager } from './drawer';
-import { AICapsuleManager } from './ai-capsule';
 import { getAllLeaves } from './split-pane';
 import { StatusBar, escapeHtml } from './status-bar';
 import { icon } from './icons';
 import { t } from './i18n';
+import { pendingMasterRequests } from './overlays';
 import { initTabDrag } from './tab-drag';
 import { invoke } from '@tauri-apps/api/core';
 import { activateTab, showHomeView, statusLabel, connectionLabelFor } from './view-manager';
-import {
-  pendingMasterRequests,
-  reclaimSessionIds,
-  removeKickedOverlay, removeReconnectOverlay,
-} from './overlays';
 import {
   isHomeView, isGalleryView,
   sshConfigMap, sessionProgressMap,
@@ -193,18 +187,6 @@ export function renderTabs(): void {
     close.textContent = '×';
     close.onclick = async (e) => {
       e.stopPropagation();
-      // Destroy drawers/AI for all sessions in this tab
-      const closingLeaves = getAllLeaves(tab.splitRoot);
-      for (const leaf of closingLeaves) {
-        DrawerManager.destroy(leaf.sessionId);
-        AICapsuleManager.destroy(leaf.sessionId);
-        sshConfigMap.delete(leaf.sessionId);
-        jumpServerConfigMap.delete(leaf.sessionId);
-        reclaimSessionIds.delete(leaf.sessionId);
-        sessionProgressMap.delete(leaf.sessionId);
-        removeKickedOverlay(leaf.sessionId);
-        removeReconnectOverlay(leaf.sessionId);
-      }
       await TabManager.closeTab(tab.id);
       if (TabManager.activeTabId) {
         await activateTab(TabManager.activeTabId);

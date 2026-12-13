@@ -8,7 +8,8 @@
  * 4. Auto-navigate to selected asset in Koko's interactive menu
  */
 
-import { TabManager, type Tab } from './tabs';
+import { attachRemoteSession, isVisibleTab } from './session-manager';
+import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
@@ -16,7 +17,6 @@ import { SplitPaneManager } from './split-pane';
 import { StatusBar } from './status-bar';
 import {
   showConnectingPlaceholder, updateConnectingPlaceholder, removeSSHConnectingPlaceholder,
-  showReconnectOverlay, reclaimSessionIds, hideReclaimButton,
 } from './overlays';
 import { activateTab, setViewMode, hideHomeView, hideGalleryView, showHomeView } from './view-manager';
 import { t } from './i18n';
@@ -29,8 +29,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
-  port, authToken,
-  sshConfigMap, jumpServerConfigMap,
   activeJumpServers, lastFocusedMainWindowLabel,
 } from './app-state';
 import {
@@ -252,26 +250,18 @@ export async function connectToAsset(
   const terminalPanelEl = document.getElementById('terminal-panel') as HTMLDivElement;
 
   let jsTabId = '';
-  let jsPaneId = '';
 
   // Clean up the placeholder tab on early exit (MFA cancel) or failure.
   // Centralized here because we now create the tab BEFORE any slow API
   // call, so several code paths may need to back it out.
   const cleanupTab = async (): Promise<void> => {
-    removeSSHConnectingPlaceholder();
-    if (!jsTabId) return;
-    const failedTab = TabManager.tabs.find((tab) => tab.id === jsTabId);
-    if (!failedTab) return;
-    const idx = TabManager.tabs.indexOf(failedTab);
-    if (idx >= 0) TabManager.tabs.splice(idx, 1);
-    if (TabManager.tabs.length > 0) {
-      TabManager.activeTabId = TabManager.tabs[TabManager.tabs.length - 1].id;
-      await activateTab(TabManager.activeTabId);
-    } else {
-      TabManager.activeTabId = null;
-      showHomeView();
+    const visible = isVisibleTab(jsTabId);
+    if (visible) removeSSHConnectingPlaceholder();
+    await TabManager.closeTab(jsTabId);
+    if (visible) {
+      if (TabManager.activeTabId) await activateTab(TabManager.activeTabId);
+      else showHomeView();
     }
-    TabManager.notify();
     renderTabs();
   };
 
@@ -281,22 +271,9 @@ export async function connectToAsset(
     // happened first, so the user saw nothing for a few seconds after
     // clicking "connect". The placeholder now appears instantly and
     // narrates the stages as we go.
-    const { generatePaneId: genPaneId } = await import('./split-pane');
-    jsPaneId = genPaneId();
-    jsTabId = `tab-js-${Date.now().toString(36)}`;
+    const tab = TabManager.addPendingTab('js', asset.name || asset.address);
+    jsTabId = tab.id;
     const placeholderSessionId = `pending-${jsTabId}`;
-    const tab: Tab = {
-      id: jsTabId,
-      splitRoot: { type: 'leaf', id: jsPaneId, sessionId: placeholderSessionId },
-      focusedPaneId: jsPaneId,
-      title: asset.name || asset.address,
-      status: 'connecting' as const,
-      paneCounterNext: 2,
-      paneNumbers: new Map([[jsPaneId, 1]]),
-    };
-    TabManager.tabs.push(tab);
-    TabManager.activeTabId = jsTabId;
-    TabManager.notify();
     StatusBar.setConnection('connecting', `${asset.name || asset.address}`);
     renderTabs();
 
@@ -321,11 +298,13 @@ export async function connectToAsset(
     const proxyMode = config.bypassProxy !== false ? 'direct' : 'system';
     await invoke('set_proxy_mode', { mode: proxyMode });
 
+    if (!TabManager.tabs.includes(tab)) return;
     // Step 3: Ensure JumpServer auth (cached → instant; expired → network
     // round-trip; password expired → MFA dialog). User can cancel MFA,
     // which returns false — that's a "no-op cancel", not an error.
-    updateConnectingPlaceholder(t('jsConnectingAuth'));
+    if (isVisibleTab(jsTabId)) updateConnectingPlaceholder(t('jsConnectingAuth'));
     const authed = await ensureJSAuthenticated(config);
+    if (!TabManager.tabs.includes(tab)) return;
     if (!authed) {
       await cleanupTab();
       return;
@@ -333,21 +312,23 @@ export async function connectToAsset(
 
     // Step 4: The fixed Rust broker creates and consumes the per-connection
     // credential while opening Koko SSH. The WebView never receives it.
-    updateConnectingPlaceholder(t('jsConnectingToken'));
+    if (isVisibleTab(jsTabId)) updateConnectingPlaceholder(t('jsConnectingToken'));
     const connect = () => createBoundJumpServerSshSession(config, asset, account);
     let sessionId: string;
     try {
       sessionId = await connect();
     } catch (err) {
+      if (!TabManager.tabs.includes(tab)) return;
       if (isJumpServerSessionExpired(err)) {
         markSessionExpired(config.name);
-        updateConnectingPlaceholder(t('jsConnectingAuth'));
+        if (isVisibleTab(jsTabId)) updateConnectingPlaceholder(t('jsConnectingAuth'));
         const ok = await ensureJSAuthenticated(config, true);
+        if (!TabManager.tabs.includes(tab)) return;
         if (!ok) {
           await cleanupTab();
           return;
         }
-        updateConnectingPlaceholder(t('jsConnectingToken'));
+        if (isVisibleTab(jsTabId)) updateConnectingPlaceholder(t('jsConnectingToken'));
         sessionId = await connect();
       } else {
         throw err;
@@ -371,66 +352,20 @@ export async function connectToAsset(
       proxyUsername: config.proxyUsername,
     };
 
-    updateConnectingPlaceholder(
-      `${t('connecting')} ${account.username}@${asset.address}:${sshConfig.port}...`,
-    );
-    StatusBar.setConnection('connecting', `${account.username}@${asset.address}`);
-
-    sshConfigMap.set(sessionId, sshConfig);
-    jumpServerConfigMap.set(sessionId, {
-      config,
-      asset,
-      account,
-    });
-
-    // Check if tab was closed during connection
-    const existingTab = TabManager.tabs.find((t) => t.id === jsTabId);
-    if (!existingTab) return;
-
-    // Update tab with real session ID
-    existingTab.splitRoot = { type: 'leaf', id: jsPaneId, sessionId };
-
-    TerminalRegistry.create(
-      sessionId,
-      port,
-      authToken,
-      (status) => {
-        const foundTab = TabManager.tabs.find((t) => t.id === jsTabId);
-        if (foundTab) {
-          foundTab.status = status;
-          TabManager.notify();
-        }
-        if ((status === 'ended' || status === 'disconnected' || status === 'notfound') && sshConfigMap.has(sessionId)) {
-          // Clear any stale reclaim overlay (can appear when WebSocket reconnects with viewer role)
-          reclaimSessionIds.delete(sessionId);
-          hideReclaimButton();
-          showReconnectOverlay(sessionId, jsTabId);
-        }
-      },
-      () => {
-        // JumpServer sessions: keep asset name as tab title, ignore terminal title updates
-      },
-    );
-
-    TabManager.notify();
-    DrawerManager.create(sessionId, 'ssh');
-
-    removeSSHConnectingPlaceholder();
-    await activateTab(jsTabId);
-    DrawerManager.updateServerInfo(sessionId, {
-      host: asset.address,
-      username: account.username,
-      port: getSSHPort(asset),
-    });
-    StatusBar.setConnection('connected', `${account.username}@${asset.address}`);
+    if (!attachRemoteSession(jsTabId, placeholderSessionId, sessionId, sshConfig, { config, asset, account })) return;
+    if (isVisibleTab(jsTabId)) {
+      await activateTab(jsTabId);
+      if (isVisibleTab(jsTabId)) StatusBar.setConnection(tab.status, `${account.username}@${asset.address}`);
+    }
     renderTabs();
 
     // Record asset connection history for frequency-based sorting
     recordJSAssetConnection(config.name, asset.id, asset.name, asset.address, account.username, account.id);
 
   } catch (err) {
+    const visible = isVisibleTab(jsTabId);
     await cleanupTab();
-    StatusBar.setError(`JumpServer: ${extractErrorMsg(String(err))}`);
+    if (visible) StatusBar.setError(`JumpServer: ${extractErrorMsg(String(err))}`);
     throw err; // Re-throw so asset browser can show error and keep dialog open
   } finally {
     inFlightConnects.delete(reentryKey);
@@ -469,14 +404,6 @@ export async function createBoundJumpServerSshSession(
   const typed = parseJumpServerError(error);
   if (typed) throw typed;
   throw new Error(error || `JumpServer SSH failed (HTTP ${status})`);
-}
-
-/**
- * Extract SSH port from asset protocols.
- */
-function getSSHPort(asset: JumpServerAsset): number {
-  const sshProto = (asset.protocols || []).find(p => p.name === 'ssh');
-  return sshProto?.port || 22;
 }
 
 /**

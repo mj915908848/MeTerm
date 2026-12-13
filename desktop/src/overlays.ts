@@ -7,7 +7,7 @@ import { escapeHtml, StatusBar } from './status-bar';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
-import { AICapsuleManager } from './ai-capsule';
+import { attachRemoteSession, isVisibleTab } from './session-manager';
 import { getAllLeaves } from './split-pane';
 import type { SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
@@ -15,7 +15,7 @@ import { notifyUser } from './notify';
 import {
   port, authToken,
   isHomeView, isGalleryView,
-  sshConfigMap, sessionProgressMap, jumpServerConfigMap,
+  sshConfigMap, jumpServerConfigMap,
   activeJumpServers,
 } from './app-state';
 import { isSessionExpired, markSessionExpired } from './jumpserver-auth-state';
@@ -139,12 +139,17 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   // 通知文件管理抽屉显示断连遮罩
   DrawerManager.notifyDisconnect(sessionId);
 
+  const focused = () => !isHomeView && !isGalleryView && TabManager.getActiveSessionId() === sessionId;
+  let reconnecting = false;
+  let retriedAuth = false;
   btn.onclick = async () => {
+    if (reconnecting || !TabManager.findTabBySessionId(sessionId)) return;
+    reconnecting = true;
     btn.classList.add('is-reconnecting');
     btn.querySelector('span')!.textContent = t('connecting') || 'Connecting...';
     overlay.classList.add('reconnecting');
     errorEl.textContent = '';
-    StatusBar.setConnection('connecting', `${config.username}@${config.host}`);
+    if (focused()) StatusBar.setConnection('connecting', `${config.username}@${config.host}`);
 
     try {
       // For JumpServer sessions, re-create connection token before reconnecting
@@ -159,7 +164,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
           overlay.classList.remove('reconnecting');
           btn.querySelector('span')!.textContent = t('jsReconnectAction');
           errorEl.textContent = t('jsLoginRequired');
-          StatusBar.setConnection('disconnected', '');
+          if (focused()) StatusBar.setConnection('disconnected', '');
 
           const ok = await ensureJSAuthenticated(jsConfig.config, true);
           if (ok) {
@@ -181,115 +186,49 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
           jsConfig.account,
         )
         : await createSSHSessionForConfig(reconnectConfig, port, authToken);
-      sshConfigMap.set(newSessionId, reconnectConfig);
-      sshConfigMap.delete(sessionId);
-      // Migrate JumpServer config to new session if present
-      if (jsConfig) {
-        jumpServerConfigMap.set(newSessionId, jsConfig);
-        jumpServerConfigMap.delete(sessionId);
+      const owner = TabManager.findTabBySessionId(sessionId);
+      if (!attachRemoteSession(owner?.id ?? tabId, sessionId, newSessionId, reconnectConfig, jsConfig)) return;
+      if (owner && isVisibleTab(owner.id)) {
+        await _activateTab(owner.id);
+        if (isVisibleTab(owner.id) && TabManager.getActiveSessionId() === newSessionId) {
+          StatusBar.setConnection(owner.status, `${reconnectConfig.username}@${jsConfig?.asset.address ?? reconnectConfig.host}`);
+        }
       }
-      sessionProgressMap.delete(sessionId);
-
-      // Find the tab and update split root
-      const tab = TabManager.tabs.find((t) => t.id === tabId);
-      if (!tab) {
-        overlay.remove();
-        return;
-      }
-
-      // Update leaf session ID
-      const leaves = getAllLeaves(tab.splitRoot);
-      const oldLeaf = leaves.find((l) => l.sessionId === sessionId);
-      if (oldLeaf) {
-        oldLeaf.sessionId = newSessionId;
-      }
-
-      // Serialize old terminal content before destroying
-      const historyBuffer = TerminalRegistry.serializeBuffer(sessionId);
-
-      // Destroy old terminal
-      DrawerManager.destroy(sessionId);
-      AICapsuleManager.destroy(sessionId);
-      TerminalRegistry.destroy(sessionId);
-
-      // Create new terminal
-      const newMt = TerminalRegistry.create(
-        newSessionId,
-        port,
-        authToken,
-        (status) => {
-          const t = TabManager.tabs.find((t) => t.id === tabId);
-          if (t) {
-            t.status = status;
-            TabManager.notify();
-          }
-          // Show reconnect again if this new session also disconnects
-          if ((status === 'ended' || status === 'disconnected' || status === 'notfound') && sshConfigMap.has(newSessionId)) {
-            showReconnectOverlay(newSessionId, tabId);
-          }
-        },
-        (title) => {
-          // JumpServer sessions: keep asset name as tab title, ignore terminal title updates
-          if (jumpServerConfigMap.has(newSessionId)) return;
-          const t = TabManager.tabs.find((t) => t.id === tabId);
-          if (t) {
-            t.title = title || t.title;
-            TabManager.notify();
-          }
-        },
-      );
-
-      // Restore old terminal content into the new terminal
-      if (historyBuffer) {
-        newMt.terminal.write(historyBuffer);
-      }
-
-      DrawerManager.create(newSessionId, 'ssh');
-      DrawerManager.updateServerInfo(newSessionId, {
-        host: config.host,
-        username: config.username,
-        port: config.port,
-      });
-
-      // Fade out overlay and activate tab
-      overlay.classList.remove('reconnecting');
-      overlay.classList.add('fade-out');
-      overlay.addEventListener('animationend', () => overlay.remove());
-      setTimeout(() => overlay.remove(), 500); // safety net
-
-      await _activateTab(tabId);
-      StatusBar.setConnection('connected', `${config.username}@${config.host}`);
-      TabManager.notify();
       _renderTabs();
     } catch (err) {
       btn.classList.remove('is-reconnecting');
       overlay.classList.remove('reconnecting');
 
+      if (!TabManager.findTabBySessionId(sessionId)) return;
       // JumpServer 会话过期（Rust fixed broker 在所有候选 body 均返回
       // 401/403 时给出 SESSION_EXPIRED）→ 自动重认证 + 重试一次。
       const jsConfig = jumpServerConfigMap.get(sessionId);
-      if (jsConfig && isJumpServerSessionExpired(err)) {
+      if (jsConfig && !retriedAuth && isJumpServerSessionExpired(err)) {
         markSessionExpired(jsConfig.config.name);
         errorEl.textContent = '';
         btn.querySelector('span')!.textContent = t('jsReconnectAction');
-        StatusBar.setConnection('connecting', `JumpServer: ${jsConfig.config.name}`);
+        if (focused()) StatusBar.setConnection('connecting', `JumpServer: ${jsConfig.config.name}`);
 
         const ok = await ensureJSAuthenticated(jsConfig.config, true);
         if (!ok) {
           btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
           errorEl.textContent = t('jsLoginRequired');
-          StatusBar.setConnection('disconnected', '');
+          if (focused()) StatusBar.setConnection('disconnected', '');
           return;
         }
         // 认证成功 → 再次触发 reconnect 完整流程（此时 isSessionExpired 已清除）
         btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-        btn.click();
+        retriedAuth = true;
+        queueMicrotask(() => btn.click());
         return;
       }
 
       btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
+      retriedAuth = false;
       errorEl.textContent = String(err);
-      StatusBar.setError(`${t('sshFailed')}: ${String(err)}`);
+      if (focused()) StatusBar.setError(`${t('sshFailed')}: ${String(err)}`);
+    } finally {
+      reconnecting = false;
     }
   };
 }
@@ -323,18 +262,6 @@ export function showKickedOverlay(sessionId: string, msg?: string): void {
       return leaves.some((l) => l.sessionId === sessionId);
     });
     if (!tab) return;
-    const closingLeaves = getAllLeaves(tab.splitRoot);
-    for (const leaf of closingLeaves) {
-      DrawerManager.destroy(leaf.sessionId);
-      AICapsuleManager.destroy(leaf.sessionId);
-      sshConfigMap.delete(leaf.sessionId);
-      jumpServerConfigMap.delete(leaf.sessionId);
-      reclaimSessionIds.delete(leaf.sessionId);
-      { const pr = pendingMasterRequests.get(leaf.sessionId); if (pr) { clearTimeout(pr.timerId); pendingMasterRequests.delete(leaf.sessionId); } }
-      sessionProgressMap.delete(leaf.sessionId);
-    }
-    removeKickedOverlay(sessionId);
-    removeReconnectOverlay(sessionId);
     await TabManager.closeTab(tab.id);
     if (TabManager.activeTabId) {
       await _activateTab(TabManager.activeTabId);
@@ -502,6 +429,7 @@ export function showReclaimButton(sessionId: string): void {
 
   const overlay = document.createElement('div');
   overlay.className = 'reclaim-overlay';
+  overlay.dataset.sessionId = sessionId;
   overlay.innerHTML = `
     <div class="reclaim-overlay-content">
       <div class="reclaim-overlay-text">${t('reclaimClickHint') || '点击取消远控'}</div>
@@ -572,7 +500,7 @@ export function syncReclaimOverlayForActiveTab(): void {
 
   if (reclaimLeaf) {
     // Active tab has a session being remotely controlled — show reclaim overlay
-    if (!reclaimOverlayEl) {
+    if (reclaimOverlayEl?.dataset.sessionId !== reclaimLeaf.sessionId) {
       showReclaimButton(reclaimLeaf.sessionId);
     }
   } else {
