@@ -19,10 +19,33 @@ export function sessionConversationHost(sessionId: string): ConversationHost | u
   return DrawerManager.getInstance(sessionId)?.executorType === 'local' ? { kind: 'local' } : undefined;
 }
 
-export function currentConversationHost(instance: AICapsuleInstance): ConversationHost | undefined {
+function focusedLeaf(instance: AICapsuleInstance) {
   const located = TabManager.locateSession(instance.sessionId);
-  const leaf = located ? getAllLeaves(located.tab.splitRoot).find(p => p.id === located.tab.focusedPaneId) : undefined;
-  return sessionConversationHost(leaf?.sessionId ?? instance.sessionId);
+  if (!located) return;
+  const tab = located.tab;
+  const leaf = getAllLeaves(tab.splitRoot).find(p => p.id === tab.focusedPaneId);
+  if (leaf) return { tab, leaf };
+}
+
+/** Resolve the pane, session and host together before the UI can change focus. */
+export function focusedRunTarget(instance: AICapsuleInstance) {
+  const focused = focusedLeaf(instance);
+  if (!focused || focused.tab.id !== instance.tabId) return;
+  const { tab, leaf } = focused;
+  const paneNumber = tab.paneNumbers.get(leaf.id);
+  const host = sessionConversationHost(leaf.sessionId);
+  if (paneNumber && host) return { paneNumber, sessionId: leaf.sessionId, host };
+}
+
+/** Check the original session after async work, independently of current focus. */
+export function matchesRunTarget(sessionId: string, tabId: string, paneNumber: number | null, host?: ConversationHost): boolean {
+  const located = TabManager.locateSession(sessionId);
+  return !!paneNumber && !!host && located?.tab.id === tabId && located.paneNumber === paneNumber
+    && hostsMatch(host, sessionConversationHost(sessionId));
+}
+
+export function currentConversationHost(instance: AICapsuleInstance): ConversationHost | undefined {
+  return sessionConversationHost(focusedLeaf(instance)?.leaf.sessionId ?? instance.sessionId);
 }
 export function conversationHostLabel(host: ConversationHost | undefined): string {
   return !host ? t('aiChatHostUnbound') : host.kind === 'local' ? t('aiChatHostLocal') : host.displayName;

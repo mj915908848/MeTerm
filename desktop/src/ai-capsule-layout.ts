@@ -121,7 +121,7 @@ function setupSideResize(handle: HTMLDivElement, panel: HTMLDivElement): void {
 // ── Side input area ──
 
 export interface SideInputCallbacks {
-  sendToLLM: (instance: AICapsuleInstance, text: string) => void;
+  sendToLLM: (instance: AICapsuleInstance, text: string) => boolean;
   buildModelDropdown: (dropdown: HTMLDivElement, label: HTMLSpanElement) => void;
   updateModelLabel: (label: HTMLSpanElement) => void;
   createTrustSwitcher: () => HTMLDivElement;
@@ -265,9 +265,8 @@ export function createSideInputArea(
   // pane that happened to create the side panel DOM.
   const doSend = () => {
     const text = textarea.value.trim();
-    if (!text) return;
     const target = callbacks.resolveCurrentInstance(instance);
-    callbacks.sendToLLM(target, text);
+    if (!callbacks.sendToLLM(target, text)) return;
     textarea.value = '';
     textarea.style.height = ''; // reset auto-height
   };
@@ -313,17 +312,7 @@ export function createSideInputArea(
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      const target = callbacks.resolveCurrentInstance(instance);
-      if (target.isStreaming) {
-        const text = textarea.value.trim();
-        if (text) {
-          callbacks.sendToLLM(target, text);
-          textarea.value = '';
-          textarea.style.height = '';
-        }
-      } else {
-        doSend();
-      }
+      doSend();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       const target = callbacks.resolveCurrentInstance(instance);
