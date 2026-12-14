@@ -1260,3 +1260,8 @@ html.platform-macos .settings-panel-sidebar > .settings-content {
 @media (max-width: 640px) {
   .settings-shortcuts { grid-template-columns: 1fr; }
 }
+
+.binding-controls { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.binding-controls button:first-child { min-width: 100px; font-variant-numeric: tabular-nums; }
+.binding-controls button[data-recording] { outline: 2px solid var(--accent); color: var(--text-primary); }
+.binding-controls button:disabled { opacity: .45; cursor: default; }

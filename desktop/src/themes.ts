@@ -402,6 +402,7 @@ export interface AppSettings {
   /** macOS: Option sends Meta (Esc prefix) instead of typing special characters. */
   macOptionIsMeta: boolean;
   /** Saved command snippets, sent from the snippet palette. */
+  shortcuts?: Partial<import('./shortcuts').Bindings>;
   commandSnippets: CommandSnippet[];
 }
 

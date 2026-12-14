@@ -46,6 +46,7 @@ export function searchCommands(): Command[] {
   add('local', 'terminal', '新建本地终端', 'New local terminal', () => runNewConnectionAction('local'));
   add('workspaces', 'gallery', '管理工作区', 'Manage workspaces', openWorkspaces);
   add('settings', 'settings', '打开设置', 'Open settings', () => openSettings());
+  add('shortcuts', 'settings', '管理快捷键', 'Keyboard shortcuts', () => openSettings('shortcuts'), 'hotkeys 键位');
   add('ai', 'settings', 'AI 设置', 'AI settings', () => openSettings('ai'), '模型 model agent');
   add('snippets', 'settings', '管理快捷命令', 'Manage snippets', () => openSettings('terminal', 'snippet'));
   if (!isHomeView) add('home', 'home', '首页管理连接', 'Manage connections', () => { showHomeView(); renderTabs(); });

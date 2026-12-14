@@ -182,7 +182,7 @@ export function setupSettingsDiscovery(
           for (const { row, pref, terms } of rows) {
             const hit = !row.classList.contains('ai-advanced-toggle') && (mode === 'common'
               ? pref?.common || row.classList.contains('ai-provider-list') || title === t('settingsGroupGeneral')
-              : matchesSetting(terms, q));
+              : matchesSetting(row.dataset.binding ? terms + ' ' + searchTerms(row.dataset.binding) : terms, q));
             row.classList.toggle('settings-search-miss', !hit);
             if (hit && row.style.display !== 'none' && !row.hidden) { visible = true; hits++; }
           }

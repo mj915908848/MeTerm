@@ -6,6 +6,7 @@
  * recent first, type to narrow, Enter connects, ⌘E edits; managing connections
  * stays on the home page.
  */
+import * as shortcuts from '../src/shortcuts.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
@@ -114,6 +115,7 @@ function boot(opts: { desktop?: boolean; pinned?: string[]; recent?: string[] } 
       renderSearchOverlay: (_el: El, query: string, showLocal: (visible: boolean) => void) => showLocal(false),
     },
     './icons': { icon: () => '' },
+    './shortcuts': shortcuts,
     './app-state': { supportsConnectionWorkflow: opts.desktop, settings: { language: 'zh', tldrEnabled: true } },
     './home-dashboard-left': {
       collectAllConnections: () => items,
@@ -281,8 +283,9 @@ test('the toolbar button and ⌘⇧P / Ctrl+Shift+P open the switcher', () => {
 for (const mac of [true, false]) {
   test(`${mac ? 'macOS' : 'Windows'} shortcuts route Shift+P to search and Shift+O to workspaces`, async () => {
     const calls: string[] = [];
-    const state = { supportsConnectionWorkflow: true, isHomeView: false };
+    const state = { supportsConnectionWorkflow: true, isHomeView: false, settings: { shortcuts: {} } };
     const mocks: Record<string, unknown> = {
+      './shortcuts': shortcuts,
       './app-state': state,
       './quick-switcher': { toggleQuickSwitcher: () => calls.push('search') },
       './workspaces': { openWorkspaces: () => calls.push('workspace') },
@@ -311,6 +314,11 @@ for (const mac of [true, false]) {
     await press('o');
     await press('k');
     assert.deepEqual(calls, mac ? ['search', 'workspace', 'clear'] : ['search', 'workspace']);
+    state.settings.shortcuts = { search: 'Shift+J' };
+    calls.length = 0;
+    await press('P', true);
+    await press('J', true);
+    assert.deepEqual(calls, ['search']);
     state.isHomeView = true;
     await press('k');
     assert.equal(calls.at(-1), 'search');

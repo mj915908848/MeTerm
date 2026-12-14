@@ -4,6 +4,7 @@
  * Extracted from main.ts. Handles Cmd/Ctrl+T, W, K, comma, D, Shift+D, Alt+Arrow.
  */
 
+import { resolveShortcut } from './shortcuts';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { SplitPaneManager, countLeaves, getAdjacentLeaf } from './split-pane';
@@ -52,14 +53,20 @@ export function setupKeyboardShortcuts(): void {
     }
 
     const key = event.key.toLowerCase();
+    const action = resolveShortcut(event, supportsConnectionWorkflow ? settings?.shortcuts : undefined, isMac);
+    if (action && event.repeat && (isMac || event.shiftKey)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
 
     // Handle shifted navigation before the terminal guard. Keep plain Ctrl+P/O
     // for the shell and preserve the connection switcher on legacy platforms.
-    if (event.shiftKey && !event.altKey && (key === 'o' || (supportsConnectionWorkflow && key === 'p'))) {
+    if (action === 'workspaces' || (supportsConnectionWorkflow && action === 'search')) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.repeat) return;
-      if (supportsConnectionWorkflow && key === 'o') {
+      if (supportsConnectionWorkflow && action === 'workspaces') {
         (await import('./workspaces')).openWorkspaces();
       } else {
         toggleQuickSwitcher();
@@ -95,7 +102,7 @@ export function setupKeyboardShortcuts(): void {
     // ── Terminal find: Cmd+F on macOS, Ctrl+Shift+F on Windows (plain Ctrl+F
     // is the shell's forward-char). Only from a terminal, so the file
     // manager's own Cmd/Ctrl+F keeps working.
-    if (key === 'f' && !event.altKey && event.shiftKey === !isMac) {
+    if (action === 'find') {
       const target = event.target as HTMLElement | null;
       const sessionId = TabManager.getActiveSessionId();
       if (sessionId && target?.closest?.('.terminal-container')) {
@@ -109,11 +116,11 @@ export function setupKeyboardShortcuts(): void {
 
     // ── Snippet palette (Cmd/Ctrl+Shift+S) and broadcast input to all panes
     // (Cmd/Ctrl+Shift+I). Shifted, so they never collide with TUI keys.
-    if (event.shiftKey && !event.altKey && (key === 's' || key === 'i') && !isHomeView && TabManager.activeTabId) {
+    if ((action === 'snippets' || action === 'broadcast') && !isHomeView && TabManager.activeTabId) {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      if (key === 's') openSnippetPalette();
+      if (action === 'snippets') openSnippetPalette();
       else toggleInputBroadcast();
       return;
     }
@@ -122,7 +129,7 @@ export function setupKeyboardShortcuts(): void {
     // to prevent conflicts with TUI keyboard shortcuts (e.g. Ctrl+W in vim/htop).
     // On macOS, the modifier is Cmd (metaKey) which xterm doesn't forward to the PTY,
     // so there is no conflict on macOS.
-    if (!isMac) {
+    if (!isMac && !(supportsConnectionWorkflow && event.shiftKey && action)) {
       const target = event.target as Element;
       const inTerminal =
         target.tagName === 'TEXTAREA' ||
@@ -139,7 +146,7 @@ export function setupKeyboardShortcuts(): void {
       return;
     }
 
-    if (key === 'w') {
+    if (action === 'close') {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
@@ -178,7 +185,7 @@ export function setupKeyboardShortcuts(): void {
       return;
     }
 
-    if (key === 'k') {
+    if (action === 'clear') {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
@@ -200,7 +207,7 @@ export function setupKeyboardShortcuts(): void {
     }
 
     // Split pane shortcuts
-    if (key === 'd' && !event.shiftKey) {
+    if (action === 'horizontal') {
       // ⌘D: horizontal split
       event.preventDefault();
       event.stopPropagation();
@@ -216,7 +223,7 @@ export function setupKeyboardShortcuts(): void {
       return;
     }
 
-    if (key === 'd' && event.shiftKey) {
+    if (action === 'vertical') {
       // ⌘⇧D: vertical split
       event.preventDefault();
       event.stopPropagation();
@@ -253,7 +260,7 @@ export function setupKeyboardShortcuts(): void {
     }
 
     // ⌘⇧H or Ctrl+Shift+H: tldr quick help
-    if (key === 'h' && event.shiftKey && settings.tldrEnabled) {
+    if (action === 'help' && settings.tldrEnabled) {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();

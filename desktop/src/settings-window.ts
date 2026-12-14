@@ -182,6 +182,7 @@ export function initSettingsWindow(): void {
   void listen<{ tab?: string; query?: string }>('settings-navigate', event => navigate(event.payload))
     .then(() => emit('settings-ready'));
   document.addEventListener('keydown', event => {
+    if (event.target instanceof Element && event.target.closest('[data-recording]')) return;
     if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
       || event.key.toLowerCase() !== 'f' || document.querySelector('dialog[open]')) return;
     const search = container.querySelector<HTMLInputElement>('.settings-discovery .settings-search');
