@@ -1,3 +1,4 @@
+import type { RunStats } from './ai-run-stats';
 import type { ToolContext, ToolHandler } from './ai-tools-core';
 import { executeTool, type Outcome } from './ai-tool-execution.ts';
 import { commandLooksMutating } from './ai-self-check.ts';
@@ -15,6 +16,9 @@ function identity(name: string, args: Record<string, unknown>, session: string, 
 /** Scoped to one user run. Share only in-flight reads after permission checks.
  * Never cache completed results across writes, user input or later turns. */
 export class ToolRunGuard {
+  private stats?: RunStats;
+  constructor(stats?: RunStats) { this.stats = stats; }
+
   private reads = new Map<string, Promise<Outcome>>();
   private recent: { key: string; session: string; failed: boolean; mutation: boolean; round: number; path?: unknown; checkedAt?: number }[] = [];
 
@@ -29,6 +33,7 @@ export class ToolRunGuard {
       || interactive.has(name) && same.length >= 2
       || same.filter(entry => entry.failed).length >= 2;
     if (repeat) {
+      this.stats?.tool(name, 'blocked', 0);
       return {
         status: 'failed', isError: true,
         result: 'Repeated action blocked before execution. Check the target with a fresh read, inspect the previous result and change your approach. Do not retry blindly.',
@@ -39,10 +44,12 @@ export class ToolRunGuard {
       const pending = this.reads.get(key);
       if (pending) return pending;
     }
+    const started = performance.now();
     const work = executeTool(handler, args, ctx);
     if (share) this.reads.set(key, work);
     try {
       const out = await work;
+      this.stats?.tool(name, out.status, performance.now() - started);
       // A read ordered in the very same model response cannot have informed
       // a retry. Wait for a later response before allowing the same mutation.
       if (out.status === 'success') {

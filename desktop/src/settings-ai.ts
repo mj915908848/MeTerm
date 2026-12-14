@@ -1,3 +1,4 @@
+import { openRunStats } from './ai-run-stats-dialog';
 import { AppSettings } from './themes';
 import { t, getLanguage } from './i18n';
 import { openSkills, supportsSkills } from './ai-skills-dialog';
@@ -9,7 +10,7 @@ import { THINKING_BUDGET_TIERS } from './ai-thinking-budget';
 import { CHAT_HISTORY_LIMITS } from './ai-chat-history-store';
 import { createGroup, createPage } from './settings-layout';
 import { EXPERIENCE_SETTING, suggestionsEnabled } from './ai-experience';
-import { supportsHostMemory } from './app-state';
+import { supportsHostMemory, supportsAgentStats } from './app-state';
 import { createPersonalPreferences } from './settings-ai-personal';
 import { createHostNotesRows } from './settings-ai-host-notes';
 import {
@@ -46,6 +47,18 @@ export function createAIPage(
       ...createHostNotesRows(),
     ]),
   ]);
+}
+
+function statsSettingsRow(): HTMLElement {
+  const zh = getLanguage() === 'zh';
+  const view = document.createElement('button');
+  view.className = 'ai-host-notes-link';
+  view.type = 'button';
+  view.textContent = zh ? '查看统计' : 'View statistics';
+  view.onclick = openRunStats;
+  return settingRow(zh ? '运行统计' : 'Run statistics', view,
+    zh ? '本地记录模型用量、耗时和工具计数，不保存命令、参数或输出。'
+      : 'Local usage, timing and tool counts. Commands, arguments and output are excluded.');
 }
 
 function skillSettingsRow(): HTMLElement {
@@ -501,6 +514,7 @@ function createAgentRows(
     createPermissionRulesEditor(current, update),
     iterRow,
     createAuditLogRow(),
+    ...(supportsAgentStats ? [statsSettingsRow()] : []),
   ];
 }
 
