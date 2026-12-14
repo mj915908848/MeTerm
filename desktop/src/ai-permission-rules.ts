@@ -11,6 +11,7 @@
 
 import type { ToolContext, ToolHandler } from './ai-tools-core';
 import type { TerminalSubmit } from './ai-terminal-submit';
+import { planToolAllowed } from './ai-tool-profile.ts';
 
 // ─── Permission Modes ──────────────────────────────────────
 
@@ -340,7 +341,7 @@ export function decidePermission(
   // side effects) and is essential for task planning, so we allow it even
   // though isConcurrencySafe is false (it's serialized, not read-only).
   if (mode === 'plan') {
-    if (handler?.isConcurrencySafe || toolName === 'todo_write') {
+    if (planToolAllowed(toolName, handler)) {
       // A read that still wants confirmation (web_search sends its query
       // off the machine) asks here too.
       const needsConfirm = scopeNeedsConfirmation || !!handler?.requiresConfirm(args);
