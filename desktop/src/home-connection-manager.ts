@@ -18,7 +18,7 @@
  * the list is the way back to it.
  */
 import { t } from './i18n';
-import { settings, supportsConnectionWorkflow } from './app-state';
+import { settings, isMacPlatform, supportsConnectionWorkflow } from './app-state';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import { renderSidebarList } from './home-side';
 import {
@@ -125,8 +125,28 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
   searchInput.id = 'hcm-search';
   searchInput.placeholder = L('筛选连接…', 'Filter connections…');
   searchInput.setAttribute('aria-label', searchInput.placeholder);
-  if (supportsConnectionWorkflow) searchInput.title = 'group:  ·  user:  ·  status:connected  ·  status:failed';
-  searchWrap.appendChild(searchInput);
+  if (supportsConnectionWorkflow) {
+    searchInput.type = 'button';
+    searchInput.value = L('全局搜索…', 'Search all…');
+    searchInput.setAttribute('aria-label', t('globalSearch'));
+    searchInput.onclick = () => document.dispatchEvent(new Event('open-global-search'));
+    searchInput.addEventListener('filter-connections', event => {
+      const query = (event as CustomEvent<string>).detail;
+      searchInput.dataset.filter = query;
+      searchInput.value = query || L('全局搜索…', 'Search all…');
+      clear.hidden = !query;
+      renderList();
+    });
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.hidden = true;
+    clear.className = 'hcm-clear';
+    clear.textContent = '×';
+    clear.title = L('清除筛选', 'Clear filter');
+    clear.onclick = () => searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
+    searchWrap.append(searchInput, clear);
+  } else searchWrap.appendChild(searchInput);
+  if (supportsConnectionWorkflow) searchInput.title = t('globalSearch') + ' · ' + (isMacPlatform ? '⌘⇧P' : 'Ctrl+Shift+P');
   // New connection / new group live behind one "+" so the list starts higher.
   const addBtn = iconButton(icon('plus'), L('新建', 'New'), (el) => {
     showActionMenu(el, [
@@ -292,7 +312,7 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
 
   const renderList = (): void => {
     const scrollTop = list.scrollTop;
-    renderSidebarList(list, groupHeader, searchInput.value.trim(), {
+    renderSidebarList(list, groupHeader, supportsConnectionWorkflow ? searchInput.dataset.filter ?? '' : searchInput.value.trim(), {
       onSelect: connect,
       refresh: announce,
       getSelectedKey: () => (picked.length === 1 ? picked[0] : null),
@@ -554,16 +574,11 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
 
   // ── Wiring ──
 
-  searchInput.addEventListener('input', renderList);
+  if (!supportsConnectionWorkflow) searchInput.addEventListener('input', renderList);
   searchInput.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (supportsConnectionWorkflow && e.key === 'Enter') {
-      const keys = visibleRowKeys();
-      if (!searchInput.value.trim() || !keys.length) return;
-      e.preventDefault();
-      if (keys.length > 1) { list.focus(); select([keys[0]], keys[0]); return; }
-      const match = itemFor(keys[0]);
-      if (match) connect(match, e.shiftKey);
+    if (supportsConnectionWorkflow) {
+      if (e.key === 'Escape') searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
       return;
     }
     if (e.key === 'Escape') { searchInput.value = ''; renderList(); }

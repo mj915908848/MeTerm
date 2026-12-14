@@ -47,7 +47,11 @@ function normalizeExternalWebUrl(value: string): string | null {
 
 // ─── Public API ───
 
-export function renderSearchOverlay(overlay: HTMLElement, query: string): void {
+const embeddedLists = new WeakMap<HTMLElement, (visible: boolean) => void>();
+
+export function renderSearchOverlay(overlay: HTMLElement, query: string, showLocal?: (visible: boolean) => void): void {
+  if (showLocal) embeddedLists.set(overlay, showLocal);
+  const embedded = !!showLocal;
   if (!query) {
     hideSearchOverlay(overlay);
     return;
@@ -56,12 +60,12 @@ export function renderSearchOverlay(overlay: HTMLElement, query: string): void {
   if (query !== cachedQuery) {
     resetCache();
     cachedQuery = query;
-    startSearch(query, overlay);
+    startSearch(query, overlay, embedded);
   }
 
   overlay.style.display = '';
   const searchRow = overlay.parentElement;
-  if (searchRow) {
+  if (!embedded && searchRow) {
     const rect = searchRow.getBoundingClientRect();
     overlay.style.top = `${rect.bottom + 4}px`;
     overlay.style.left = `${rect.left}px`;
@@ -94,12 +98,12 @@ function resetCache(): void {
   connCurrentPage = 1;
 }
 
-function startSearch(query: string, overlay: HTMLElement): void {
+function startSearch(query: string, overlay: HTMLElement, embedded: boolean): void {
   const settings = loadSettings();
   const reqId = ++currentRequestId;
 
   // 1. Connections (synchronous)
-  cachedConnResults = filterConnections(collectAllConnections(), query);
+  cachedConnResults = embedded ? [] : filterConnections(collectAllConnections(), query);
   connCurrentPage = 1;
 
   // Web lookup requires selecting the web tab for this exact query.
@@ -134,7 +138,7 @@ function startSearch(query: string, overlay: HTMLElement): void {
   }
 
   // Auto-select tab
-  if (cachedConnResults.length > 0) {
+  if (embedded || cachedConnResults.length > 0) {
     activeTab = 'connections';
   } else if (settings.tldrEnabled) {
     activeTab = 'tldr';
@@ -184,12 +188,14 @@ function renderTabbedView(overlay: HTMLElement): void {
   overlay.style.flexDirection = 'column';
   const settings = loadSettings();
 
+  const embedded = embeddedLists.get(overlay);
+  embedded?.(activeTab === 'connections');
   // Tab bar (top)
   const tabBar = document.createElement('div');
   tabBar.className = 'home-search-overlay-tabs';
 
   const tabs: { key: 'connections' | 'web' | 'tldr'; label: string; visible: boolean }[] = [
-    { key: 'connections', label: t('homeSearchConnections'), visible: true },
+    { key: 'connections', label: embedded ? (settings.language === 'zh' ? '全部' : 'All') : t('homeSearchConnections'), visible: true },
     { key: 'web', label: t('homeSearchWeb'), visible: !!(settings.searxngEnabled && settings.searxngUrl) },
     { key: 'tldr', label: t('homeSearchTldr'), visible: !!settings.tldrEnabled },
   ];
@@ -200,7 +206,7 @@ function renderTabbedView(overlay: HTMLElement): void {
     btn.className = 'home-search-overlay-tab' + (activeTab === tab.key ? ' active' : '');
     btn.textContent = tab.label;
 
-    const count = getTabCount(tab.key);
+    const count = embedded && tab.key === 'connections' ? null : getTabCount(tab.key);
     if (count !== null) {
       const badge = document.createElement('span');
       badge.className = 'home-search-overlay-count';
@@ -221,6 +227,7 @@ function renderTabbedView(overlay: HTMLElement): void {
   }
   overlay.appendChild(tabBar);
 
+  if (embedded && activeTab === 'connections') return;
   // Content (middle, scrollable)
   const content = document.createElement('div');
   content.className = 'home-search-overlay-content';

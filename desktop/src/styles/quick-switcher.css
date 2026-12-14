@@ -1,6 +1,6 @@
 /* ============================================================================
    Connection quick switcher (quick-switcher.ts)
-   A centred search box over the window, opened from the toolbar or ⌘⇧O.
+   A centred search box over the window, opened from the toolbar or ⌘⇧P.
    ============================================================================ */
 
 .qs-overlay {
@@ -157,3 +157,16 @@
 @media (prefers-reduced-motion: reduce) {
   .qs-overlay, .qs-panel { animation: none; }
 }
+
+.qs-sources:not(:empty) { padding: 8px 12px 0; min-height: 0; }
+.qs-sources:has(.home-search-overlay-content) { flex: 1 1 330px; }
+.qs-sources .home-search-overlay-content { min-height: 0; }
+.hcm-search .home-side-search-input[type=button] {
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.hcm-clear { background: none; border: none; color: var(--text-secondary); cursor: pointer; }
+.qs-panel [hidden] { display: none; }

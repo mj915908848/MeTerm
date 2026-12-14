@@ -1,5 +1,5 @@
 /**
- * The connection quick switcher (⌘⇧O), opened and driven end to end.
+ * The connection quick switcher (⌘⇧P), opened and driven end to end.
  *
  * It replaced the connections list docked on the left, which repeated the home
  * page's grouped list. The switcher only finds a connection: favourites and
@@ -59,6 +59,7 @@ class El {
     this.parent = null;
   }
   setAttribute(key: string, value: string): void { this.attrs[key] = value; }
+  removeAttribute(key: string): void { delete this.attrs[key]; }
   addEventListener(type: string, fn: Listener): void { (this.listeners[type] ??= []).push(fn); }
   querySelectorAll(selector: string): El[] { return findAll(this, selector.replace(/^\./, '')); }
   scrollIntoView(): void {}
@@ -82,7 +83,7 @@ const items = [
   { type: 'jumpserver', key: 'jumpserver:jump', name: 'jump', detail: 'me@jump:2222', raw: {} },
 ];
 
-function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
+function boot(opts: { desktop?: boolean; pinned?: string[]; recent?: string[] } = {}) {
   const body = new El();
   const terminal = new El();
   body.appendChild(terminal);
@@ -103,8 +104,17 @@ function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
   const pinned = new Set(opts.pinned ?? []);
   const mocks: Record<string, any> = {
     './i18n': { t: (key: string) => key },
+    './global-search': {
+      searchCommands: () => [{ kind: 'command', label: 'Settings', iconName: 'settings' }],
+      filterCommands: (commands: any[], q: string) => commands.filter(c => c.label.includes(q)),
+      runCommand: (command: any) => h.newActions.push(command.label),
+    },
+    './home-dashboard-right': {
+      hideSearchOverlay() {},
+      renderSearchOverlay: (_el: El, query: string, showLocal: (visible: boolean) => void) => showLocal(false),
+    },
     './icons': { icon: () => '' },
-    './app-state': { settings: { language: 'zh' } },
+    './app-state': { supportsConnectionWorkflow: opts.desktop, settings: { language: 'zh', tldrEnabled: true } },
     './home-dashboard-left': {
       collectAllConnections: () => items,
       filterConnections: (list: any[], q: string) => list.filter((i) => i.name.includes(q) || i.detail.includes(q)),
@@ -148,12 +158,14 @@ function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
   vm.runInNewContext(code, {
     exports,
     HTMLElement: El,
+    setTimeout, clearTimeout,
     Promise,
     navigator: { userAgent: 'Macintosh' },
     document: {
       createElement: () => new El(),
       body,
       get activeElement() { return activeEl; },
+      getElementById: () => null,
       querySelector: () => null,
       addEventListener: (type: string, fn: Listener) => { (h.docListeners[type] ??= []).push(fn); },
     },
@@ -261,16 +273,49 @@ test('a click on the backdrop closes; a new tab or a tab switch closes too', () 
   assert.equal(h.tabListeners.length, 0, 'the subscription leaves with the switcher');
 });
 
-test('the toolbar button and ⌘⇧O / Ctrl+Shift+O open the switcher', () => {
+test('the toolbar button and ⌘⇧P / Ctrl+Shift+P open the switcher', () => {
   const toolbar = read('src/toolbar.ts');
   assert.ok(toolbar.includes('connBtn.onclick = () => { toggleQuickSwitcher(); };'));
-  const shortcuts = read('src/keyboard-shortcuts.ts');
-  assert.match(shortcuts, /key === 'o' && event\.shiftKey[\s\S]{0,200}toggleQuickSwitcher\(\)/);
-  assert.ok(
-    shortcuts.indexOf("key === 'o' && event.shiftKey") < shortcuts.indexOf('if (!isMac) {'),
-    'the shortcut must work while the terminal has focus on Windows',
-  );
 });
+
+for (const mac of [true, false]) {
+  test(`${mac ? 'macOS' : 'Windows'} shortcuts route Shift+P to search and Shift+O to workspaces`, async () => {
+    const calls: string[] = [];
+    const state = { supportsConnectionWorkflow: true, isHomeView: false };
+    const mocks: Record<string, unknown> = {
+      './app-state': state,
+      './quick-switcher': { toggleQuickSwitcher: () => calls.push('search') },
+      './workspaces': { openWorkspaces: () => calls.push('workspace') },
+      './tabs': { TabManager: { getActiveSessionId: () => 'session' } },
+      './terminal': { TerminalRegistry: { clearSession: () => calls.push('clear') } },
+    };
+    const code = ts.transpileModule(read('src/keyboard-shortcuts.ts'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 },
+    }).outputText;
+    const exports: any = {};
+    let keydown: (event: unknown) => Promise<void>;
+    vm.runInNewContext(code, {
+      exports, Element: El, navigator: { userAgent: mac ? 'Macintosh' : 'Windows' },
+      document: { addEventListener: (_: string, listener: typeof keydown) => { keydown = listener; } },
+      require: (id: string) => mocks[id] ?? {},
+    });
+    exports.setupKeyboardShortcuts();
+    const press = (key: string, shiftKey = false) => keydown({
+      key, shiftKey, metaKey: mac, ctrlKey: !mac,
+      target: { tagName: state.isHomeView ? 'BUTTON' : 'TEXTAREA' },
+      preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {},
+    });
+    await press('P', true);
+    await press('O', true);
+    await press('p');
+    await press('o');
+    await press('k');
+    assert.deepEqual(calls, mac ? ['search', 'workspace', 'clear'] : ['search', 'workspace']);
+    state.isHomeView = true;
+    await press('k');
+    assert.equal(calls.at(-1), 'search');
+  });
+}
 
 test('the docked connections list and the standalone window are gone', () => {
   assert.equal(existsSync(new URL('../src/connections-drawer.ts', import.meta.url)), false);
@@ -284,4 +329,30 @@ test('Shift+Enter requests an independent session', () => {
   key(h, 'Enter', { shiftKey: true });
   assert.equal(h.clicked.length, 1);
   assert.equal(h.forceNew, true);
+});
+
+test('home and toolbar share one global search with keyboard action selection', () => {
+  const h = boot({ desktop: true });
+  h.mod.setupQuickSwitcherSync();
+  h.docListeners['open-global-search'][0]({});
+  const first = input(h);
+  h.mod.openQuickSwitcher();
+  assert.equal(input(h), first);
+  assert.equal(findAll(h.body, 'qs-input').length, 1);
+  type(h, 'Settings');
+  key(h, 'Enter');
+  assert.deepEqual(h.newActions, ['Settings']);
+  assert.equal(root(h), null);
+});
+
+test('Enter cannot connect a hidden host while browsing another search source', async () => {
+  const h = boot({ desktop: true });
+  h.mod.openQuickSwitcher();
+  type(h, 'prod');
+  await new Promise(resolve => setTimeout(resolve, 210));
+  key(h, 'Enter');
+  assert.equal(h.clicked.length, 0);
+  type(h, 'db');
+  key(h, 'Enter');
+  assert.equal(h.clicked[0].name, 'db');
 });

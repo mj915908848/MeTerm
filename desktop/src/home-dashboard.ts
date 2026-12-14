@@ -1,30 +1,8 @@
-/**
- * home-dashboard.ts — the full-page home view.
- *
- * This page was removed in v0.2.11 ("取消独立主页"): the connection manager
- * became a docked left sidebar and the view itself was reduced to a minimal
- * empty-state card. That reasoning assumed the page was only ever seen when no
- * session was open — and startup opened a local session unconditionally, so the
- * page was almost never seen at all.
- *
- * Two things changed since. Startup now honours the "create a local session on
- * launch" setting (off by default), so the page IS the starting point again; and
- * the connection list moved off this page (later a drawer, now the quick switcher), freeing it to be
- * what it used to be. So the page is back: a search row with the new-session
- * buttons beside it, favourite and recent connections, and the footer, with the
- * saved-connection manager
- * (home-connection-manager.ts) beside them: list on the left, the selected
- * connection on the right, and the start content shown there while nothing is
- * selected.
- *
- * Division of labour: this page is where connections are managed; the quick
- * switcher (quick-switcher.ts, ⌘⇧O) is for jumping to one while a terminal is
- * open. Both read the same stores, so an edit in one shows up in the other.
- */
+/** Home view with the connection manager, session actions, favorites and recent hosts. */
 import { getVersion } from '@tauri-apps/api/app';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { t } from './i18n';
-import { settings } from './app-state';
+import { settings, supportsConnectionWorkflow } from './app-state';
 import { icon } from './icons';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import { renderStartLists } from './home-dashboard-left';
@@ -71,35 +49,32 @@ export function createDashboardHomeView(): HTMLDivElement {
   scroll.className = 'home-dash-scroll';
   createOverlayScrollbar({ viewport: scroll, container: scroll });
 
-  // ── Search bar (results land in the floating overlay below it) ──
   const searchRow = document.createElement('div');
   searchRow.className = 'home-dash-search-row';
-
-  const searchWrap = document.createElement('div');
-  searchWrap.className = 'home-dash-search-wrap';
-
-  const searchIcon = document.createElement('span');
-  searchIcon.className = 'home-dash-search-icon';
-  searchIcon.innerHTML = SEARCH_ICON;
-
   const searchInput = document.createElement('input');
-  searchInput.className = 'home-dash-search-input';
-  searchInput.type = 'text';
-  searchInput.placeholder = t('homeSearchPlaceholder');
-  searchInput.id = 'home-search-input';
+  if (!supportsConnectionWorkflow) {
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'home-dash-search-wrap';
 
-  const kbd = document.createElement('span');
-  kbd.className = 'home-dash-search-kbd';
-  kbd.textContent = '⌘K';
+    const searchIcon = document.createElement('span');
+    searchIcon.className = 'home-dash-search-icon';
+    searchIcon.innerHTML = SEARCH_ICON;
 
-  searchWrap.appendChild(searchIcon);
-  searchWrap.appendChild(searchInput);
-  searchWrap.appendChild(kbd);
-  searchRow.appendChild(searchWrap);
+    searchInput.className = 'home-dash-search-input';
+    searchInput.type = 'text';
+    searchInput.placeholder = t('homeSearchPlaceholder');
+    searchInput.id = 'home-search-input';
 
-  // ── New-session buttons, in the same row as the search box ──
-  // They used to be three large cards under the search box; as compact pills
-  // beside it they stop taking half the pane.
+    const kbd = document.createElement('span');
+    kbd.className = 'home-dash-search-kbd';
+    kbd.textContent = '⌘K';
+
+    searchWrap.appendChild(searchIcon);
+    searchWrap.appendChild(searchInput);
+    searchWrap.appendChild(kbd);
+    searchRow.appendChild(searchWrap);
+  }
+
   for (const action of NEW_ACTIONS) {
     const btn = document.createElement('button');
     btn.className = `home-dash-quick-btn home-dash-quick-${action.cls}`;
@@ -124,7 +99,7 @@ export function createDashboardHomeView(): HTMLDivElement {
   overlay.className = 'home-search-overlay';
   overlay.id = 'home-search-overlay';
   overlay.style.display = 'none';
-  searchRow.appendChild(overlay);
+  if (!supportsConnectionWorkflow) searchRow.appendChild(overlay);
   scroll.appendChild(searchRow);
 
   // ── Favourites (cards) and recent connections (rows) ──
@@ -174,7 +149,8 @@ export function createDashboardHomeView(): HTMLDivElement {
     })
     .catch(() => {});
 
-  // ── Search wiring ──
+  if (supportsConnectionWorkflow) return container;
+  // Legacy home search.
   const search = createUnifiedSearch({
     onLeftUpdate: () => {
       // Results live in the overlay only — the page behind it never filters.

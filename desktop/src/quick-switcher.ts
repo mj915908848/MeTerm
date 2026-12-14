@@ -1,16 +1,7 @@
-/**
- * quick-switcher.ts — jump to a saved connection from anywhere.
- *
- * The toolbar's connection button (and ⌘⇧O / Ctrl+Shift+O) opens a centred
- * search box over the window: favourites and recent connections first, type a
- * few letters to narrow it down, Enter (or a click) connects. ⌘E / Ctrl+E, or
- * the pencil on a row, edits that connection in its usual dialog.
- *
- * It replaces the connections list that used to dock on the left. That list was
- * the home page's grouped list a second time, so the two looked like duplicates;
- * the switcher only *finds* connections, and everything else about managing them
- * (groups, delete, sort) stays on the home page, one row away at the bottom.
- */
+/** One search surface for the home page, toolbar and keyboard shortcut.
+ * Keep the original connection-only behavior on unsupported platforms. */
+import { filterCommands, searchCommands, runCommand, type Command } from './global-search';
+import { renderSearchOverlay, hideSearchOverlay } from './home-dashboard-right';
 import { t } from './i18n';
 import { icon } from './icons';
 import { settings, supportsConnectionWorkflow } from './app-state';
@@ -38,6 +29,7 @@ const EDIT_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" st
 const RECENT_LIMIT = 5;
 
 type Row =
+  | Command
   | { kind: 'conn'; item: ConnectionItem; tag: string }
   | { kind: 'action'; id: 'new-ssh' | 'manage'; label: string; iconName: 'plus' | 'home' };
 
@@ -77,6 +69,7 @@ export function closeQuickSwitcher(options: { restoreFocus?: boolean } = {}): vo
 
 /** Keep an open switcher in step with connection edits made elsewhere. */
 export function setupQuickSwitcherSync(): void {
+  if (supportsConnectionWorkflow) document.addEventListener('open-global-search', () => openQuickSwitcher());
   document.addEventListener('ssh-connections-changed', () => state?.refresh());
 }
 
@@ -107,7 +100,7 @@ export function rankMatches(items: ConnectionItem[], query: string): ConnectionI
 }
 
 /** What the list shows for a query: sections of rows, actions last. */
-export function buildSections(query: string): Section[] {
+export function buildSections(query: string, commands?: Command[]): Section[] {
   const all = collectAllConnections();
   const map = loadGroupMap();
   const conn = (item: ConnectionItem): Row => ({
@@ -142,6 +135,21 @@ export function buildSections(query: string): Section[] {
     }
   }
 
+  if (commands) {
+    const matches = filterCommands(commands, query, !sections.length);
+    const filter = document.getElementById('hcm-search');
+    if (query && filter && sections.length) {
+      matches.unshift({ kind: 'command', label: L('在连接列表中筛选', 'Filter connection list') + ' · ' + query,
+        terms: '', iconName: 'sort', run: () => { filter.dispatchEvent(new CustomEvent('filter-connections', { detail: query })); } });
+    }
+    const actions = { title: L('操作', 'Actions'), rows: matches };
+    if (!query) {
+      const rest = sections.findIndex(section => !section.title || section.title === L('其他连接', 'Other connections'));
+      sections.splice(rest < 0 ? sections.length : rest, 0, actions);
+    } else sections.push(actions);
+    return sections;
+  }
+
   sections.push({
     title: null,
     rows: [
@@ -163,6 +171,7 @@ export function openQuickSwitcher(): void {
     return;
   }
 
+  const commands = supportsConnectionWorkflow ? searchCommands() : undefined;
   const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const cleanups: Array<() => void> = [];
 
@@ -178,7 +187,7 @@ export function openQuickSwitcher(): void {
   const panel = document.createElement('div');
   panel.className = 'qs-panel';
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', t('connectionsWindowTitle'));
+  panel.setAttribute('aria-label', commands ? t('globalSearch') : t('connectionsWindowTitle'));
   overlay.appendChild(panel);
 
   const head = document.createElement('div');
@@ -190,7 +199,7 @@ export function openQuickSwitcher(): void {
   input.className = 'qs-input';
   input.type = 'text';
   input.placeholder = supportsConnectionWorkflow
-    ? L('名称、地址或分组，回车打开', 'Name, address or group, Enter to open')
+    ? t('globalSearch')
     : L('输入名称或地址，回车连接', 'Type a name or address, Enter to connect');
   input.setAttribute('aria-label', input.placeholder);
   input.setAttribute('role', 'combobox');
@@ -200,7 +209,9 @@ export function openQuickSwitcher(): void {
   input.autocomplete = 'off';
   const kbd = document.createElement('span');
   kbd.className = 'qs-kbd';
-  kbd.textContent = navigator.userAgent.includes('Mac') ? '⌘⇧O' : 'Ctrl+Shift+O';
+  kbd.textContent = navigator.userAgent.includes('Mac')
+    ? (supportsConnectionWorkflow ? '⌘⇧P' : '⌘⇧O')
+    : (supportsConnectionWorkflow ? 'Ctrl+Shift+P' : 'Ctrl+Shift+O');
   head.append(searchIcon, input, kbd);
   panel.appendChild(head);
 
@@ -208,6 +219,36 @@ export function openQuickSwitcher(): void {
   list.className = 'qs-list';
   list.id = 'qs-list';
   list.setAttribute('role', 'listbox');
+  const sources = document.createElement('div');
+  sources.className = 'qs-sources';
+  let local = true;
+  const showLocal = (show: boolean) => {
+    local = show;
+    list.hidden = !show;
+    input.setAttribute('aria-expanded', String(show));
+    foot.hidden = !show;
+    if (!show) input.removeAttribute('aria-activedescendant');
+    else if (rows.length) input.setAttribute('aria-activedescendant', 'qs-row-' + active);
+  };
+  if (commands && (settings.tldrEnabled || (settings.searxngEnabled && settings.searxngUrl))) {
+    panel.appendChild(sources);
+    sources.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeQuickSwitcher();
+      }
+    });
+    let timer: ReturnType<typeof setTimeout>;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      hideSearchOverlay(sources);
+      showLocal(true);
+      const query = input.value.trim();
+      if (query) timer = setTimeout(() => renderSearchOverlay(sources, query, showLocal), 180);
+    });
+    cleanups.push(() => { clearTimeout(timer); hideSearchOverlay(sources); });
+  }
   panel.appendChild(list);
 
   const isMac = navigator.userAgent.includes('Mac');
@@ -224,8 +265,10 @@ export function openQuickSwitcher(): void {
   let active = 0;
 
   const run = (row: Row, forceNew = false): void => {
-    closeQuickSwitcher({ restoreFocus: false });
-    if (row.kind === 'conn') {
+    closeQuickSwitcher({ restoreFocus: row.kind === 'command' });
+    if (row.kind === 'command') {
+      void runCommand(row);
+    } else if (row.kind === 'conn') {
       handleConnectionClick(row.item, undefined, forceNew);
     } else if (row.id === 'new-ssh') {
       runNewConnectionAction('ssh');
@@ -258,9 +301,10 @@ export function openQuickSwitcher(): void {
   };
 
   const render = (): void => {
-    const sections = buildSections(input.value.trim());
+    const sections = buildSections(input.value.trim(), commands);
     rows = [];
     list.replaceChildren();
+    if (commands) input.removeAttribute('aria-activedescendant');
     for (const section of sections) {
       if (section.rows.length === 0) continue;
       if (section.title) {
@@ -311,6 +355,12 @@ export function openQuickSwitcher(): void {
         list.appendChild(el);
       }
     }
+    if (commands && !rows.length) {
+      const empty = document.createElement('div');
+      empty.className = 'qs-section';
+      empty.textContent = t('homeNoResults');
+      list.appendChild(empty);
+    }
     active = Math.min(active, Math.max(0, rows.length - 1));
     paintActive();
   };
@@ -320,7 +370,8 @@ export function openQuickSwitcher(): void {
     render();
   });
   input.addEventListener('keydown', (e) => {
-    if (e.isComposing) return;
+    if (e.isComposing || e.keyCode === 229) return;
+    if (!local && e.key !== 'Escape') return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (rows.length === 0) return;
@@ -335,8 +386,8 @@ export function openQuickSwitcher(): void {
       e.stopPropagation();
       if (input.value) {
         input.value = '';
-        active = 0;
-        render();
+        if (commands) input.dispatchEvent(new Event('input'));
+        else { active = 0; render(); }
       } else {
         closeQuickSwitcher();
       }

@@ -325,10 +325,11 @@ export function hideGalleryView(): void {
   stopGalleryRefresh();
 }
 
-export async function openSettings(tab?: string): Promise<void> {
+export async function openSettings(tab?: string, query?: string): Promise<void> {
   // Check if settings window already exists
   const existing = await WebviewWindow.getByLabel('settings');
   if (existing) {
+    if (query || tab) await existing.emitTo('settings', 'settings-navigate', { tab, query });
     void existing.show();
     void existing.setFocus();
     return;
@@ -336,7 +337,20 @@ export async function openSettings(tab?: string): Promise<void> {
 
   // Create window from Rust side to ensure .transparent(true) works on macOS
   let settingsUrl = '?window=settings';
-  if (tab) settingsUrl += `&tab=${tab}`;
+  if (tab) settingsUrl += `&tab=${encodeURIComponent(tab)}`;
+
+  // The native window allowlist only accepts a tab. Keep user input out of URLs
+  // and wait for the settings webview to install its navigation listener.
+  let cancelNavigation: (() => void) | undefined;
+  if (query) {
+    const { listen, emitTo } = await import('@tauri-apps/api/event');
+    const stop = await listen('settings-ready', () => {
+      cancelNavigation?.();
+      void emitTo('settings', 'settings-navigate', { query });
+    });
+    const timeout = setTimeout(stop, 10000);
+    cancelNavigation = () => { clearTimeout(timeout); stop(); };
+  }
 
   try {
     await createUtilityWindow({
@@ -356,6 +370,7 @@ export async function openSettings(tab?: string): Promise<void> {
       }, 150);
     }
   } catch (e) {
+    cancelNavigation?.();
     console.error('Failed to create settings window:', e);
   }
 }

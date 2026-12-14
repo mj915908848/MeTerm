@@ -166,6 +166,21 @@ export function initSettingsWindow(): void {
   }
 
   renderPanel();
+  function navigate({ tab, query }: { tab?: string; query?: string }) {
+    if (tab) {
+      const buttons = container.querySelectorAll<HTMLElement>('.settings-nav-item');
+      Array.from(buttons).find(btn => btn.dataset.tab === tab)?.click();
+    }
+    const search = container.querySelector<HTMLInputElement>('.settings-discovery .settings-search');
+    if (search && query) {
+      search.value = query;
+      search.dispatchEvent(new Event('input'));
+      search.focus();
+      search.select();
+    }
+  }
+  void listen<{ tab?: string; query?: string }>('settings-navigate', event => navigate(event.payload))
+    .then(() => emit('settings-ready'));
   document.addEventListener('keydown', event => {
     if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
       || event.key.toLowerCase() !== 'f' || document.querySelector('dialog[open]')) return;
