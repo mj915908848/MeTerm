@@ -304,10 +304,8 @@ export interface AppSettings {
   aiTemperature: number;
   aiContextLines: number;
   /**
-   * Token budget for conversation history before auto-compression kicks
-   * in. A model's context window is shared by input and output, so this
-   * is the INPUT side of the split and aiMaxTokens is the output
-   * reservation taken off the same budget.
+   * Full context window in tokens, shared by input and output.
+   * Auto-compaction starts at 75% or earlier to fit aiMaxTokens.
    *
    * Default 128k reproduces the value that used to be hardcoded in the
    * compaction check, so raising it is an explicit opt-in. Must sit on

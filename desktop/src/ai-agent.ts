@@ -324,8 +324,6 @@ export class ToolAgent {
   private messages: ChatMessage[] = [];
   private abortController: AbortController | null = null;
   private compactController: AbortController | null = null;
-  /** Estimated size of the last system prompt sent, for the compaction threshold. */
-  private lastSystemPromptTokens = 0;
   /** Tokens the provider reported for the current (or last) run. */
   private runUsage: TokenUsage | null = null;
   private aborted = false;
@@ -739,14 +737,6 @@ export class ToolAgent {
     const contextLines: number =
       settings.aiContextLines ?? TOKEN_BUDGET.defaultContextLines;
 
-    // Conversation-history budget feeding the compaction threshold. A
-    // model's context window is shared by input and output, so this (the
-    // input side) and aiMaxTokens (the output reservation) come off the
-    // same budget. Previously BOTH sides were hardcoded — the window at
-    // 128k and the output reservation at 4k — so the aiMaxTokens setting
-    // had no effect on when history got compressed.
-    const historyBudgetTokens: number = settings.aiHistoryBudgetTokens;
-
     // Sync web_search tool with current settings (user may have toggled SearXNG)
     syncWebSearchTool(this.toolRegistry);
     syncCommandHelpTool(this.toolRegistry);
@@ -839,6 +829,55 @@ export class ToolAgent {
       microCompact(this.messages, 800, 2, 8000, supportsAgentContext);
       let prepared = reads?.prepare(this.messages);
 
+      // Refresh terminal context each iteration (captures latest
+      // output + current pane topology). Pane closure notices are
+      // consumed (flushed) here so each notice surfaces EXACTLY ONCE
+      // — the next iteration will see an empty list for them.
+      if (stopIfTargetChanged()) return;
+      const meta = runMeta;
+      const closureNotices = diagnosis || profile === 'explain' ? [] : meta.consumeClosureNotices();
+      const hasTools = useTools && toolSpecs.length > 0;
+      // Count this request's prompt, including the first turn. Rebuild it
+      // after compaction with refreshed reads but consume pane notices once.
+      const preparePrompt = () => {
+        const ctx = gatherContext(sessionId, contextLines, {
+          targetPaneNumber: meta.targetPaneNumber,
+          closureNotices, diagnosis: diagnosis || profile === 'explain', reads: prepared?.latest,
+        });
+        const systemPrompt = buildSystemPrompt(ctx, hasTools, {
+          diagnosis, profile,
+          memoryKey: meta.memoryKey,
+          // A plan finished in an earlier request is history, not context for
+          // this one; the board keeps showing it, the prompt drops it.
+          todoBlock: planUpdatedAt > 0 || this.todoState.get().some((it) => it.status !== 'completed')
+            ? this.todoState.renderForSystemPrompt()
+            : '',
+          attachmentsBlock: this.renderAttachmentsBlock(),
+          contextLines,
+          // Models skip todo_write on tasks that look like a series of
+          // lookups; after four tool rounds without a plan, ask for one.
+          // A plan left over from an earlier request (nothing in progress, not
+          // touched this run) does not count as a plan for this one.
+          planOverdue: hasTools && iteration > PLAN_OVERDUE_AFTER_ROUNDS && planUpdatedAt === 0
+            && !this.todoState.get().some((it) => it.status === 'in_progress'),
+          // ...and models that have one tick everything off at the very end;
+          // after three rounds without touching an active plan, remind them.
+          // A plan left over from an earlier request has no in_progress item
+          // (settleAfterReply / interrupt), so an unrelated task is not nagged.
+          planStale: hasTools && iteration - planUpdatedAt > PLAN_STALE_AFTER_ROUNDS
+            && this.todoState.get().some((it) => it.status === 'in_progress'),
+        });
+
+        const target = ctx.panes.find(p => p.paneNumber === meta.targetPaneNumber);
+        const lessonTarget = !diagnosis && profile === 'full' && hasTools && supportsHostMemory && !mixedTargets && target && meta.memoryKey
+          && target.sessionId === evidenceSession && hostNotesKey(target.isSSH, target.serverInfo) === meta.memoryKey
+          && evidence.canSuggest(selfCheck.unverifiedChange) && !stepsLeftAfterReply(this.todoState.get()).length
+          && suggestionsEnabled() ? { key: meta.memoryKey, sessionId: target.sessionId } : undefined;
+        if (lessonTarget) systemPrompt.text += experiencePrompt;
+        return { systemPrompt, lessonTarget };
+      };
+      let { systemPrompt, lessonTarget } = preparePrompt();
+
       // AutoCompact (preventive): if estimated tokens are over the
       // threshold, proactively shrink history before we hit a hard
       // context_overflow error.
@@ -851,9 +890,9 @@ export class ToolAgent {
         contextCompressions < MAX_CONTEXT_COMPRESSIONS &&
         shouldAutoCompact(
           prepared?.history ?? this.messages,
-          historyBudgetTokens,
+          settings.aiHistoryBudgetTokens,
           settings.aiMaxTokens,
-          toolSpecTokens + this.lastSystemPromptTokens,
+          toolSpecTokens + estimateTextTokens(systemPrompt.text),
         )
       ) {
         await hooks.emitPreCompact({
@@ -931,52 +970,10 @@ export class ToolAgent {
             });
           }
         }
+        if (stopIfTargetChanged()) return;
         prepared = reads?.prepare(this.messages);
+        ({ systemPrompt, lessonTarget } = preparePrompt());
       }
-
-      // Refresh terminal context each iteration (captures latest
-      // output + current pane topology). Pane closure notices are
-      // consumed (flushed) here so each notice surfaces EXACTLY ONCE
-      // — the next iteration will see an empty list for them.
-      if (stopIfTargetChanged()) return;
-      const meta = runMeta;
-      const closureNotices = diagnosis || profile === 'explain' ? [] : meta.consumeClosureNotices();
-      const ctx = gatherContext(sessionId, contextLines, {
-        targetPaneNumber: meta.targetPaneNumber,
-        closureNotices, diagnosis: diagnosis || profile === 'explain', reads: prepared?.latest,
-      });
-      const hasTools = useTools && toolSpecs.length > 0;
-      const systemPrompt = buildSystemPrompt(ctx, hasTools, {
-        diagnosis, profile,
-        memoryKey: meta.memoryKey,
-        // A plan finished in an earlier request is history, not context for
-        // this one; the board keeps showing it, the prompt drops it.
-        todoBlock: planUpdatedAt > 0 || this.todoState.get().some((it) => it.status !== 'completed')
-          ? this.todoState.renderForSystemPrompt()
-          : '',
-        attachmentsBlock: this.renderAttachmentsBlock(),
-        contextLines,
-        // Models skip todo_write on tasks that look like a series of
-        // lookups; after four tool rounds without a plan, ask for one.
-        // A plan left over from an earlier request (nothing in progress, not
-        // touched this run) does not count as a plan for this one.
-        planOverdue: hasTools && iteration > PLAN_OVERDUE_AFTER_ROUNDS && planUpdatedAt === 0
-          && !this.todoState.get().some((it) => it.status === 'in_progress'),
-        // ...and models that have one tick everything off at the very end;
-        // after three rounds without touching an active plan, remind them.
-        // A plan left over from an earlier request has no in_progress item
-        // (settleAfterReply / interrupt), so an unrelated task is not nagged.
-        planStale: hasTools && iteration - planUpdatedAt > PLAN_STALE_AFTER_ROUNDS
-          && this.todoState.get().some((it) => it.status === 'in_progress'),
-      });
-
-      const target = ctx.panes.find(p => p.paneNumber === meta.targetPaneNumber);
-      const lessonTarget = !diagnosis && profile === 'full' && hasTools && supportsHostMemory && !mixedTargets && target && meta.memoryKey
-        && target.sessionId === evidenceSession && hostNotesKey(target.isSSH, target.serverInfo) === meta.memoryKey
-        && evidence.canSuggest(selfCheck.unverifiedChange) && !stepsLeftAfterReply(this.todoState.get()).length
-        && suggestionsEnabled() ? { key: meta.memoryKey, sessionId: target.sessionId } : undefined;
-      if (lessonTarget) systemPrompt.text += experiencePrompt;
-      this.lastSystemPromptTokens = estimateTextTokens(systemPrompt.text);
 
       const fullMessages: ChatMessage[] = [
         { role: 'system', content: systemPrompt.text, stablePrefixChars: systemPrompt.stablePrefixChars },

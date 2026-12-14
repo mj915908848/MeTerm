@@ -410,31 +410,31 @@ const charsAsMessage = (chars: number): ChatMessage[] => [
   { role: 'user', content: 'x'.repeat(chars) },
 ];
 
-test('shouldAutoCompact only fires once the estimate passes the threshold', () => {
-  // budget = 10000 − 1000 − 2000 = 7000 → threshold = 5250 tokens
-  assert.equal(shouldAutoCompact(charsAsMessage(20_000), 10_000, 1_000), false);
-  assert.equal(shouldAutoCompact(charsAsMessage(22_000), 10_000, 1_000), true);
+test('auto-compaction starts at exactly 75% of the configured full window', () => {
+  for (const window of [32, 128, 1024].map(k => k * 1024)) {
+    const trigger = window * 3 / 4;
+    for (const output of [1024, 4096]) {
+      assert.equal(shouldAutoCompact([], window, output, trigger - 1), false);
+      assert.equal(shouldAutoCompact([], window, output, trigger), true);
+      assert.equal(shouldAutoCompact([], window, output, trigger + 1), true);
+    }
+  }
 });
 
-test('a larger history budget raises the threshold and delays compaction', () => {
-  // 22000 chars ≈ 5500 tokens — over the small budget, under the large one.
-  assert.equal(shouldAutoCompact(charsAsMessage(22_000), 10_000, 1_000), true);
-  assert.equal(shouldAutoCompact(charsAsMessage(22_000), 20_000, 1_000), false);
+test('a larger window delays compaction for the same messages', () => {
+  const history = charsAsMessage(60_000);
+  assert.equal(shouldAutoCompact(history, 20_000, 1_000), true);
+  assert.equal(shouldAutoCompact(history, 40_000, 1_000), false);
 });
 
-test('a larger output reservation lowers the threshold and fires compaction earlier', () => {
-  // This is the regression that made aiMaxTokens a no-op: the output
-  // reservation is subtracted from the same budget, so raising
-  // max_tokens must make compaction MORE eager, not less.
-  assert.equal(shouldAutoCompact(charsAsMessage(10_000), 10_000, 1_000), false);
-  assert.equal(shouldAutoCompact(charsAsMessage(10_000), 10_000, 6_000), true);
+test('reserve a large reply and 2000 tokens of headroom when 25% is insufficient', () => {
+  assert.equal(shouldAutoCompact([], 32_768, 8192, 22_575), false);
+  assert.equal(shouldAutoCompact([], 32_768, 8192, 22_576), true);
 });
 
-test('the default arguments reproduce the previously hardcoded threshold', () => {
-  // floor((128000 − 4000 − 2000) × 0.75) = 91500 tokens = 366000 chars.
-  // Pinned so that changing the defaults has to be a deliberate act.
-  assert.equal(shouldAutoCompact(charsAsMessage(365_000)), false);
-  assert.equal(shouldAutoCompact(charsAsMessage(367_000)), true);
+test('default helper window of 128000 triggers at 96000 tokens', () => {
+  assert.equal(shouldAutoCompact(charsAsMessage(383_996)), false);
+  assert.equal(shouldAutoCompact(charsAsMessage(384_000)), true);
 });
 
 test('token estimate counts CJK per character and includes tool calls', () => {
@@ -447,9 +447,9 @@ test('token estimate counts CJK per character and includes tool calls', () => {
 });
 
 test('system prompt and tool definitions count toward the threshold', () => {
-  // threshold = 5250 tokens; 20000 chars ≈ 5000 tokens of history.
-  assert.equal(shouldAutoCompact(charsAsMessage(20_000), 10_000, 1_000), false);
-  assert.equal(shouldAutoCompact(charsAsMessage(20_000), 10_000, 1_000, 500), true);
+  const history = charsAsMessage(58_000); // 14500 tokens
+  assert.equal(shouldAutoCompact(history, 20_000, 1_000, 499), false);
+  assert.equal(shouldAutoCompact(history, 20_000, 1_000, 500), true);
 });
 
 test('the default history budget sits on the settings slider grid', () => {

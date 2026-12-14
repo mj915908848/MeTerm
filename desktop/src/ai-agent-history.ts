@@ -78,9 +78,8 @@ export function estimateMessageTokens(messages: ChatMessage[]): number {
  * Auto-compact decision: should we pre-emptively compress history
  * before the NEXT LLM call, based on estimated tokens?
  *
- * Threshold: 75% of (contextBudget − maxOutputTokens − headroom) so we
- * still have room for the reply. A model's context window is shared by
- * input and output, hence the subtraction.
+ * Trigger at 75% of the full window. Reserve output and estimation
+ * headroom earlier only when they would not fit in the remaining 25%.
  *
  * Callers should pass REAL values: `contextBudgetTokens` from the
  * aiHistoryBudgetTokens setting, `maxOutputTokens` from aiMaxTokens, and
@@ -96,9 +95,9 @@ export function shouldAutoCompact(
   fixedPromptTokens = 0,
 ): boolean {
   const headroom = 2_000;
-  const budget = contextBudgetTokens - maxOutputTokens - headroom;
-  const threshold = Math.floor(budget * 0.75);
-  return estimateMessageTokens(messages) + fixedPromptTokens > threshold;
+  const safeInputLimit = contextBudgetTokens - maxOutputTokens - headroom;
+  const threshold = Math.min(Math.ceil(contextBudgetTokens * 0.75), safeInputLimit);
+  return estimateMessageTokens(messages) + fixedPromptTokens >= threshold;
 }
 
 // Keep the terminal status, final diagnostics and any output-store handle.
