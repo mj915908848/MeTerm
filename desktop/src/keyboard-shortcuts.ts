@@ -174,6 +174,13 @@ export function setupKeyboardShortcuts(): void {
       return;
     }
 
+    if (key === 'k' && isHomeView && (isMacPlatform || isWindowsPlatform) && !event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      toggleQuickSwitcher();
+      return;
+    }
+
     if (key === 'k') {
       event.preventDefault();
       event.stopPropagation();

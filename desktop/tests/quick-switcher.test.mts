@@ -59,6 +59,7 @@ class El {
     this.parent = null;
   }
   setAttribute(key: string, value: string): void { this.attrs[key] = value; }
+  removeAttribute(key: string): void { delete this.attrs[key]; }
   addEventListener(type: string, fn: Listener): void { (this.listeners[type] ??= []).push(fn); }
   querySelectorAll(selector: string): El[] { return findAll(this, selector.replace(/^\./, '')); }
   scrollIntoView(): void {}
@@ -82,7 +83,7 @@ const items = [
   { type: 'jumpserver', key: 'jumpserver:jump', name: 'jump', detail: 'me@jump:2222', raw: {} },
 ];
 
-function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
+function boot(opts: { desktop?: boolean; pinned?: string[]; recent?: string[] } = {}) {
   const body = new El();
   const terminal = new El();
   body.appendChild(terminal);
@@ -103,8 +104,17 @@ function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
   const pinned = new Set(opts.pinned ?? []);
   const mocks: Record<string, any> = {
     './i18n': { t: (key: string) => key },
+    './global-search': {
+      searchCommands: () => [{ kind: 'command', label: 'Settings', iconName: 'settings' }],
+      filterCommands: (commands: any[], q: string) => commands.filter(c => c.label.includes(q)),
+      runCommand: (command: any) => h.newActions.push(command.label),
+    },
+    './home-dashboard-right': {
+      hideSearchOverlay() {},
+      renderSearchOverlay: (_el: El, query: string, showLocal: (visible: boolean) => void) => showLocal(false),
+    },
     './icons': { icon: () => '' },
-    './app-state': { settings: { language: 'zh' } },
+    './app-state': { supportsConnectionWorkflow: opts.desktop, settings: { language: 'zh', tldrEnabled: true } },
     './home-dashboard-left': {
       collectAllConnections: () => items,
       filterConnections: (list: any[], q: string) => list.filter((i) => i.name.includes(q) || i.detail.includes(q)),
@@ -148,12 +158,14 @@ function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
   vm.runInNewContext(code, {
     exports,
     HTMLElement: El,
+    setTimeout, clearTimeout,
     Promise,
     navigator: { userAgent: 'Macintosh' },
     document: {
       createElement: () => new El(),
       body,
       get activeElement() { return activeEl; },
+      getElementById: () => null,
       querySelector: () => null,
       addEventListener: (type: string, fn: Listener) => { (h.docListeners[type] ??= []).push(fn); },
     },
@@ -284,4 +296,30 @@ test('Shift+Enter requests an independent session', () => {
   key(h, 'Enter', { shiftKey: true });
   assert.equal(h.clicked.length, 1);
   assert.equal(h.forceNew, true);
+});
+
+test('home and toolbar share one global search with keyboard action selection', () => {
+  const h = boot({ desktop: true });
+  h.mod.setupQuickSwitcherSync();
+  h.docListeners['open-global-search'][0]({});
+  const first = input(h);
+  h.mod.openQuickSwitcher();
+  assert.equal(input(h), first);
+  assert.equal(findAll(h.body, 'qs-input').length, 1);
+  type(h, 'Settings');
+  key(h, 'Enter');
+  assert.deepEqual(h.newActions, ['Settings']);
+  assert.equal(root(h), null);
+});
+
+test('Enter cannot connect a hidden host while browsing another search source', async () => {
+  const h = boot({ desktop: true });
+  h.mod.openQuickSwitcher();
+  type(h, 'prod');
+  await new Promise(resolve => setTimeout(resolve, 210));
+  key(h, 'Enter');
+  assert.equal(h.clicked.length, 0);
+  type(h, 'db');
+  key(h, 'Enter');
+  assert.equal(h.clicked[0].name, 'db');
 });

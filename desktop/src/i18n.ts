@@ -751,6 +751,7 @@ export interface Translations {
   jsReturnToMainWindow: string;
   homeNewJumpServer: string;
   jsSaveAndConnect: string;
+  globalSearch: string;
   homeSearchPlaceholder: string;
   homeGroupUngrouped: string;
   homeGroupNew: string;
@@ -1566,6 +1567,7 @@ const translations: Record<Language, Translations> = {
     jsReturnToMainWindow: 'Return to main window',
     homeNewJumpServer: 'JumpServer',
     jsSaveAndConnect: 'Save & Connect',
+    globalSearch: 'Search hosts, workspaces, settings and commands',
     homeSearchPlaceholder: 'Search connections, commands or docs',
     homeGroupUngrouped: 'Recent',
     homeGroupNew: 'New Group',
@@ -2437,6 +2439,7 @@ const translations: Record<Language, Translations> = {
     jsReturnToMainWindow: '返回主窗口',
     homeNewJumpServer: 'JumpServer',
     jsSaveAndConnect: '保存并连接',
+    globalSearch: '搜索主机、工作区、设置和命令',
     homeSearchPlaceholder: '搜索连接、指令或文档',
     homeGroupUngrouped: '最近',
     homeGroupNew: '新建分组',

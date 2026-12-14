@@ -43,10 +43,16 @@
 | 操作 | macOS | Windows |
 |---|---|---|
 | 保存或打开工作区 | `⌘⇧P` | `Ctrl+Shift+P` |
-| 快速切换连接 | `⌘⇧O` | `Ctrl+Shift+O` |
+| 全局搜索 | `⌘⇧O` | `Ctrl+Shift+O` |
 | 搜索当前窗格 | `⌘F` | `Ctrl+Shift+F` |
 | 插入或执行命令片段 | `⌘⇧S` | `Ctrl+Shift+S` |
 | 开关分屏同步输入 | `⌘⇧I` | `Ctrl+Shift+I` |
+
+### 全局搜索
+
+点击首页连接列表上方的「全局搜索」或终端工具栏的放大镜，输入主机名、地址、分组、工作区名或设置关键词。用 ↑↓ 选择，Enter 打开，Esc 清空或关闭。选中主机后可按 Shift+Enter 新建会话，按 ⌘E 或 Ctrl+E 编辑连接。在首页选择「在连接列表中筛选」可保留匹配主机并继续多选，点 × 清除筛选。
+
+在终端中还能切换 AI 助手、打开可用的文件管理器，或按名称查找快捷命令。命令正文不参与搜索。发送前请核对完整命令和目标范围，尤其是在开启分屏同步输入时。
 
 ### 查找和恢复设置
 
@@ -101,10 +107,10 @@
 
 - 多标签页，拖拽排序，拖出标签创建新窗口
 - 分屏布局（水平/竖直分割，各分屏独立会话）
-- 快速切换连接（macOS 用 Cmd+Shift+O，Windows 用 Ctrl+Shift+O）
+- 全局搜索（macOS 用 Cmd+Shift+O，Windows 用 Ctrl+Shift+O）
 - Windows 和 macOS 上，单击首页左侧 SSH 连接查看详情、主机备忘与 AI 记忆。双击或按 Enter 优先切换到当前窗口最近使用的匹配窗格，按住 Shift 可新建会话。快速切换器也支持 Shift+Enter。
 - 主机列表同时显示名称、账号和地址。编辑 SSH 连接时可直接选择密码或公钥认证，测试和保存前会检查主机、用户名及端口，启用代理时也会检查代理地址和端口。
-- 用空格组合筛选条件，例如 `group:生产 user:admin status:connected`。还支持 `status:connecting` 和 `status:failed`。首页搜索仅在主动选择「网络搜索」时将当前查询发给 SearXNG。
+- 用空格组合筛选条件，例如 `group:生产 user:admin status:connected`。还支持 `status:connecting` 和 `status:failed`。全局搜索仅在主动选择「网络搜索」时将当前查询发给 SearXNG。
 - SSH 连接失败时可在失败标签中查看详情、编辑或重试。可选的 AI 诊断会先预览通用故障描述，确认后只发送预览文本。
 
 **终端增强：**
@@ -125,7 +131,7 @@
 - **终端查找** — 在当前窗格的输出中搜索，macOS 用 Cmd+F，Windows 用 Ctrl+Shift+F。支持正则表达式和区分大小写。
 - **命令片段** — 在「设置 › 终端 › 命令片段」管理常用命令，按 Cmd/Ctrl+Shift+S 打开面板，可插入或执行所选片段。
 - **分屏同步输入** — 按 Cmd/Ctrl+Shift+I 开关，把键入和粘贴同步到当前标签的所有窗格。开启时窗格边框会高亮。
-- 主页快速搜索 — 本地命令 + Web 搜索（需自建 [SearXNG](https://github.com/searxng/searxng) 实例）
+- 全局搜索 — 本地命令 + Web 搜索（需自建 [SearXNG](https://github.com/searxng/searxng) 实例）
 - 主题与背景 — 8 套终端配色，支持自定义背景图片
 - 终端字体增强 — 字重控制、文字锐化、字体大小快捷键（Ctrl/Cmd +/-）
 

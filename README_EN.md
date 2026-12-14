@@ -43,10 +43,16 @@
 | Action | macOS | Windows |
 |---|---|---|
 | Save or open a workspace | `⌘⇧P` | `Ctrl+Shift+P` |
-| Switch connections | `⌘⇧O` | `Ctrl+Shift+O` |
+| Global search | `⌘⇧O` | `Ctrl+Shift+O` |
 | Find in the current pane | `⌘F` | `Ctrl+Shift+F` |
 | Insert or run a snippet | `⌘⇧S` | `Ctrl+Shift+S` |
 | Toggle synchronized input | `⌘⇧I` | `Ctrl+Shift+I` |
+
+### Global search
+
+Select **Search all** above the home connection list or the magnifier in the terminal toolbar. Search hosts, addresses, groups, workspaces and settings. Use ↑↓ to select, Enter to open and Esc to clear or close. For hosts, Shift+Enter starts another session and ⌘E or Ctrl+E edits the connection. Choose **Filter connection list** on the home page to keep matching hosts for multi-selection. Click × to clear the filter.
+
+In a terminal, toggle the AI panel or available file manager, or find a snippet by name. Command bodies are excluded from search. Review the full command and its destination before sending, especially with broadcast input enabled.
 
 ### Find and reset settings
 
@@ -101,10 +107,10 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 
 - Multi-tab with drag-to-reorder, drag tab out to create new window
 - Split pane layout (horizontal/vertical, independent sessions per pane)
-- Connection quick switcher (Cmd+Shift+O on macOS, Ctrl+Shift+O on Windows)
+- Global search (Cmd+Shift+O on macOS, Ctrl+Shift+O on Windows)
 - On Windows and macOS, click a saved SSH connection in the home list to see details and host memory. Double-click or press Enter to return to the most recently used matching pane in this window. Hold Shift for a new session. The quick switcher also accepts Shift+Enter.
 - The host list shows the name, account and address together. Select password or public key authentication in the SSH editor. Testing and saving check the host, username and port, plus the proxy address and port when enabled.
-- Combine filters with spaces, e.g. `group:prod user:admin status:connected`. Other states include `status:connecting` and `status:failed`. Home search sends a query to SearXNG only when you select web search for that query.
+- Combine filters with spaces, e.g. `group:prod user:admin status:connected`. Other states include `status:connecting` and `status:failed`. Global search sends a query to SearXNG only when you select web search for that query.
 - A failed SSH tab offers details, editing and retry. Optional AI diagnosis sends only the generic failure description shown in the preview after confirmation.
 
 **Terminal enhancements:**
@@ -125,7 +131,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 - **Find in terminal** — Search the active pane's output with Cmd+F on macOS or Ctrl+Shift+F on Windows. Supports regex and case-sensitive matching.
 - **Command snippets** — Manage reusable commands in Settings › Terminal › Snippets. Open the palette with Cmd/Ctrl+Shift+S to insert or run a snippet.
 - **Synced input across panes** — Toggle with Cmd/Ctrl+Shift+I to send typing and pastes to all panes in the current tab. Highlighted borders show when it is active.
-- Home quick search — Local commands + web search (requires self-hosted [SearXNG](https://github.com/searxng/searxng))
+- Global search — Local commands + web search (requires self-hosted [SearXNG](https://github.com/searxng/searxng))
 - Themes & Backgrounds — 8 terminal color themes and customizable background images
 - Terminal font enhancements — Font weight control, text sharpening, font size shortcuts (Ctrl/Cmd +/-)
 

@@ -288,7 +288,11 @@ export function renderToolbarActions(): void {
   connBtn.title = `${t('connectionsWindowTitle')} (${isMacPlatform ? '⌘⇧O' : 'Ctrl+Shift+O'})`;
   connBtn.innerHTML = `<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span>`;
   connBtn.onclick = () => { toggleQuickSwitcher(); };
-  toolbarLeftEl.appendChild(connBtn);
+  if (isMacPlatform || isWindowsPlatform) {
+    connBtn.title = t('globalSearch') + (isMacPlatform ? ' (⌘⇧O)' : ' (Ctrl+Shift+O)');
+    connBtn.setAttribute('aria-label', connBtn.title);
+    if (!isHomeView) toolbarLeftEl.appendChild(connBtn);
+  } else toolbarLeftEl.appendChild(connBtn);
 
   if (isMacPlatform || isWindowsPlatform) {
     const spaces = document.createElement('button');

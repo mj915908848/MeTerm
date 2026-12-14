@@ -7,7 +7,7 @@ import { decodeWorkspace, targets, workspaceFromHosts, type WorkspaceHost, type 
 import { restoreWorkspace, snapshot } from './workspace-sessions';
 import './styles/workspaces.css';
 
-const prefix = 'meterm-workspace-v1:';
+export const workspacePrefix = 'meterm-workspace-v1:';
 
 function preview(layout: Layout): HTMLElement {
   const box = document.createElement('span');
@@ -34,7 +34,7 @@ function button(text: string, action: () => void): HTMLButtonElement {
 }
 
 async function saveWorkspace(workspace: Workspace): Promise<boolean> {
-  const key = prefix + workspace.name;
+  const key = workspacePrefix + workspace.name;
   if (localStorage.getItem(key) !== null && !await confirm(t('wsReplace') + ' “' + workspace.name + '”')) return false;
   localStorage.setItem(key, JSON.stringify(workspace));
   return true;
@@ -76,17 +76,17 @@ export function openWorkspaces(): void {
 
   function render(): void {
     list.replaceChildren();
-    const keys = Object.keys(localStorage).filter(k => k.startsWith(prefix)).sort();
+    const keys = Object.keys(localStorage).filter(k => k.startsWith(workspacePrefix)).sort();
     if (!keys.length) list.textContent = t('wsEmpty');
     for (const key of keys) {
       const item = decodeWorkspace(localStorage.getItem(key) ?? '');
       const row = document.createElement('article');
       const desc = document.createElement('div');
       const name = document.createElement('strong');
-      name.textContent = key.slice(prefix.length);
+      name.textContent = key.slice(workspacePrefix.length);
       const details = document.createElement('small');
       desc.append(name, details);
-      if (item && prefix + item.name === key) {
+      if (item && workspacePrefix + item.name === key) {
         const paneList = item.tabs.flatMap(targets);
         const thumb = document.createElement('div');
         thumb.className = 'ws-thumb';
