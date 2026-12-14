@@ -499,7 +499,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoNewSession: false,
   aiEnterSendsToAgent: false,
   cjkFontFamily: '',
-  fileManagerMode: 'drawer',
+  fileManagerMode: typeof navigator !== 'undefined' && /windows|macintosh|mac os/i.test(navigator.userAgent) ? 'sidebar' : 'drawer',
   sidebarWidth: 240,
   fileOpenPreference: 'builtin',
   terminalScrollback: 5000,

@@ -17,7 +17,10 @@ export function createMemoryEditor(key: string, opts: {
         add: 'Add', save: 'Save', cancel: 'Cancel', category: 'Category', reload: 'Reload',
         single: 'Enter a single nonempty line.', limit: 'Shorten the notes to 4000 characters.', duplicate: 'Already saved.',
         stale: 'Notes changed. Copy your draft before reloading.', failed: 'Could not save. Check local storage.' };
-  const wrap = Object.assign(document.createElement('div'), { save: (): boolean => true });
+  const wrap = Object.assign(document.createElement('div'), {
+    save: (): boolean => true,
+    hasDraft: () => editing !== null || input.value.length > 0,
+  });
   wrap.className = 'ai-host-notes-editor ai-memory';
   const list = document.createElement('div');
   list.className = 'ai-memory-list';

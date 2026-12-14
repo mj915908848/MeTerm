@@ -710,12 +710,13 @@ class SidebarManagerClass {
     const handle = instance.resizeHandle;
 
     let startX = 0;
+    const direction = document.documentElement.matches('.platform-windows, .platform-macos') ? -1 : 1;
     let startWidth = 0;
     let isResizing = false;
 
     const onMouseMove = (e: MouseEvent) => {
       if (!isResizing) return;
-      const delta = e.clientX - startX;
+      const delta = direction * (e.clientX - startX);
       const maxWidth = Math.min(560, window.innerWidth * this.MAX_WIDTH_RATIO);
       const newWidth = Math.min(maxWidth, Math.max(this.MIN_WIDTH, startWidth + delta));
       instance.width = newWidth;

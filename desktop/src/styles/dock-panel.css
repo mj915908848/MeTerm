@@ -106,3 +106,55 @@ html.vibrancy-active .dock-panel {
 .dock-resizer.dragging::after {
   background: rgba(var(--accent-rgb, 106, 164, 255), 0.55);
 }
+
+/* The terminal stays first. Keep the file tree's separate resize handle
+   between it and the tree without changing their DOM sibling relationship. */
+:is(.platform-windows, .platform-macos) #main-content > .sidebar-resize-handle { order: 1; }
+:is(.platform-windows, .platform-macos) #main-content > :is(.file-sidebar, .dock-panel) {
+  order: 2;
+  max-width: 50vw;
+  animation-name: terminal-tool-in;
+}
+:is(.platform-windows, .platform-macos) .dock-resizer { left: -5px; right: auto; }
+@keyframes terminal-tool-in {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: none; }
+}
+.terminal-tools {
+  order: 3;
+  flex: 0 0 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 0;
+  border-radius: var(--radius-xl);
+  background: rgba(var(--bg-toolbar, 33, 33, 35), var(--app-window-opacity, 1));
+}
+.terminal-tools button {
+  position: relative;
+  width: 30px;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+}
+.terminal-tools button:hover { background: var(--fill); }
+.terminal-tools button:focus-visible { outline: 2px solid var(--accent); }
+.terminal-tools button.active { background: rgba(var(--accent-rgb, 106, 164, 255), .12); }
+.terminal-tools button.active::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  width: 2px;
+  height: 16px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.terminal-notes .ai-host-notes-editor {
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 12px 12px;
+  gap: 10px;
+}
+.terminal-notes .ai-memory-list { flex: none; overflow-wrap: anywhere; }
+.terminal-notes textarea { flex: none; }

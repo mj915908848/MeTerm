@@ -64,6 +64,7 @@ export function attachDockResizer(panel: HTMLElement, onResize?: () => void): vo
   resizer.addEventListener('mousedown', (e) => {
     e.preventDefault();
     const startX = e.clientX;
+    const direction = document.documentElement.matches('.platform-windows, .platform-macos') ? -1 : 1;
     const startW = panel.getBoundingClientRect().width;
     let latestW = startW;
     let raf = 0;
@@ -72,7 +73,7 @@ export function attachDockResizer(panel: HTMLElement, onResize?: () => void): vo
     document.body.style.userSelect = 'none';
 
     const onMove = (ev: MouseEvent) => {
-      latestW = clampDockWidth(startW + (ev.clientX - startX));
+      latestW = clampDockWidth(startW + direction * (ev.clientX - startX));
       if (!raf) {
         raf = requestAnimationFrame(() => {
           raf = 0;

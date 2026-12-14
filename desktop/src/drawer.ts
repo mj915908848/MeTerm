@@ -425,7 +425,10 @@ class DrawerManagerClass {
 
   private setupToggleButton(instance: DrawerInstance): void {
     const toggleBtn = instance.element.querySelector('.drawer-toggle') as HTMLButtonElement;
-    toggleBtn.onclick = () => this.toggle(instance.sessionId);
+    toggleBtn.onclick = () => {
+      this.toggle(instance.sessionId);
+      document.dispatchEvent(new Event('file-panel-toggled'));
+    };
   }
 
   private setupFileManagerEvents(instance: DrawerInstance): void {
@@ -952,6 +955,7 @@ class DrawerManagerClass {
       if (!SidebarManager.isOpen(sessionId)) {
         SidebarManager.toggle(sessionId);
       }
+      document.dispatchEvent(new Event('file-panel-toggled'));
       // Navigate sidebar tree
       const { changeTreeRootPublic } = await import('./file-sidebar');
       changeTreeRootPublic(sessionId, dirPath);
@@ -963,6 +967,7 @@ class DrawerManagerClass {
       instance.fileManager?.loadDirectory(dirPath);
     } else {
       this.toggle(sessionId);
+      document.dispatchEvent(new Event('file-panel-toggled'));
       const filesTab = instance.element.querySelector('[data-tab="files"]') as HTMLElement;
       if (filesTab) filesTab.click();
       setTimeout(() => {
