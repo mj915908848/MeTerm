@@ -175,7 +175,12 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
   workspaceBtn.type = 'button';
   workspaceBtn.className = 'hcm-workspace';
   workspaceBtn.hidden = true;
-  if (supportsConnectionWorkflow) left.appendChild(workspaceBtn);
+  const batchBtn = document.createElement('button');
+  batchBtn.type = 'button';
+  batchBtn.className = 'hcm-workspace hcm-batch';
+  batchBtn.hidden = true;
+  batchBtn.textContent = L('批量操作…', 'Batch commands…');
+  if (supportsConnectionWorkflow) left.append(workspaceBtn, batchBtn);
 
   // ── Right pane: whatever is selected ──
   const right = document.createElement('div');
@@ -211,10 +216,17 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
     });
   };
   const updateWorkspaceButton = () => {
-    workspaceBtn.hidden = !supportsConnectionWorkflow || picked.length < 2;
+    batchBtn.hidden = workspaceBtn.hidden = !supportsConnectionWorkflow || picked.length < 2;
     if (workspaceBtn.hidden) return;
     workspaceBtn.disabled = picked.length > 64 || selectedHosts().length !== picked.length;
+    batchBtn.hidden = workspaceBtn.disabled;
     workspaceBtn.textContent = workspaceBtn.disabled ? t('wsSshOnly') : t('wsFromHosts') + ' · ' + picked.length;
+  };
+  batchBtn.onclick = async () => {
+    const byKey = new Map(items().map(item => [item.key, item]));
+    const selected = picked.map(key => byKey.get(key));
+    if (selected.length < 2 || selected.some(item => item?.type !== 'ssh')) return;
+    (await import('./batch-commands')).openBatchCommands(selected as ConnectionItem[]);
   };
   workspaceBtn.onclick = async () => {
     const hosts = selectedHosts();
