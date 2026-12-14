@@ -5,7 +5,7 @@
  * (list + detail panel) is home-connection-manager.ts.
  */
 import { showGroupSortMenu } from './group-sort-menu';
-import { settings } from './app-state';
+import { settings, supportsConnectionWorkflow } from './app-state';
 import { t } from './i18n';
 import { icon } from './icons';
 import { showToast } from './notify';
@@ -48,7 +48,18 @@ import {
 
 // ─── Types ───
 
+export interface OpenSession { id: string; label: string; order: number; focus(): void }
+let sessionsFor: (config: SSHConnectionConfig) => OpenSession[] = () => [];
+type Attempt = { status: 'connecting' | 'failed'; label: string; focus(): void };
+let attemptFor: (config: SSHConnectionConfig) => Attempt | undefined = () => undefined;
+export function setSessionLookup(lookup: typeof sessionsFor, attempt: typeof attemptFor): void {
+  sessionsFor = lookup;
+  attemptFor = attempt;
+}
+
 export interface ConnectionItem {
+  sessions?: OpenSession[];
+  attempt?: Attempt;
   type: 'ssh' | 'jumpserver';
   key: string;
   name: string;
@@ -63,7 +74,7 @@ const GROUP_COLORS = ['#3b82f6', '#22c55e', '#eab308', '#ef4444', '#a855f7', '#e
 export function collectAllConnections(): ConnectionItem[] {
   const items: ConnectionItem[] = [];
   for (const c of loadSavedConnections()) {
-    items.push({ type: 'ssh', key: sshKey(c.name), name: c.name || c.host, detail: `${c.username}@${c.host}:${c.port}`, raw: c });
+    items.push({ type: 'ssh', sessions: sessionsFor(c), attempt: attemptFor(c), key: sshKey(c.name), name: c.name || c.host, detail: `${c.username}@${c.host}:${c.port}`, raw: c });
   }
   for (const j of loadJumpServerConfigs()) {
     items.push({ type: 'jumpserver', key: jumpserverKey(j.name), name: j.name, detail: `${j.username}@${j.sshHost}:${j.sshPort}`, raw: j });
@@ -74,6 +85,21 @@ export function collectAllConnections(): ConnectionItem[] {
 export function filterConnections(items: ConnectionItem[], query: string): ConnectionItem[] {
   if (!query) return items;
   const q = query.toLowerCase();
+  if (supportsConnectionWorkflow) {
+    const groups = loadGroupMap();
+    const terms = q.trim().split(/\s+/);
+    return items.filter(i => {
+      const group = (visibleGroupName(groups[i.key]) ?? '').toLowerCase();
+      const text = [i.name, i.detail, group].join(' ').toLowerCase();
+      return terms.every(term => {
+        if (term === 'status:failed' || term === 'status:connecting') return 'status:' + i.attempt?.status === term;
+        if (term === 'status:connected') return !!i.sessions?.length;
+        if (term.startsWith('group:')) return group.includes(term.slice(6));
+        if (term.startsWith('user:')) return i.raw.username.toLowerCase().includes(term.slice(5));
+        return text.includes(term);
+      });
+    });
+  }
   return items.filter((i) => i.name.toLowerCase().includes(q) || i.detail.toLowerCase().includes(q));
 }
 
@@ -147,7 +173,7 @@ function renderFavorites(query: string): void {
       + `<div class="home-fav-detail">${escapeHtml(item.detail)}</div>`;
     card.appendChild(smallIconButton('home-start-edit', EDIT_SVG, t('homeEditConnection'), () => editFromStart(item)));
     // Click connects straight away, like the recent rows below.
-    card.onclick = () => handleConnectionClick(item, card);
+    card.onclick = e => handleConnectionClick(item, card, e?.shiftKey);
     grid.appendChild(card);
   }
   section.appendChild(grid);
@@ -163,6 +189,7 @@ function renderRecentList(query: string): void {
   for (const c of loadRecentConnections()) {
     recentItems.push({
       type: 'ssh',
+      sessions: sessionsFor(c), attempt: attemptFor(c),
       key: sshKey(c.name),
       name: c.name || c.host,
       detail: `${c.username}@${c.host}${c.port && c.port !== 22 ? `:${c.port}` : ''}`,
@@ -205,7 +232,7 @@ function renderRecentList(query: string): void {
     row.appendChild(actions);
 
     // Click connects straight away, exactly like a connection-list row.
-    row.onclick = () => handleConnectionClick(item, row);
+    row.onclick = e => handleConnectionClick(item, row, e?.shiftKey);
     list.appendChild(row);
   }
 
@@ -258,8 +285,14 @@ export function createAssetHistoryRow(entry: JSAssetHistoryEntry, config: JumpSe
 
 // ─── Connection click handler ───
 
-export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement): void {
+export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement, forceNew = false): void {
   if (item.type === 'ssh') {
+    if (!forceNew) {
+      const existing = sessionsFor(item.raw as SSHConnectionConfig)[0];
+      if (existing) { existing.focus(); return; }
+      const pending = attemptFor(item.raw as SSHConnectionConfig);
+      if (pending?.status === 'connecting') { pending.focus(); return; }
+    }
     const handler = getSSHConnectHandler();
     if (handler) {
       try {

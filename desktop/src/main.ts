@@ -92,6 +92,7 @@ import {
   settings, setSettings,
   sshConfigMap, sessionProgressMap,
 } from './app-state';
+import { installConnectionNavigation } from './connection-navigation';
 import { setupDomEventListeners, setupTauriEventListeners, setupPostReadyEventListeners } from './event-listeners';
 import { initTldr, getTldrCommands } from './tldr-help';
 import { globalCompletionIndex } from './cmd-completion-data';
@@ -217,6 +218,7 @@ async function init(): Promise<void> {
   await restoreMainWindowGeometry(currentWindow);
 
   setSSHConnectHandler(handleSSHConnect);
+  installConnectionNavigation();
 
   // Register all DOM and Tauri event listeners
   setupDomEventListeners();

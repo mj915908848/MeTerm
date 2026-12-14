@@ -13,7 +13,7 @@
  */
 import { t } from './i18n';
 import { icon } from './icons';
-import { settings } from './app-state';
+import { settings, supportsConnectionWorkflow } from './app-state';
 import {
   collectAllConnections,
   editConnection,
@@ -110,7 +110,11 @@ export function rankMatches(items: ConnectionItem[], query: string): ConnectionI
 export function buildSections(query: string): Section[] {
   const all = collectAllConnections();
   const map = loadGroupMap();
-  const conn = (item: ConnectionItem): Row => ({ kind: 'conn', item, tag: groupTag(item, map) });
+  const conn = (item: ConnectionItem): Row => ({
+    kind: 'conn', item,
+    tag: item.sessions?.length ? L('已连接', 'Connected') + ' · ' + item.sessions.length
+      : item.attempt?.label ?? groupTag(item, map),
+  });
   const sections: Section[] = [];
 
   if (query) {
@@ -118,8 +122,10 @@ export function buildSections(query: string): Section[] {
     if (matches.length > 0) sections.push({ title: null, rows: matches.map(conn) });
   } else {
     const byKey = new Map(all.map((i) => [i.key, i]));
-    const pinned = all.filter((i) => isPinned(i.key));
-    const shown = new Set(pinned.map((i) => i.key));
+    const open = all.filter(i => i.sessions?.length).sort((a, b) => b.sessions![0].order - a.sessions![0].order);
+    if (open.length) sections.push({ title: L('已连接', 'Connected'), rows: open.map(conn) });
+    const pinned = all.filter((i) => !i.sessions?.length && isPinned(i.key));
+    const shown = new Set([...open, ...pinned].map((i) => i.key));
     const recent: ConnectionItem[] = [];
     for (const c of loadRecentConnections()) {
       const item = byKey.get(sshKey(c.name));
@@ -183,7 +189,9 @@ export function openQuickSwitcher(): void {
   const input = document.createElement('input');
   input.className = 'qs-input';
   input.type = 'text';
-  input.placeholder = L('输入名称或地址，回车连接', 'Type a name or address, Enter to connect');
+  input.placeholder = supportsConnectionWorkflow
+    ? L('名称、地址或分组，回车打开', 'Name, address or group, Enter to open')
+    : L('输入名称或地址，回车连接', 'Type a name or address, Enter to connect');
   input.setAttribute('aria-label', input.placeholder);
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-expanded', 'true');
@@ -206,7 +214,8 @@ export function openQuickSwitcher(): void {
   const foot = document.createElement('div');
   foot.className = 'qs-foot';
   foot.innerHTML = `<span>↑↓ ${escapeHtml(L('选择', 'Select'))}</span>`
-    + `<span>↵ ${escapeHtml(L('连接', 'Connect'))}</span>`
+    + (supportsConnectionWorkflow ? `<span>↵ ${L('打开', 'Open')}</span><span>⇧↵ ${L('新会话', 'New session')}</span>`
+      : `<span>↵ ${escapeHtml(L('连接', 'Connect'))}</span>`)
     + `<span>${isMac ? '⌘E' : 'Ctrl+E'} ${escapeHtml(L('编辑', 'Edit'))}</span>`
     + `<span>esc ${escapeHtml(L('关闭', 'Close'))}</span>`;
   panel.appendChild(foot);
@@ -214,10 +223,10 @@ export function openQuickSwitcher(): void {
   let rows: Row[] = [];
   let active = 0;
 
-  const run = (row: Row): void => {
+  const run = (row: Row, forceNew = false): void => {
     closeQuickSwitcher({ restoreFocus: false });
     if (row.kind === 'conn') {
-      handleConnectionClick(row.item);
+      handleConnectionClick(row.item, undefined, forceNew);
     } else if (row.id === 'new-ssh') {
       runNewConnectionAction('ssh');
     } else {
@@ -298,7 +307,7 @@ export function openQuickSwitcher(): void {
         el.onmousemove = () => {
           if (active !== index) { active = index; paintActive(); }
         };
-        el.onclick = () => run(row);
+        el.onclick = e => run(row, e?.shiftKey);
         list.appendChild(el);
       }
     }
@@ -320,7 +329,7 @@ export function openQuickSwitcher(): void {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const row = rows[active];
-      if (row) run(row);
+      if (row) run(row, e.shiftKey);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();

@@ -73,7 +73,7 @@ export interface SidebarListDeps {
    * single click only selects (a click that connects is too easy to trigger by
    * accident while managing connections).
    */
-  onRowActivate?: (item: ConnectionItem) => void;
+  onRowActivate?: (item: ConnectionItem, forceNew?: boolean) => void;
   /** Group header right-click. `null` addresses the ungrouped bucket. */
   onGroupContextMenu?: (event: MouseEvent, group: string | null) => void;
 }
@@ -188,6 +188,8 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
       const pinned = isPinned(item.key);
       row.innerHTML = `<span class="hsr-icon">${icon(connTypeIcon(item.type))}</span>`
         + `<span class="hsr-name" title="${escapeHtml(item.detail)}">${escapeHtml(item.name)}</span>`
+        + (item.sessions?.length ? `<span class="hcm-live">${t('connected')} · ${item.sessions.length}</span>`
+          : item.attempt ? `<span class="hcm-live">${escapeHtml(item.attempt.label)}</span>` : '')
         + `<button class="hsr-pin${pinned ? ' pinned' : ''}" type="button" tabindex="-1" title="${L('收藏', 'Pin')}">${STAR_SVG}</button>`;
       const onRowClick = deps.onRowClick;
       row.onclick = (event) => {
@@ -202,7 +204,7 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
         const activate = deps.onRowActivate;
         row.ondblclick = (event) => {
           if ((event.target as HTMLElement).closest('.hsr-pin')) return;
-          activate(item);
+          activate(item, event.shiftKey);
         };
       }
       row.oncontextmenu = (e) => {

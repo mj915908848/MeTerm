@@ -278,3 +278,8 @@
 .hcm-back svg { width: 16px; height: 16px; }
 .hcm-back:hover { background: rgba(var(--bg-button-hover), var(--app-window-opacity, 1)); color: var(--text-primary); }
 .hcm-back:focus-visible { outline: 2px solid rgba(var(--accent-rgb, 106, 164, 255), 0.7); outline-offset: 1px; }
+
+.hcm-live { flex-shrink: 0; font-size: 11px; color: var(--accent); }
+.hcm-session-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.hcm-session-actions .hcm-tip { margin: 0; }
+.hcm-session-actions .ssh-btn { font-size: 12px; padding: 0 12px; }

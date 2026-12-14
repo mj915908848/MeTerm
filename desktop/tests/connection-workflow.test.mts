@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+import * as identity from '../src/connection-identity.ts';
+import * as failure from '../src/ssh-failure.ts';
+import * as diagnosis from '../src/ai-diagnosis.ts';
+
+const config = { name: 'web', host: 'web.internal', port: 22, username: 'admin', authMethod: 'key' as const, serverConnectionId: 'one' };
+
+class El {
+  children: El[] = [];
+  style: any = {};
+  textContent = '';
+  onclick?: () => void;
+  isConnected = true;
+  set innerHTML(_: string) { this.children = []; }
+  appendChild(el: El) { this.children.push(el); return el; }
+  append(...els: El[]) { this.children.push(...els); }
+  setAttribute() {}
+}
+
+function load(name: string, deps: Record<string, any>, document = { createElement: () => new El() } as any) {
+  const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8');
+  const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const mod: any = {};
+  new Function('exports', 'require', 'document', 'MutationObserver', js)(
+    mod, (id: string) => deps[id] ?? {}, document, class { observe() {} disconnect() {} },
+  );
+  return mod;
+}
+
+test('reuse requires the same saved target, account, port and proxy route', () => {
+  assert.ok(identity.sameConnection(config, { ...config, name: 'renamed' }));
+  for (const patch of [{ serverConnectionId: 'two' }, { host: 'elsewhere' }, { username: 'root' },
+    { port: 23 }, { multiplexSftp: true }, { proxyHost: 'new' }, { proxyType: 'http' }, { proxyUsername: 'user' }]) {
+    assert.equal(identity.sameConnection(config, { ...config, ...patch }), false);
+  }
+  const target = failure.failedTarget({ ...config, password: 'secret', privateKey: 'secret', proxyPassword: 'secret', passphrase: 'secret' });
+  assert.doesNotMatch(JSON.stringify(target), /secret/);
+  const f = { target, reason: '', details: '' };
+  assert.equal(failure.retryConfig(f, [{ ...config, host: 'other' }]), undefined);
+  assert.equal(failure.retryConfig(f, [config]), config);
+});
+
+test('combined group, user and connection filters share the local search path', () => {
+  const mod = load('home-dashboard-left', {
+    './app-state': { supportsConnectionWorkflow: true },
+    './connection-groups': { loadGroupMap: () => ({ web: 'prod' }), visibleGroupName: (s: string) => s },
+  });
+  const item = { key: 'web', name: 'web', detail: 'admin@web.internal', raw: config, sessions: [{}] };
+  assert.deepEqual(mod.filterConnections([item], 'group:PROD user:admin status:connected web'), [item]);
+  assert.deepEqual(mod.filterConnections([item], 'user:root'), []);
+  assert.deepEqual(mod.filterConnections([item], 'status:failed'), []);
+});
+
+test('web lookup requires a click for the exact query even when no local matches exist', () => {
+  const requests: string[] = [];
+  const overlay = new El();
+  const mod = load('home-dashboard-right', {
+    './themes': { loadSettings: () => ({ searxngEnabled: true, searxngUrl: 'https://example.invalid' }) },
+    './i18n': { t: (x: string) => x },
+    './home-dashboard-left': { collectAllConnections: () => [], filterConnections: () => [] },
+    './overlay-scrollbar': { createOverlayScrollbar() {} },
+    './home-dashboard-search': { searchSearXNG: (q: string) => { requests.push(q); return new Promise(() => {}); } },
+  });
+  const web = () => overlay.children[0].children[1].onclick!;
+  mod.renderSearchOverlay(overlay, 'private.internal');
+  const stale = web();
+  mod.renderSearchOverlay(overlay, 'public query');
+  stale();
+  assert.deepEqual(requests, []);
+  web()();
+  assert.deepEqual(requests, ['public query']);
+  mod.renderSearchOverlay(overlay, '10.0.0.7');
+  assert.deepEqual(requests, ['public query']);
+});
+
+test('most recently visited live pane wins, ended and JumpServer sessions are excluded', () => {
+  let active = 'a', remember: any, lookup: any, attempt: any;
+  const tab = { id: 't', paneNumbers: new Map([['pa', 1], ['pb', 2]]), focusedPaneId: 'pa' };
+  const terminals = new Map(['a', 'b', 'jump', 'gone'].map(id => [id, { transport: { connected: true }, ended: id === 'gone' }]));
+  const tabs = {
+    tabs: [tab], getActiveSessionId: () => active, subscribe(cb: any) { remember = cb; },
+    locateSession: (id: string) => ({ tab, paneId: 'p' + id }), activate() {},
+  };
+  const mod = load('connection-navigation', {
+    './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' },
+      sshConfigMap: new Map([...terminals.keys()].map(k => [k, config])), jumpServerConfigMap: new Map([['jump', {}]]) },
+    './home-dashboard-left': { setSessionLookup(a: any, b: any) { lookup = a; attempt = b; } },
+    './tabs': { TabManager: tabs }, './terminal': { TerminalRegistry: { get: (id: string) => terminals.get(id) } },
+    './split-pane': { getAllLeaves: () => [1, 2] }, './connection-identity': identity, './ssh-failure': failure,
+    './view-manager': { activateTab() {} }, './tab-renderer': { renderTabs() {} },
+  }, { addEventListener() {} });
+  mod.installConnectionNavigation();
+  remember(); active = 'b'; remember();
+  const sessions = lookup(config);
+  assert.deepEqual(sessions.map((s: any) => s.id), ['b', 'a']);
+  sessions[0].focus();
+  assert.equal(tab.focusedPaneId, 'pb');
+  terminals.get('a')!.ended = true;
+  sessions[1].focus();
+  assert.equal(tab.focusedPaneId, 'pb');
+  failure.connecting.set(tab as any, config);
+  assert.equal(attempt(config).status, 'connecting');
+});
+
+test('a failed background tab survives and retry reuses its tab without retaining secrets', async () => {
+  const tab = { id: 't', splitRoot: { type: 'leaf', sessionId: 'pending-t' }, status: 'connecting' };
+  let visible = false, created = 0, attachments = 0, activated = 0;
+  const hide = { hideAll() {} };
+  const mod = load('ssh-handler', {
+    './tabs': { TabManager: { tabs: [tab], addPendingTab() { created++; return tab; }, notify() {} } },
+    './session-manager': { isVisibleTab: () => visible, attachRemoteSession() { attachments++; return true; } },
+    './terminal': { TerminalRegistry: hide }, './drawer': { DrawerManager: hide }, './ai-capsule': { AICapsuleManager: hide },
+    './split-pane': { SplitPaneManager: { destroy() {} } }, './status-bar': { StatusBar: { setConnection() {} } },
+    './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' } },
+    './ssh-failure': failure, './ai-diagnosis': diagnosis, './themes': { loadSettings: () => ({}) },
+    './view-manager': { activateTab() { activated++; }, setViewMode() {}, hideHomeView() {}, hideGalleryView() {} },
+    './session-actions': { ensureMeTermReady: async () => true },
+    './server-info-panel': { ServerInfoPanel: { syncToActiveSession() {} } },
+    './overlays': { showSSHConnectingPlaceholder() {}, removeSSHConnectingPlaceholder() {} },
+    './tab-renderer': { renderTabs() {} }, './ssh': { consumeLastAuthMethodUsed() {}, addConnection() {}, addRecentConnection() {} },
+    './ssh-saved-session': { createSSHSessionForConfig: async () => {
+      if (!visible) throw new Error('timeout secret-value');
+      return 'session';
+    } },
+  }, { getElementById: () => new El() });
+  await mod.handleSSHConnect({ ...config, passphrase: 'secret-value' });
+  const failed = failure.failures.get(tab as any)!;
+  assert.match(failed.reason, /timed out/);
+  assert.doesNotMatch(JSON.stringify(failed), /secret-value/);
+  assert.equal(activated, 0);
+  visible = true;
+  await mod.handleSSHConnect(config, tab);
+  assert.equal(created, 1);
+  assert.equal(attachments, 1);
+  assert.equal(failure.failures.has(tab as any), false);
+});
+
+test('AI sends only the approved failure category preview without tools, credentials or addresses', () => {
+  const tab: any = { id: 'failed' };
+  const panel = new El();
+  const raw = 'timeout on admin@web.internal private-error-output';
+  failure.failures.set(tab, { target: config, reason: failure.failureReason(raw, true), details: raw });
+  const calls: any[] = [];
+  const mod = load('ssh-failure-panel', {
+    './i18n': { getLanguage: () => 'zh', t: (key: string) => key },
+    './ssh-failure': failure, './session-manager': { isVisibleTab: () => true },
+    './status-bar': { StatusBar: { setError() {} } }, './themes': { loadSettings: () => ({ aiMaxTokens: 2048 }) },
+    './ai-provider': {
+      resolveActiveModel: () => ({ entry: {}, model: 'test' }),
+      createProvider: () => ({ chat(messages: any, cb: any, _: unknown, tools: unknown) {
+        calls.push({ messages, tools });
+        cb.onComplete('分析结果');
+      } }),
+    },
+  });
+  assert.equal(mod.renderSSHFailure(tab, panel), true);
+  const card = panel.children[0].children[0];
+  const [, , , actions, diagnosisPanel] = card.children;
+  actions.children[2].onclick!();
+  assert.equal(calls.length, 0);
+  const [, preview, send, answer] = diagnosisPanel.children;
+  send.onclick!();
+  assert.deepEqual(calls, [{ messages: [{ role: 'user', content: preview.textContent }], tools: undefined }]);
+  assert.match(preview.textContent, /超时/);
+  assert.doesNotMatch(JSON.stringify(calls), /web.internal|admin|private-error-output/);
+  assert.equal(answer.textContent, '分析结果');
+});
+
+test('normal activation switches, Shift forces a new connection and old lists recheck live state', () => {
+  const opened: string[] = [];
+  const mod = load('home-dashboard-left', {
+    './ssh': { getSSHConnectHandler: () => () => opened.push('new') },
+  });
+  const item = { type: 'ssh', raw: config };
+  let live = true;
+  mod.setSessionLookup(() => live ? [{ focus: () => opened.push('switch') }] : [], () => undefined);
+  mod.handleConnectionClick(item);
+  mod.handleConnectionClick(item, undefined, true);
+  live = false;
+  mod.handleConnectionClick(item);
+  assert.deepEqual(opened, ['switch', 'new', 'new']);
+});

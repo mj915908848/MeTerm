@@ -91,7 +91,7 @@ function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
     mod: null as any,
     body,
     terminal,
-    clicked: [] as any[],
+    clicked: [] as any[], forceNew: false,
     edited: [] as any[],
     newActions: [] as string[],
     homeShown: 0,
@@ -109,7 +109,7 @@ function boot(opts: { pinned?: string[]; recent?: string[] } = {}) {
       collectAllConnections: () => items,
       filterConnections: (list: any[], q: string) => list.filter((i) => i.name.includes(q) || i.detail.includes(q)),
       escapeHtml: (s: string) => s,
-      handleConnectionClick: (item: any) => { h.clicked.push(item); },
+      handleConnectionClick: (item: any, _: unknown, forceNew = false) => { h.forceNew = forceNew; h.clicked.push(item); },
       editConnection: (item: any) => {
         assert.equal(h.mod.isQuickSwitcherOpen(), false, 'the switcher closes before the dialog opens');
         h.edited.push(item);
@@ -276,4 +276,12 @@ test('the docked connections list and the standalone window are gone', () => {
   assert.equal(existsSync(new URL('../src/connections-drawer.ts', import.meta.url)), false);
   assert.equal(existsSync(new URL('../src/connections-window.ts', import.meta.url)), false);
   assert.ok(!read('src/main.ts').includes("'connections'"), 'no ?window=connections route');
+});
+
+test('Shift+Enter requests an independent session', () => {
+  const h = boot();
+  h.mod.toggleQuickSwitcher();
+  key(h, 'Enter', { shiftKey: true });
+  assert.equal(h.clicked.length, 1);
+  assert.equal(h.forceNew, true);
 });

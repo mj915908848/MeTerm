@@ -76,7 +76,7 @@ const ITEMS = [
   { type: 'ssh', key: 'ssh:db-01', name: 'db-01', detail: 'dba@10.0.3.30:22', raw: { ...SSH_A, name: 'db-01' } },
 ];
 
-function boot(options: { confirm?: boolean } = {}) {
+function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
   const h = {
     renderCalls: [] as any[],
     connected: [] as string[],
@@ -90,7 +90,7 @@ function boot(options: { confirm?: boolean } = {}) {
   };
   const mocks: Record<string, any> = {
     './i18n': { t: (key: string) => key },
-    './app-state': { settings: { language: 'zh' } },
+    './app-state': { supportsConnectionWorkflow: options.desktop, settings: { language: 'zh' } },
     './overlay-scrollbar': { createOverlayScrollbar: () => {} },
     './home-side': { renderSidebarList: (_l: El, _h: El, query: string, deps: any) => { h.renderCalls.push({ query, deps }); } },
     './home-dashboard-left': {
@@ -278,4 +278,18 @@ test('"+" → new SSH connection opens an empty form in the right pane, and savi
   assert.equal(h.forms[0].prefill, undefined);
   h.forms[0].onSaved({ name: 'web-01' });
   assert.equal(deps(h).getSelectedKey(), 'ssh:web-01');
+});
+
+test('desktop selection opens host details without connecting or discarding an active form', async () => {
+  const { h } = boot({ desktop: true });
+  deps(h).onRowClick(ITEMS[0], plain, visible);
+  assert.equal(findAll(detail(h), 'hcm-facts').length, 1);
+  assert.ok(buttonIn(detail(h), '主机备忘与 AI 记忆'));
+  assert.deepEqual(h.connected, []);
+  deps(h).onEdit(ITEMS[0]);
+  await flush();
+  h.forms[0].dirty = true;
+  deps(h).onRowClick(ITEMS[1], plain, visible);
+  assert.equal(findAll(detail(h), 'ssh-form-embedded').length, 1);
+  assert.equal(h.forms[0].prefill, SSH_A);
 });

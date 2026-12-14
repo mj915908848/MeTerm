@@ -1321,6 +1321,7 @@ function closeSSHModal(): void {
 export function showSSHModal(
   prefill?: SSHConnectionConfig,
   onSaved?: (config: SSHConnectionConfig) => void,
+  connectHere?: SSHConnectHandler,
 ): void {
   closeSSHModal();
 
@@ -1335,8 +1336,9 @@ export function showSSHModal(
   header.innerHTML = `<h3>${t('sshNewConnection')}</h3>`;
 
   const formEl = createConnectionForm(prefill, (config) => {
-    if (onConnectHandler) {
-      onConnectHandler(config);
+    const connect = connectHere ?? onConnectHandler;
+    if (connect) {
+      connect(config);
       closeSSHModal();
     }
   }, onSaved);

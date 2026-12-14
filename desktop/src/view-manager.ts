@@ -35,6 +35,7 @@ import {
   type ViewMode,
   sshConfigMap, sessionProgressMap, jumpServerConfigMap,
 } from './app-state';
+import { renderSSHFailure } from './ssh-failure-panel';
 
 // ── DOM elements (lazily cached) ──
 
@@ -102,8 +103,10 @@ export async function activateTab(tabId: string): Promise<void> {
 
   // If session is still pending (SSH connecting), show placeholder
   if (leaves.length === 1 && leaves[0].sessionId.startsWith('pending-')) {
-    const sshCfg = sshConfigMap.get(leaves[0].sessionId);
-    // Try to find config from sshConfigMap by any means
+    if (renderSSHFailure(tab, terminalPanelEl)) {
+      _renderToolbarActions();
+      return;
+    }
     if (tab.status === 'connecting') {
       const placeholder = document.createElement('div');
       placeholder.id = 'ssh-connecting-placeholder';
