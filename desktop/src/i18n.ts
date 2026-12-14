@@ -799,6 +799,15 @@ export interface Translations {
   snippetPaletteHint: string;
   snippetPaletteHintMac: string;
   wsTitle: string;
+  wsFromHosts: string;
+  wsLayout: string;
+  wsSeparate: string;
+  wsPairs: string;
+  wsGrid: string;
+  wsOpenNow: string;
+  wsSaveLayout: string;
+  wsHostsHint: string;
+  wsSshOnly: string;
   wsClose: string;
   wsName: string;
   wsHint: string;
@@ -1647,6 +1656,15 @@ const translations: Record<Language, Translations> = {
     snippetPaletteHint: 'Enter send · Alt+Enter insert without running · Esc close',
     snippetPaletteHintMac: 'Enter send · ⌥Enter insert without running · Esc close',
     wsTitle: 'Workspaces',
+    wsFromHosts: 'SSH workspace',
+    wsLayout: 'Layout',
+    wsSeparate: 'Separate tabs',
+    wsPairs: 'Side by side · 2 per tab',
+    wsGrid: 'Grid · 4 per tab',
+    wsOpenNow: 'Open now',
+    wsSaveLayout: 'Save workspace',
+    wsHostsHint: 'Open new sessions now or save this layout for later. Existing tabs stay open.',
+    wsSshOnly: 'Select only SSH connections (up to 64).',
     wsClose: 'Close',
     wsName: 'Workspace name',
     wsHint: 'Save tabs and split layouts in this window. Opening a workspace adds new tabs and keeps existing sessions.',
@@ -2493,6 +2511,15 @@ const translations: Record<Language, Translations> = {
     snippetPaletteHint: 'Enter 发送 · Alt+Enter 只插入不执行 · Esc 关闭',
     snippetPaletteHintMac: 'Enter 发送 · ⌥Enter 只插入不执行 · Esc 关闭',
     wsTitle: '工作区',
+    wsFromHosts: 'SSH 工作区',
+    wsLayout: '布局',
+    wsSeparate: '独立标签',
+    wsPairs: '左右分屏 · 每页 2 台',
+    wsGrid: '网格分屏 · 每页 4 台',
+    wsOpenNow: '立即打开',
+    wsSaveLayout: '保存工作区',
+    wsHostsHint: '可直接新建会话，也可命名保存布局，已有标签会保留。',
+    wsSshOnly: '请仅选择 SSH 连接，最多 64 台。',
     wsClose: '关闭',
     wsName: '工作区名称',
     wsHint: '保存当前窗口的标签和分屏布局。打开工作区会新建标签，保留已有会话。',

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  captureLayout, decodeWorkspace, directoryCommand, prepareTab, targets, validDirectory,
+  captureLayout, workspaceFromHosts, decodeWorkspace, directoryCommand, prepareTab, targets, validDirectory,
   type Layout, type Target,
 } from '../src/workspace-model.ts';
 
@@ -77,4 +77,41 @@ test('mount failure releases every newly created session exactly once', async ()
   }, () => { throw new Error('mount'); }, id => released.push(id)), /mount/);
   assert.equal(ids.length, 3);
   assert.deepEqual(released, ids);
+});
+
+const hosts = Array.from({ length: 65 }, (_, i) => ({
+  name: 'node-' + i, host: 'server', username: 'admin', port: 22 + i,
+  password: 'secret', privateKey: 'secret', proxyPassword: 'secret', cwd: '/secret',
+}));
+
+test('host layouts keep selection order and one focused pane per tab, even on partial pages', () => {
+  for (const [mode, perTab] of [['tabs', 1], ['pairs', 2], ['grid', 4]] as const) {
+    for (const size of [2, 3, 4, 5, 7, 64]) {
+      const selected = hosts.slice(0, size);
+      const item = workspaceFromHosts('  fleet  ', selected, mode)!;
+      assert.equal(item.name, 'fleet');
+      assert.equal(item.active, 0);
+      assert.equal(item.tabs.length, Math.ceil(size / perTab));
+      assert.deepEqual(item.tabs.flatMap(targets), selected.map(({ name, host, username, port }) =>
+        ({ kind: 'ssh', name, host, username, port, cwd: '' })));
+      assert.doesNotMatch(JSON.stringify(item), /secret/);
+      for (let tab of item.tabs) {
+        while (tab.type === 'branch') tab = tab.children[0];
+        assert.equal(tab.focused, true);
+      }
+    }
+  }
+});
+
+test('grid places two left/right pairs above one another', () => {
+  const grid = workspaceFromHosts('fleet', hosts.slice(0, 4), 'grid')!.tabs[0];
+  assert.ok(grid.type === 'branch' && grid.direction === 'vertical');
+  assert.ok(grid.children.every(row => row.type === 'branch' && row.direction === 'horizontal'));
+});
+
+test('host workspace rejects empty, oversized or invalid selections as a unit', () => {
+  assert.equal(workspaceFromHosts('fleet', [], 'tabs'), null);
+  assert.equal(workspaceFromHosts('fleet', hosts, 'grid'), null);
+  assert.equal(workspaceFromHosts('fleet', [hosts[0], { ...hosts[1], port: 0 }], 'pairs'), null);
+  assert.equal(workspaceFromHosts('  ', hosts.slice(0, 2), 'pairs'), null);
 });

@@ -24,6 +24,20 @@
   user-select: none;
 }
 
+.hcm-workspace {
+  flex: none;
+  margin: 8px 10px;
+  padding: 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--fill-hover);
+  font: inherit;
+  cursor: pointer;
+}
+.hcm-workspace:hover:not(:disabled) { border-color: currentColor; }
+.hcm-workspace:disabled { color: var(--text-secondary); cursor: default; }
+
 .hcm-toolbar {
   flex-shrink: 0;
   display: flex;

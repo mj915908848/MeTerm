@@ -171,6 +171,12 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
   createOverlayScrollbar({ viewport: list, container: list });
   left.appendChild(list);
 
+  const workspaceBtn = document.createElement('button');
+  workspaceBtn.type = 'button';
+  workspaceBtn.className = 'hcm-workspace';
+  workspaceBtn.hidden = true;
+  if (supportsConnectionWorkflow) left.appendChild(workspaceBtn);
+
   // ── Right pane: whatever is selected ──
   const right = document.createElement('div');
   right.className = 'hcm-detail-pane';
@@ -195,10 +201,32 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
     handleConnectionClick(item, undefined, forceNew);
   };
 
+  const selectedHosts = () => {
+    const byKey = new Map(items().map(item => [item.key, item]));
+    return picked.flatMap(key => {
+      const item = byKey.get(key);
+      if (item?.type !== 'ssh') return [];
+      const { name, host, port, username } = item.raw as SSHConnectionConfig;
+      return [{ name, host, port, username }];
+    });
+  };
+  const updateWorkspaceButton = () => {
+    workspaceBtn.hidden = !supportsConnectionWorkflow || picked.length < 2;
+    if (workspaceBtn.hidden) return;
+    workspaceBtn.disabled = picked.length > 64 || selectedHosts().length !== picked.length;
+    workspaceBtn.textContent = workspaceBtn.disabled ? t('wsSshOnly') : t('wsFromHosts') + ' · ' + picked.length;
+  };
+  workspaceBtn.onclick = async () => {
+    const hosts = selectedHosts();
+    if (hosts.length < 2 || hosts.length !== picked.length) return;
+    (await import('./workspaces')).openHostWorkspace(hosts);
+  };
+
   /** Keep the clicked DOM node mounted so native double-click still fires. */
   const select = (keys: string[], nextAnchor: string | null): void => {
     picked = keys;
     anchor = nextAnchor;
+    updateWorkspaceButton();
     if (!supportsConnectionWorkflow) { renderList(); return; }
     for (const row of list.querySelectorAll<HTMLElement>('.home-side-row[data-key]')) {
       const selected = keys.includes(row.dataset.key!);
@@ -277,6 +305,7 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
       },
     });
     list.scrollTop = scrollTop;
+    updateWorkspaceButton();
   };
 
   // ── Right pane renderers ──
