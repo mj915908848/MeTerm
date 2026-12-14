@@ -183,6 +183,8 @@ export function createDashboardHomeView(): HTMLDivElement {
   });
 
   searchInput.addEventListener('input', () => {
+    // Drop the old web tab immediately, including during debounce.
+    hideSearchOverlay(overlay);
     search.search(searchInput.value.trim());
   });
 

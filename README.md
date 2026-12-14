@@ -88,6 +88,9 @@
 - 多标签页，拖拽排序，拖出标签创建新窗口
 - 分屏布局（水平/竖直分割，各分屏独立会话）
 - 快速切换连接（macOS 用 Cmd+Shift+O，Windows 用 Ctrl+Shift+O）
+- Windows 和 macOS 上，单击首页左侧 SSH 连接查看详情、主机备忘与 AI 记忆。双击或按 Enter 优先切换到当前窗口最近使用的匹配窗格，按住 Shift 可新建会话。快速切换器也支持 Shift+Enter。
+- 用空格组合筛选条件，例如 `group:生产 user:admin status:connected`。还支持 `status:connecting` 和 `status:failed`。首页搜索仅在主动选择「网络搜索」时将当前查询发给 SearXNG。
+- SSH 连接失败时可在失败标签中查看详情、编辑或重试。可选的 AI 诊断会先预览通用故障描述，确认后只发送预览文本。
 
 **终端增强：**
 

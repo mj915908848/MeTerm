@@ -18,7 +18,7 @@
  * the list is the way back to it.
  */
 import { t } from './i18n';
-import { settings } from './app-state';
+import { settings, supportsConnectionWorkflow } from './app-state';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import { renderSidebarList } from './home-side';
 import {
@@ -65,8 +65,7 @@ let draft: { prefill?: SSHConnectionConfig } | null = null;
 /** The shown SSH connection is open in its form rather than its read-only view. */
 let editing = false;
 /**
- * The connection the right pane shows. It is separate from the selection: a
- * click only highlights a row, and the pane changes on "edit", "new" or "back".
+ * Detail selection stays independent while editing and during multi-selection.
  */
 let shown: string | null = null;
 
@@ -126,6 +125,7 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
   searchInput.id = 'hcm-search';
   searchInput.placeholder = L('筛选连接…', 'Filter connections…');
   searchInput.setAttribute('aria-label', searchInput.placeholder);
+  if (supportsConnectionWorkflow) searchInput.title = 'group:  ·  user:  ·  status:connected  ·  status:failed';
   searchWrap.appendChild(searchInput);
   // New connection / new group live behind one "+" so the list starts higher.
   const addBtn = iconButton(icon('plus'), L('新建', 'New'), (el) => {
@@ -191,15 +191,24 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
   const items = (): ConnectionItem[] => collectAllConnections();
   const itemFor = (key: string): ConnectionItem | undefined => items().find((i) => i.key === key);
 
-  const connect = (item: ConnectionItem): void => {
-    handleConnectionClick(item);
+  const connect = (item: ConnectionItem, forceNew = false): void => {
+    handleConnectionClick(item, undefined, forceNew);
   };
 
-  /** Change which rows are highlighted. The right pane stays as it is. */
+  /** Keep the clicked DOM node mounted so native double-click still fires. */
   const select = (keys: string[], nextAnchor: string | null): void => {
     picked = keys;
     anchor = nextAnchor;
-    renderList();
+    if (!supportsConnectionWorkflow) { renderList(); return; }
+    for (const row of list.querySelectorAll<HTMLElement>('.home-side-row[data-key]')) {
+      const selected = keys.includes(row.dataset.key!);
+      row.classList.toggle('selected', selected && keys.length === 1);
+      row.classList.toggle('hsr-picked', selected && keys.length > 1);
+    }
+    if (!form && !draft && !editing && keys.length === 1 && shown !== keys[0]) {
+      shown = keys[0];
+      renderDetail();
+    }
   };
 
   /**
@@ -256,8 +265,7 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
       },
       onRowClick: (item, mods, visibleKeys) => {
         const outcome = resolveRowClick(visibleKeys, { selection: picked, anchor }, item.key, mods);
-        // A plain click only highlights the row: it never connects on this page,
-        // and the right pane keeps what it shows.
+        // Selection never opens a session or discards a form.
         select(outcome.connect ? [item.key] : outcome.selection, outcome.anchor);
         return false;
       },
@@ -361,7 +369,8 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
     }
 
     body.appendChild(header(item.name, address, [
-      button(t('sshConnectBtn'), () => connect(item), 'primary'),
+      button(item.sessions?.length ? L('切换会话', 'Switch session') : t('sshConnectBtn'), () => connect(item), 'primary'),
+      ...(item.sessions?.length ? [button(L('新会话', 'New session'), () => connect(item, true))] : []),
       button(t('homeEditConnection'), () => { void setEditing(true); }),
       iconButton(MORE_ICON, L('更多', 'More'), (el) => {
         showActionMenu(el, [
@@ -387,6 +396,20 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
     }
     facts.add(L('最近使用', 'Last used'), lastUsedLabel(config));
     body.appendChild(facts.el);
+    if (supportsConnectionWorkflow) {
+      const actions = document.createElement('div');
+      actions.className = 'hcm-session-actions';
+      const sessions = item.sessions ?? [];
+      actions.appendChild(tip(sessions.length ? L('已连接', 'Connected') : L('当前窗口无活动会话', 'No active session in this window')));
+      if (item.attempt) actions.appendChild(button(item.attempt.label, item.attempt.focus));
+      for (const session of sessions) actions.appendChild(button(session.label, session.focus));
+      body.appendChild(actions);
+      const notes = button(L('主机备忘与 AI 记忆', 'Host notes and AI memory'), () => {
+        void import('./connection-memory-dialog').then(m => m.openConnectionMemory(config));
+      });
+      body.appendChild(notes);
+      body.appendChild(tip(L('同一主机和端口的不同账号共用备忘。', 'Accounts on the same host and port share notes.')));
+    }
   };
 
   const tip = (text: string): HTMLElement => {
@@ -492,6 +515,16 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
 
   searchInput.addEventListener('input', renderList);
   searchInput.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (supportsConnectionWorkflow && e.key === 'Enter') {
+      const keys = visibleRowKeys();
+      if (!searchInput.value.trim() || !keys.length) return;
+      e.preventDefault();
+      if (keys.length > 1) { list.focus(); select([keys[0]], keys[0]); return; }
+      const match = itemFor(keys[0]);
+      if (match) connect(match, e.shiftKey);
+      return;
+    }
     if (e.key === 'Escape') { searchInput.value = ''; renderList(); }
     if (e.key === 'ArrowDown') { e.preventDefault(); list.focus(); moveCursor(1); }
   });
@@ -509,12 +542,13 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
     root.querySelector<HTMLElement>(`.hcm-list-pane .home-side-row[data-key="${CSS.escape(next)}"]`)?.scrollIntoView({ block: 'nearest' });
   };
   list.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.target !== list) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       moveCursor(e.key === 'ArrowDown' ? 1 : -1);
     } else if (e.key === 'Enter' && picked.length === 1) {
       const item = itemFor(picked[0]);
-      if (item) { e.preventDefault(); connect(item); }
+      if (item && visibleRowKeys().includes(item.key)) { e.preventDefault(); connect(item, e.shiftKey); }
     } else if (e.key === 'Escape' && picked.length > 0) {
       select([], null);
     }

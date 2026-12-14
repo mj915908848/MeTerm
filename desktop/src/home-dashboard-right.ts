@@ -49,7 +49,6 @@ function normalizeExternalWebUrl(value: string): string | null {
 
 export function renderSearchOverlay(overlay: HTMLElement, query: string): void {
   if (!query) {
-    resetCache();
     hideSearchOverlay(overlay);
     return;
   }
@@ -73,6 +72,7 @@ export function renderSearchOverlay(overlay: HTMLElement, query: string): void {
 }
 
 export function hideSearchOverlay(overlay: HTMLElement): void {
+  resetCache();
   overlay.style.display = 'none';
   overlay.innerHTML = '';
 }
@@ -80,6 +80,7 @@ export function hideSearchOverlay(overlay: HTMLElement): void {
 // ─── Internal ───
 
 function resetCache(): void {
+  currentRequestId++;
   cachedQuery = '';
   cachedConnResults = [];
   cachedTldrCards = null;
@@ -101,14 +102,13 @@ function startSearch(query: string, overlay: HTMLElement): void {
   cachedConnResults = filterConnections(collectAllConnections(), query);
   connCurrentPage = 1;
 
-  // 2. SearXNG (async, fetch first server page)
+  // Web lookup requires selecting the web tab for this exact query.
   if (settings.searxngEnabled && settings.searxngUrl) {
     cachedSearXNGLoaded = false;
     searxngAllResults = [];
     searxngServerPage = 1;
     searxngServerHasMore = true;
     webCurrentPage = 1;
-    fetchNextSearXNGBatch(query, reqId, overlay);
   } else {
     cachedSearXNGLoaded = true;
   }
@@ -136,8 +136,6 @@ function startSearch(query: string, overlay: HTMLElement): void {
   // Auto-select tab
   if (cachedConnResults.length > 0) {
     activeTab = 'connections';
-  } else if (settings.searxngEnabled && settings.searxngUrl) {
-    activeTab = 'web';
   } else if (settings.tldrEnabled) {
     activeTab = 'tldr';
   } else {
@@ -152,8 +150,8 @@ function fetchNextSearXNGBatch(query: string, reqId: number, overlay: HTMLElemen
   const page = searxngServerPage;
 
   searchSearXNG(query, page).then(paged => {
-    searxngFetching = false;
     if (reqId !== currentRequestId) return;
+    searxngFetching = false;
 
     if (paged.results.length > 0) {
       searxngAllResults = searxngAllResults.concat(paged.results);
@@ -210,8 +208,13 @@ function renderTabbedView(overlay: HTMLElement): void {
       btn.appendChild(badge);
     }
 
+    const renderedId = currentRequestId;
     btn.onclick = () => {
+      if (renderedId !== currentRequestId) return;
       activeTab = tab.key;
+      if (tab.key === 'web' && cachedQuery && !cachedSearXNGLoaded) {
+        fetchNextSearXNGBatch(cachedQuery, currentRequestId, overlay);
+      }
       renderTabbedView(overlay);
     };
     tabBar.appendChild(btn);
@@ -413,7 +416,8 @@ function createConnectionResultRow(item: ConnectionItem): HTMLDivElement {
   row.className = 'home-search-overlay-row';
   const iconName = item.type === 'ssh' ? 'ssh' : item.type === 'jumpserver' ? 'jumpserver' : 'terminal';
   row.innerHTML = `<span class="home-search-overlay-row-icon">${icon(iconName)}</span><span class="home-search-overlay-row-name">${escapeHtml(item.name)}</span><span class="home-search-overlay-row-detail">${escapeHtml(item.detail)}</span>`;
-  row.onclick = () => handleConnectionClick(item);
+  if (item.sessions?.length) row.append(document.createTextNode(' · ' + t('connected')));
+  row.onclick = e => handleConnectionClick(item, undefined, e.shiftKey);
   return row;
 }
 

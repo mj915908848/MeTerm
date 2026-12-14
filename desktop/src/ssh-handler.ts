@@ -5,7 +5,9 @@
  */
 
 import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
-import { TabManager } from './tabs';
+import { TabManager, type Tab } from './tabs';
+import { failedTarget, failures, failureReason, connecting } from './ssh-failure';
+import { redactEvidence } from './ai-diagnosis';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
@@ -25,10 +27,10 @@ import { loadSettings } from './themes';
 import { ServerInfoPanel } from './server-info-panel';
 import { message } from '@tauri-apps/plugin-dialog';
 import {
-  port, authToken,
+  port, authToken, supportsConnectionWorkflow, settings,
 } from './app-state';
 
-export async function handleSSHConnect(config: SSHConnectionConfig): Promise<void> {
+export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: Tab): Promise<void> {
   // If skipShellHook not explicitly set (e.g. JumpServer), use settings toggle.
   // Default OFF on Windows due to ConPTY/WebView2 freeze issue.
   if (config.skipShellHook === undefined) {
@@ -38,10 +40,19 @@ export async function handleSSHConnect(config: SSHConnectionConfig): Promise<voi
   const ready = await ensureMeTermReady();
   if (!ready) return;
 
+  if (retryTab && (!TabManager.tabs.includes(retryTab) || !isVisibleTab(retryTab.id) || !failures.has(retryTab))) return;
   let sshTabId = '';
   try {
     // Create tab immediately with placeholder — don't wait for SSH connection
-    const tab = TabManager.addPendingTab('ssh', `${config.name || config.host} (SSH)`);
+    const tab = retryTab ?? TabManager.addPendingTab('ssh', `${config.name || config.host} (SSH)`);
+    if (retryTab) {
+      failures.delete(tab);
+      tab.status = 'connecting';
+      tab.title = (config.name || config.host) + ' (SSH)';
+      removeSSHConnectingPlaceholder();
+      TabManager.notify();
+    }
+    if (supportsConnectionWorkflow && !config.multiplexSftp) connecting.set(tab, failedTarget(config));
     sshTabId = tab.id;
     const placeholderSessionId = `pending-${sshTabId}`;
     StatusBar.setConnection('connecting', `${config.username}@${config.host}`);
@@ -83,6 +94,7 @@ export async function handleSSHConnect(config: SSHConnectionConfig): Promise<voi
       console.warn('[ssh] Connection established but credentials were not saved:', error);
     }
 
+    connecting.delete(tab);
     if (!attachRemoteSession(sshTabId, placeholderSessionId, sessionId, config)) return;
     if (isVisibleTab(sshTabId)) {
       await activateTab(sshTabId);
@@ -114,6 +126,26 @@ export async function handleSSHConnect(config: SSHConnectionConfig): Promise<voi
         // Retry with new password
         return handleSSHConnect({ ...config, password: newPassword });
       }
+    }
+
+    const failed = TabManager.tabs.find(t => t.id === sshTabId);
+    if (supportsConnectionWorkflow && failed?.splitRoot.type === 'leaf'
+      && failed.splitRoot.sessionId === 'pending-' + sshTabId && !config.multiplexSftp
+      && !/cancelled by user|canceled by user|用户取消/i.test(errStr)) {
+      connecting.delete(failed);
+      let details = errStr;
+      for (const secret of [config.password, config.passphrase, config.proxyPassword, config.privateKey]) {
+        if (secret) details = details.split(secret).join('[redacted]');
+      }
+      failures.set(failed, {
+        target: failedTarget(config), reason: failureReason(errStr, settings.language === 'zh'),
+        details: redactEvidence(details).slice(0, 2400),
+      });
+      failed.status = 'disconnected';
+      failed.title = '⚠ ' + (config.name || config.host) + ' (SSH)';
+      TabManager.notify();
+      if (isVisibleTab(failed.id)) await activateTab(failed.id);
+      return;
     }
 
     // A background connection must not remove another tab's placeholder.
