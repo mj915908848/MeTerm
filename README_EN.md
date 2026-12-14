@@ -61,6 +61,12 @@ Each workspace supports up to 64 panes. Layouts, directories and connection iden
 - **SSH** uses saved connections. Directory restore is off by default. Enable the shell hook and select the directory option in the workspace panel to let MeTerm try `cd` at the first Bash or Zsh prompt.
 - **JumpServer** checks the asset and account again and may ask you to sign in.
 
+### Batch commands
+
+On Windows or macOS, select 2–64 saved SSH connections on the home page and choose **Batch commands**. Each connection uses its most recently visited matching pane in the current window. Connect first with the shell hook enabled and leave the prompt idle. Disconnected, busy and duplicate targets are marked as not sent.
+
+Enter one non-interactive command and review the accounts, hosts, panes and directories before confirming. Up to four commands run at once. Review results by host and confirm individual retries for nonzero exit codes. Check the terminal after a timeout or input prompt. Stopping pending work or closing the panel does not terminate commands already sent. Keep passwords and tokens out of commands.
+
 ### Review command results
 
 Open command history below the terminal to filter by host or outcome and search commands and directories. In the current pane, copy the last output, rerun a single-line command or draft an AI question about a failure. **Review the draft before sending** as it may include the last 4,000 characters of output.

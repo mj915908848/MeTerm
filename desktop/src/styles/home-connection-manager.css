@@ -35,6 +35,7 @@
   font: inherit;
   cursor: pointer;
 }
+.hcm-batch { margin-top: 0; }
 .hcm-workspace:hover:not(:disabled) { border-color: currentColor; }
 .hcm-workspace:disabled { color: var(--text-secondary); cursor: default; }
 

@@ -781,6 +781,7 @@ export interface WaitResult {
 
 /** Configuration for the hybrid wait loop. */
 interface WaitOptions {
+  captureLimit?: number;
   /** Hard deadline in seconds. */
   timeoutSec: number;
   /** Silence threshold before the detector fires (ms). */
@@ -1002,6 +1003,9 @@ function runWaitLoop(
         return;
       }
       outputBuffer += data;
+      if (options.captureLimit && outputBuffer.length > options.captureLimit) {
+        outputBuffer = '…\n' + outputBuffer.slice(-options.captureLimit);
+      }
       hadAnyOutput = true;
       lastOutputTime = Date.now();
     });
@@ -1049,6 +1053,7 @@ export async function executeAgentCommand(
   shellType: string,
   timeoutSec: number,
   signal?: { aborted: boolean },
+  beforeSend?: () => void,
 ): Promise<{
   output: string;
   exitCode: number;
@@ -1073,7 +1078,9 @@ export async function executeAgentCommand(
       ? { timeoutSec, detectAfterSilenceMs: 1_500, giveUpAfterSilenceMs: 30_000 }
       : { timeoutSec, detectAfterSilenceMs: 1_500, giveUpAfterSilenceMs: 5_000 };
 
-    const resultPromise = runWaitLoop(sessionId, waitOpts, signal);
+    // Batch targets must still be the approved, idle pane after waiting for the lock.
+    beforeSend?.();
+    const resultPromise = runWaitLoop(sessionId, beforeSend ? { ...waitOpts, captureLimit: 65536 } : waitOpts, signal);
     TerminalRegistry.sendAgentCommand(sessionId, ` ${cmd}`, shellType);
     const result = await resultPromise;
 

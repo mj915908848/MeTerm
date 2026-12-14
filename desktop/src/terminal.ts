@@ -1022,6 +1022,7 @@ class TerminalRegistryClass {
       if (!other || other.ended || id === sessionId) continue;
       other._hasUserInput = true;
       other.shellState.lastUserInputAt = Date.now();
+      other.shellState.promptOpen = false;
       this.trackSubmission(other, data);
       sendToTerminal(other, encoded);
     }

@@ -45,3 +45,20 @@
 .ws-hosts form { flex-wrap: wrap; }
 .ws-hosts form input:not([type=checkbox]) { flex-basis: 140px; }
 .ws-dialog.ws-hosts article small { white-space: normal; overflow-wrap: anywhere; }
+
+.batch-dialog { width: min(720px, 90vw); }
+.batch-dialog textarea, .batch-dialog pre {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text-primary);
+  font: 13px/1.5 monospace;
+}
+.batch-dialog textarea { border: 1px solid var(--border-subtle); resize: vertical; }
+.batch-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.ws-dialog.batch-dialog article strong { white-space: normal; overflow-wrap: anywhere; }
+.batch-dialog [data-state=success] small { color: var(--status-connected-text); }
+.batch-dialog :is([data-state=failed], [data-state=unknown]) small { color: var(--status-disconnected-text); }
+.batch-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
