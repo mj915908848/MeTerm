@@ -37,6 +37,7 @@ async function saveWorkspace(workspace: Workspace): Promise<boolean> {
   const key = workspacePrefix + workspace.name;
   if (localStorage.getItem(key) !== null && !await confirm(t('wsReplace') + ' “' + workspace.name + '”')) return false;
   localStorage.setItem(key, JSON.stringify(workspace));
+  document.dispatchEvent(new Event('workspaces-changed'));
   return true;
 }
 
@@ -106,7 +107,11 @@ export function openWorkspaces(): void {
       }
       row.append(button(t('wsDelete'), async () => {
         if (!await confirm(t('wsConfirmDelete') + ' “' + name.textContent + '”', { kind: 'warning' })) return;
-        try { localStorage.removeItem(key); render(); } catch (error) { report(error); }
+        try {
+          localStorage.removeItem(key);
+          document.dispatchEvent(new Event('workspaces-changed'));
+          render();
+        } catch (error) { report(error); }
       }));
       list.append(row);
     }

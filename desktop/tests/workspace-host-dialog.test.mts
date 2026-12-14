@@ -12,6 +12,7 @@ function boot() {
   const storage = new Map<string, string>();
   const opened: model.Workspace[] = [];
   const document = {
+    dispatchEvent() {},
     querySelector: () => null,
     body: { append() {} },
     createElement(tag: string) {

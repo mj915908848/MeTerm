@@ -142,23 +142,35 @@ function smallIconButton(cls: string, svg: string, label: string, onClick: () =>
  * they only render while the start content is attached. Either section with
  * nothing in it stays empty, and `:empty` takes it out of the column.
  */
-export function renderStartLists(query: string = ''): void {
-  renderFavorites(query);
-  renderRecentList(query);
+export function renderStartLists(query: string = '', items = collectAllConnections()): void {
+  renderFavorites(query, items);
+  renderRecentList(query, items);
 }
 
-function renderFavorites(query: string): void {
+function showSessionState(container: HTMLElement, item: ConnectionItem): void {
+  if (!supportsConnectionWorkflow || item.type !== 'ssh') return;
+  const state = document.createElement('span');
+  const online = !!item.sessions?.length;
+  state.className = 'home-session-state ' + (online ? 'online' : item.attempt?.status ?? '');
+  const zh = settings.language === 'zh';
+  state.textContent = online ? (zh ? '已连接' : 'Connected') : item.attempt?.label ?? (zh ? '未连接' : 'Not connected');
+  container.appendChild(state);
+}
+
+function renderFavorites(query: string, connections: ConnectionItem[]): void {
   const section = document.getElementById('home-favorites');
   if (!section) return;
   section.innerHTML = '';
   const map = loadGroupMap();
-  const items = filterConnections(collectAllConnections().filter((i) => isPinned(i.key)), query);
+  const items = filterConnections(connections.filter((i) => isPinned(i.key)), query);
   if (items.length === 0) return;
 
-  const title = document.createElement('div');
-  title.className = 'home-dash-section-title';
-  title.textContent = settings?.language === 'zh' ? '收藏' : 'Favorites';
-  section.appendChild(title);
+  if (!supportsConnectionWorkflow) {
+    const title = document.createElement('div');
+    title.className = 'home-dash-section-title';
+    title.textContent = settings?.language === 'zh' ? '收藏' : 'Favorites';
+    section.appendChild(title);
+  }
 
   const grid = document.createElement('div');
   grid.className = 'home-fav-grid';
@@ -171,6 +183,7 @@ function renderFavorites(query: string): void {
       + `<span class="home-fav-name">${escapeHtml(item.name)}</span>`
       + `<span class="home-fav-group">${escapeHtml(group)}</span></div>`
       + `<div class="home-fav-detail">${escapeHtml(item.detail)}</div>`;
+    showSessionState(card, item);
     card.appendChild(smallIconButton('home-start-edit', EDIT_SVG, t('homeEditConnection'), () => editFromStart(item)));
     // Click connects straight away, like the recent rows below.
     card.onclick = e => handleConnectionClick(item, card, e?.shiftKey);
@@ -179,12 +192,12 @@ function renderFavorites(query: string): void {
   section.appendChild(grid);
 }
 
-function renderRecentList(query: string): void {
+function renderRecentList(query: string, connections = collectAllConnections()): void {
   const section = document.getElementById('home-recent-activity');
   if (!section) return;
   section.innerHTML = '';
 
-  const saved = new Map(collectAllConnections().map((i) => [i.key, i]));
+  const saved = new Map(connections.map((i) => [i.key, i]));
   const recentItems: ConnectionItem[] = [];
   for (const c of loadRecentConnections()) {
     recentItems.push({
@@ -200,10 +213,12 @@ function renderRecentList(query: string): void {
   const items = filterConnections(recentItems, query);
   if (items.length === 0) return;
 
-  const title = document.createElement('div');
-  title.className = 'home-dash-section-title';
-  title.textContent = t('homeRecentActivity');
-  section.appendChild(title);
+  if (!supportsConnectionWorkflow) {
+    const title = document.createElement('div');
+    title.className = 'home-dash-section-title';
+    title.textContent = t('homeRecentActivity');
+    section.appendChild(title);
+  }
 
   const list = document.createElement('div');
   list.className = 'home-recent-list';
@@ -218,6 +233,7 @@ function renderRecentList(query: string): void {
 
     const actions = document.createElement('span');
     actions.className = 'home-recent-actions';
+    showSessionState(row, item);
     // Only a connection that is still saved can be edited; a recent entry may
     // outlive it.
     const savedItem = saved.get(item.key);

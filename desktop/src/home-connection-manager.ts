@@ -106,7 +106,7 @@ function iconButton(svg: string, label: string, onClick: (el: HTMLButtonElement)
   return b;
 }
 
-export function createConnectionManager(startContent: HTMLElement): HTMLElement {
+export function createConnectionManager(startContent: HTMLElement, refreshOverview?: () => void): HTMLElement {
   const root = document.createElement('div');
   root.className = 'hcm';
 
@@ -535,17 +535,22 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
     if (key === shownKey && form) return;
     shownKey = key;
     form = null;
+    const item = shown ? itemFor(shown) : undefined;
+    if (!draft && !item && refreshOverview && startContent.parentElement === right) {
+      refreshOverview();
+      return;
+    }
     right.replaceChildren();
     right.scrollTop = 0;
 
-    const item = shown ? itemFor(shown) : undefined;
     const atHome = !draft && !item;
     homeNav.classList.toggle('active', atHome);
     homeNav.setAttribute('aria-current', atHome ? 'page' : 'false');
     if (atHome) {
       right.appendChild(startContent);
       // The start lists render by id, so they can only be refreshed while attached.
-      renderStartLists('');
+      if (refreshOverview) refreshOverview();
+      else renderStartLists('');
       return;
     }
 

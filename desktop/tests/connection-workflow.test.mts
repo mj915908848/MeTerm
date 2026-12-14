@@ -89,17 +89,21 @@ test('most recently visited live pane wins, ended and JumpServer sessions are ex
       sshConfigMap: new Map([...terminals.keys()].map(k => [k, config])), jumpServerConfigMap: new Map([['jump', {}]]) },
     './home-dashboard-left': { setSessionLookup(a: any, b: any) { lookup = a; attempt = b; } },
     './tabs': { TabManager: tabs }, './terminal': { TerminalRegistry: { get: (id: string) => terminals.get(id) } },
-    './split-pane': { getAllLeaves: () => [1, 2] }, './connection-identity': identity, './ssh-failure': failure,
+    './split-pane': { getAllLeaves: () => ['a', 'b', 'gone'].map(sessionId => ({ sessionId })) }, './connection-identity': identity, './ssh-failure': failure,
     './view-manager': { activateTab() {} }, './tab-renderer': { renderTabs() {} },
   }, { addEventListener() {} });
   mod.installConnectionNavigation();
   remember(); active = 'b'; remember();
+  const live = mod.liveDashboardPanes();
+  assert.deepEqual(live.map((p: any) => p.label), ['Tab 1 · Pane 1', 'Tab 1 · Pane 2']);
   const sessions = lookup(config);
   assert.deepEqual(sessions.map((s: any) => s.id), ['b', 'a']);
   sessions[0].focus();
   assert.equal(tab.focusedPaneId, 'pb');
   terminals.get('a')!.ended = true;
   sessions[1].focus();
+  live[0].focus();
+  assert.equal(mod.liveDashboardPanes().length, 1);
   assert.equal(tab.focusedPaneId, 'pb');
   failure.connecting.set(tab as any, config);
   assert.equal(attempt(config).status, 'connecting');

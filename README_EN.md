@@ -49,6 +49,10 @@
 | Insert or run a snippet | `⌘⇧S` | `Ctrl+Shift+S` |
 | Toggle synchronized input | `⌘⇧I` | `Ctrl+Shift+I` |
 
+### Home dashboard
+
+Home counts saved connections, live panes in this window and valid workspaces. Select a live session to focus its pane. SSH status in favorites and recent connections uses existing sessions without probing hosts. Select a workspace to restore its layout without changing directories. Each section remembers whether it was collapsed.
+
 ### Global search
 
 Select **Search all** above the home connection list or the magnifier in the terminal toolbar. Search hosts, addresses, groups, workspaces and settings. Use ↑↓ to select, Enter to open and Esc to clear or close. For hosts, Shift+Enter starts another session and ⌘E or Ctrl+E edits the connection. Choose **Filter connection list** on the home page to keep matching hosts for multi-selection. Click × to clear the filter.
