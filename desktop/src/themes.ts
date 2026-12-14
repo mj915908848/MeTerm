@@ -511,6 +511,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   commandSnippets: [],
 };
 
+export function defaultPreference<K extends keyof AppSettings>(key: K): AppSettings[K] {
+  return DEFAULT_SETTINGS[key];
+}
+
 export function loadSettings(): AppSettings {
   try {
     const stored = localStorage.getItem(SETTINGS_KEY);

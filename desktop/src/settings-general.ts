@@ -1,3 +1,4 @@
+import { registerSelect } from './settings-catalog';
 import { AppSettings, ColorScheme, getEffectiveTheme, getThemesForType, loadSettings, type ThemeType } from './themes';
 import { getAvailableLanguages, t, setLanguage } from './i18n';
 import { invoke } from '@tauri-apps/api/core';
@@ -77,6 +78,7 @@ export function createGeneralPages(
       getThemesForType(type).map(([k, theme]) => ({ value: k, label: theme.name, selected: k === current[key] })),
     );
     section.appendChild(select.el);
+    registerSelect(key, select);
     select.onchange = () => {
       const patch: Partial<AppSettings> = { [key]: select.value };
       update({ ...patch, theme: getEffectiveTheme({ ...loadSettings(), ...patch }) });
@@ -86,6 +88,7 @@ export function createGeneralPages(
   const darkThemeSection = terminalThemeRow('terminalThemeDark', 'dark', t('terminalThemeDark'), t('terminalThemeDarkHint'));
   const lightThemeSection = terminalThemeRow('terminalThemeLight', 'light', t('terminalThemeLight'), t('terminalThemeLightHint'));
 
+  registerSelect('colorScheme', colorSchemeSelect);
   colorSchemeSelect.onchange = () => {
     update({ colorScheme: colorSchemeSelect.value as ColorScheme });
   };
@@ -231,6 +234,7 @@ export function createGeneralPages(
       .map((f) => ({ value: f.key, label: f.displayName, selected: f.key === current.fontFamily })),
   );
   fontFamilySection.appendChild(fontFamilySelect.el);
+  registerSelect('fontFamily', fontFamilySelect);
   fontFamilySelect.onchange = () => {
     current.fontFamily = fontFamilySelect.value;
     updateFontToggles();
@@ -248,6 +252,7 @@ export function createGeneralPages(
       .map((f) => ({ value: f.key, label: f.displayName, selected: f.key === current.uiFontFamily })),
   ]);
   uiFontSection.appendChild(uiFontSelect.el);
+  registerSelect('uiFontFamily', uiFontSelect);
   uiFontSelect.onchange = () => {
     current.uiFontFamily = uiFontSelect.value;
     update({ uiFontFamily: uiFontSelect.value });
@@ -269,6 +274,7 @@ export function createGeneralPages(
   ];
   const cjkFontSelect = createSettingsSelect(cjkOptions);
   cjkFontSection.appendChild(cjkFontSelect.el);
+  registerSelect('cjkFontFamily', cjkFontSelect);
   cjkFontSelect.onchange = () => {
     update({ cjkFontFamily: cjkFontSelect.value });
   };
@@ -288,6 +294,7 @@ export function createGeneralPages(
     { value: '700', label: 'Bold (700)', selected: curWeight === 700 },
   ]);
   fontWeightSection.appendChild(fontWeightSelect.el);
+  registerSelect('fontWeight', fontWeightSelect);
   fontWeightSelect.onchange = () => { update({ fontWeight: Number(fontWeightSelect.value) }); };
 
   // --- Font Options (Nerd Font / Ligatures) ---
@@ -322,6 +329,7 @@ export function createGeneralPages(
     { value: 'iso-8859-1', label: 'ISO-8859-1', selected: current.encoding === 'iso-8859-1' },
   ]);
   encodingSection.appendChild(encodingSelect.el);
+  registerSelect('encoding', encodingSelect);
   encodingSelect.onchange = () => {
     update({ encoding: encodingSelect.value });
   };
@@ -348,7 +356,9 @@ export function createGeneralPages(
     }
   }).catch(() => { /* shells unavailable */ });
 
+  registerSelect('defaultShell', shellSelect);
   shellSelect.onchange = () => {
+    current.defaultShell = shellSelect.value;
     update({ defaultShell: shellSelect.value });
   };
   hint(shellSection, t('defaultShellHint'));
@@ -417,6 +427,7 @@ export function createGeneralPages(
     { value: 'sidebar', label: t('fileManagerPositionSidebar'), selected: current.fileManagerMode === 'sidebar' },
   ]);
   fmModeSection.appendChild(fmModeSelect.el);
+  registerSelect('fileManagerMode', fmModeSelect);
   fmModeSelect.onchange = () => {
     const fileManagerMode = fmModeSelect.value as 'drawer' | 'sidebar';
     update({ fileManagerMode });
@@ -434,6 +445,7 @@ export function createGeneralPages(
     { value: 'system', label: t('ctxMenuSystemDefault'), selected: current.fileOpenPreference === 'system' },
   ]);
   fileOpenSection.appendChild(fileOpenSelect.el);
+  registerSelect('fileOpenPreference', fileOpenSelect);
   fileOpenSelect.onchange = () => update({ fileOpenPreference: fileOpenSelect.value as AppSettings['fileOpenPreference'] });
   hint(fileOpenSection, t('fileOpenPreferenceHint'));
 
@@ -459,6 +471,7 @@ export function createGeneralPages(
   rateSection.appendChild(rateSelect.el);
   rateSection.classList.add('settings-row-sub');
   hint(rateSection, t('previewRefreshRateHint'));
+  registerSelect('previewRefreshRate', rateSelect);
   rateSelect.onchange = () => {
     const previewRefreshRate = parseInt(rateSelect.value, 10);
     update({ previewRefreshRate });
@@ -483,6 +496,7 @@ export function createGeneralPages(
   ]);
   titleSelect.el.setAttribute('aria-label', t('sshTabTitleMode'));
   titleSection.appendChild(titleSelect.el);
+  registerSelect('sshTabTitleMode', titleSelect);
   titleSelect.onchange = () => update({ sshTabTitleMode: titleSelect.value as AppSettings['sshTabTitleMode'] });
   hint(titleSection, t('sshTabTitleHint'));
 

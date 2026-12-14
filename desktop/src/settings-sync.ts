@@ -1,3 +1,4 @@
+import { preferences } from './settings-catalog.ts';
 import type { AppSettings } from './themes';
 
 /**
@@ -18,20 +19,10 @@ export const LIVE_APPEARANCE_KEYS: ReadonlySet<string> = new Set([
  * must not rebuild the panel under the user.
  */
 export const SETTINGS_PANEL_KEYS: ReadonlySet<string> = new Set([
-  'theme', 'terminalThemeDark', 'terminalThemeLight', 'colorScheme', 'opacity', 'fontSize', 'fontFamily', 'uiFontFamily', 'cjkFontFamily',
-  'enableNerdFont', 'enableLigatures', 'fontWeight', 'fontSharpness', 'encoding',
-  'enableThumbnail', 'previewRefreshRate', 'language', 'sshTabTitleMode',
-  'autoOpenAiOnConnect', 'autoRestoreAiHistoryOnConnect', 'rememberWindowSize',
-  'fileManagerFontSize', 'fileManagerMode', 'rememberDrawerLayout', 'backgroundImage', 'backgroundImageStrength',
-  'enableTerminalNotifications', 'defaultShell', 'aiBarOpacity', 'aiMaxTokens',
-  'aiTemperature', 'aiContextLines', 'aiHistoryBudgetTokens', 'aiEnableThinking',
-  'aiThinkingBudget', 'aiAgentTrustLevel', 'aiAgentMaxIterations', 'aiPermissionMode',
-  'aiSaveChatHistory', 'aiChatHistoryLimit',
-  'searxngUrl', 'searxngUsername', 'searxngEnabled', 'fileLinkSkipConfirm',
-  'enableVibrancy', 'tldrEnabled', 'cmdCompletionEnabled', 'shellHookInjection',
-  'autoNewSession', 'fileOpenPreference',
-  'terminalScrollback', 'terminalCursorStyle', 'terminalCursorBlink', 'copyOnSelect', 'terminalRightClick',
-  'macOptionIsMeta', 'commandSnippets',
+  ...Object.keys(preferences),
+  'theme', 'language', 'backgroundImage', 'commandSnippets',
+  'aiProviders', 'aiAgentTrustLevel', 'aiPermissionMode', 'aiPermissionRules',
+  'searxngUrl', 'searxngUsername',
 ]);
 
 /** Top-level keys whose values differ between two settings snapshots. */

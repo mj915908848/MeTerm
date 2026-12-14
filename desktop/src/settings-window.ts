@@ -124,11 +124,13 @@ export function initSettingsWindow(): void {
   function renderPanel(): void {
     // Keep the user's place when the panel is rebuilt for an outside change.
     const activeTab = container.querySelector<HTMLElement>('.settings-nav-item.active')?.dataset.tab;
+    const previousTab = activeTab ?? container.querySelector<HTMLElement>('.settings-panel')?.dataset.tab;
+    const query = container.querySelector<HTMLInputElement>('.settings-discovery .settings-search')?.value;
     const scrollTop = container.querySelector<HTMLElement>('.settings-content')?.scrollTop ?? 0;
     container.innerHTML = '';
     const panel = createSettingsPanel({
       settings,
-      initialTab: activeTab ?? urlTab,
+      initialTab: previousTab ?? urlTab,
       onSettingsChange: (newSettings) => {
         settings = newSettings;
         applyTheme(settings);
@@ -154,11 +156,25 @@ export function initSettingsWindow(): void {
       },
     });
     container.appendChild(panel);
+    const search = panel.querySelector<HTMLInputElement>('.settings-search');
+    if (query && search) {
+      search.value = query;
+      search.dispatchEvent(new Event('input'));
+    }
     const content = panel.querySelector<HTMLElement>('.settings-content');
     if (content) content.scrollTop = scrollTop;
   }
 
   renderPanel();
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
+      || event.key.toLowerCase() !== 'f' || document.querySelector('dialog[open]')) return;
+    const search = container.querySelector<HTMLInputElement>('.settings-discovery .settings-search');
+    if (!search) return;
+    event.preventDefault();
+    search.focus();
+    search.select();
+  }, true);
 
   // Follow changes made elsewhere (e.g. Cmd/Ctrl +/- font size in the main
   // window). This window's own broadcasts arrive here too and find nothing new.
