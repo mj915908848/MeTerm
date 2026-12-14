@@ -171,3 +171,9 @@ export function uncertainToolNotice(tool: string): string {
     ? `${tool} 的执行结果未知，已停止后续操作。请先检查实际状态，再决定是否重试。`
     : `Stopped because the outcome of ${tool} is unknown. Check the actual state before retrying.`;
 }
+
+export function diagnosisBlockedNotice(): string {
+  return getLanguage() === 'zh'
+    ? '诊断期间只能申请检索同主机历史，已拦截其他工具调用。'
+    : 'Diagnosis only permits reviewed host history searches. Other tool calls were blocked.';
+}

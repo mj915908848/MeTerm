@@ -1,3 +1,4 @@
+import { diagnosisRequest, DIAGNOSIS_LIMIT, redactEvidence } from './ai-diagnosis';
 import { getLanguage } from './i18n';
 import { isMacPlatform, isWindowsPlatform } from './app-state';
 import { examples, expandSkill, loadSkills, MAX_BODY, MAX_NAME, MAX_VALUE, parameters, saveSkills, type Skill } from './ai-skills';
@@ -5,7 +6,7 @@ import './styles/ai-skills.css';
 
 export const supportsSkills = isMacPlatform || isWindowsPlatform;
 
-type Destination = { label: string; send: (prompt: string) => boolean };
+type Destination = { diagnosis?: () => string; label: string; send: (prompt: string) => boolean };
 
 export function openSkills(destination?: Destination): void {
   if (!supportsSkills || document.querySelector('dialog[open]')) return;
@@ -82,6 +83,46 @@ export function openSkills(destination?: Destination): void {
     name.focus();
   };
 
+  function diagnose(back: number, read: () => string) {
+    if (!destination) return;
+    status.textContent = '';
+    const instructions = document.createElement('small');
+    instructions.textContent = text(
+      '可编辑下方故障信息，请手动检查并移除敏感内容。本轮不自动附加终端输出，不执行命令或读写文件。仍使用当前对话、已启用的偏好和主机备忘，历史片段需另行确认。',
+      'Review the editable evidence and remove secrets. No automatic terminal output, commands or file access this turn. The current chat, enabled preferences and host notes still apply. History excerpts require separate approval.');
+    const evidence = document.createElement('textarea');
+    evidence.rows = 6;
+    evidence.maxLength = DIAGNOSIS_LIMIT;
+    evidence.spellcheck = false;
+    evidence.setAttribute('aria-label', text('故障信息', 'Failure evidence'));
+    evidence.placeholder = text('请粘贴错误信息。', 'Paste the error here.');
+    evidence.value = read();
+    if (!evidence.value) instructions.textContent = text('未找到可用的失败命令，请手动粘贴。', 'No tracked failure. Paste an error manually. ') + instructions.textContent;
+    const caption = document.createElement('small');
+    caption.textContent = text('发送预览', 'Message preview');
+    const preview = document.createElement('pre');
+    const footer = document.createElement('footer');
+    const target = document.createElement('span');
+    target.textContent = destination.label;
+    const send = button(text('发送诊断', 'Send diagnosis'), () => {
+      if (send.disabled) return;
+      const prompt = diagnosisRequest(evidence.value, zh);
+      if (prompt !== preview.textContent) { refresh(); return; }
+      if (destination.send(prompt)) dialog.close();
+      else status.textContent = text('请核对目标主机、窗格、当前任务和待发送附件。', 'Check the host, pane, current task and queued attachments.');
+    }, true);
+    const refresh = () => {
+      status.textContent = '';
+      send.disabled = !redactEvidence(evidence.value) || evidence.value.length > DIAGNOSIS_LIMIT;
+      preview.textContent = send.disabled ? '' : diagnosisRequest(evidence.value, zh);
+    };
+    evidence.oninput = refresh;
+    refresh();
+    footer.append(target, button(text('返回', 'Back'), () => view(back)), send);
+    panel.replaceChildren(instructions, evidence, caption, preview, footer);
+    evidence.focus();
+  }
+
   function view(index: number) {
     status.textContent = '';
     const items = [...data.items, ...samples];
@@ -115,6 +156,9 @@ export function openSkills(destination?: Destination): void {
       controls.append(remove);
     }
     panel.replaceChildren(controls);
+    const read = destination?.diagnosis;
+    if (read) panel.append(button(text('故障诊断 · 查看最近失败命令或粘贴报错',
+      'Diagnose a failure · Review last failed command or paste error'), () => diagnose(index, read)));
     const preview = document.createElement('pre');
     const values = new Map<string, string>();
     const send = button(text('发送给 Agent', 'Send to Agent'), () => {

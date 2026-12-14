@@ -1,3 +1,4 @@
+import { DIAGNOSIS } from './ai-diagnosis';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { getLanguage } from './i18n';
 import type { AICapsuleInstance } from './ai-capsule-types';
@@ -46,7 +47,11 @@ export function showResume(instance: AICapsuleInstance, send: (text: string) => 
     button.disabled = true;
     try {
       const label = conversationHostLabel(target.host);
-      const prompt = zh
+      const diagnosing = run.turn.content.startsWith(DIAGNOSIS);
+      const prompt = diagnosing
+        ? (zh ? `在 ${label} 的窗格 ${target.paneNumber} 继续诊断？本轮仍只分析，不执行操作。`
+          : `Resume diagnosis on ${label}, pane ${target.paneNumber}? This turn remains analysis only.`)
+        : zh
         ? `在 ${label} 的窗格 ${target.paneNumber} 继续？请确认账号和工作目录。命令和写入操作将再次请求授权。`
         : `Resume on ${label}, pane ${target.paneNumber}? Check the account and working directory. Commands and writes will require approval.`;
       if (!await confirm(prompt, { kind: 'warning' })) return;
@@ -59,7 +64,8 @@ export function showResume(instance: AICapsuleInstance, send: (text: string) => 
       const request = zh
         ? '继续上次中断的任务。先检查当前环境、任务计划和已有结果，核实未确认的操作是否已经生效。跳过已完成的步骤，不要重放旧命令。无法判断时先询问我。'
         : 'Resume the interrupted task. Check the current environment, plan and recorded results first. Verify uncertain effects. Skip completed steps and do not replay old commands. Ask me if unsure.';
-      if (!send(request)) status.textContent = unavailable;
+      const resumeDiagnosis = DIAGNOSIS + '\n' + (zh ? '根据已提供的证据继续诊断。' : 'Continue diagnosis using the evidence already provided.');
+      if (!send(diagnosing ? resumeDiagnosis : request)) status.textContent = unavailable;
     } catch {
       status.textContent = unavailable;
     } finally {
