@@ -209,7 +209,9 @@ export function openQuickSwitcher(): void {
   input.autocomplete = 'off';
   const kbd = document.createElement('span');
   kbd.className = 'qs-kbd';
-  kbd.textContent = navigator.userAgent.includes('Mac') ? '⌘⇧O' : 'Ctrl+Shift+O';
+  kbd.textContent = navigator.userAgent.includes('Mac')
+    ? (supportsConnectionWorkflow ? '⌘⇧P' : '⌘⇧O')
+    : (supportsConnectionWorkflow ? 'Ctrl+Shift+P' : 'Ctrl+Shift+O');
   head.append(searchIcon, input, kbd);
   panel.appendChild(head);
 

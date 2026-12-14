@@ -12,7 +12,7 @@ import { activateTab, showHomeView, openSettings, connectionLabelFor } from './v
 import { createNewSession, doSplitPane } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
-  settings, setSettings, isHomeView, isWindowsPlatform, isMacPlatform,
+  settings, setSettings, isHomeView, supportsConnectionWorkflow,
 } from './app-state';
 import { showQuickHelp } from './tldr-card';
 import { toggleQuickSwitcher } from './quick-switcher';
@@ -53,20 +53,17 @@ export function setupKeyboardShortcuts(): void {
 
     const key = event.key.toLowerCase();
 
-    if ((isMacPlatform || isWindowsPlatform) && key === 'p' && event.shiftKey && !event.altKey) {
+    // Handle shifted navigation before the terminal guard. Keep plain Ctrl+P/O
+    // for the shell and preserve the connection switcher on legacy platforms.
+    if (event.shiftKey && !event.altKey && (key === 'o' || (supportsConnectionWorkflow && key === 'p'))) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      (await import('./workspaces')).openWorkspaces();
-      return;
-    }
-
-    // Connection quick switcher (Cmd/Ctrl+Shift+O). Before the Windows terminal-focus
-    // guard below because the shortcut is meant to work from the terminal. Plain Ctrl+O (no Shift) still reaches the terminal.
-    if (key === 'o' && event.shiftKey && !event.altKey) {
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      toggleQuickSwitcher();
+      if (event.repeat) return;
+      if (supportsConnectionWorkflow && key === 'o') {
+        (await import('./workspaces')).openWorkspaces();
+      } else {
+        toggleQuickSwitcher();
+      }
       return;
     }
 
@@ -174,7 +171,7 @@ export function setupKeyboardShortcuts(): void {
       return;
     }
 
-    if (key === 'k' && isHomeView && (isMacPlatform || isWindowsPlatform) && !event.altKey && !event.shiftKey) {
+    if (key === 'k' && isHomeView && supportsConnectionWorkflow && !event.altKey && !event.shiftKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
       toggleQuickSwitcher();

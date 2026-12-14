@@ -1,5 +1,5 @@
 /**
- * The connection quick switcher (⌘⇧O), opened and driven end to end.
+ * The connection quick switcher (⌘⇧P), opened and driven end to end.
  *
  * It replaced the connections list docked on the left, which repeated the home
  * page's grouped list. The switcher only finds a connection: favourites and
@@ -273,16 +273,49 @@ test('a click on the backdrop closes; a new tab or a tab switch closes too', () 
   assert.equal(h.tabListeners.length, 0, 'the subscription leaves with the switcher');
 });
 
-test('the toolbar button and ⌘⇧O / Ctrl+Shift+O open the switcher', () => {
+test('the toolbar button and ⌘⇧P / Ctrl+Shift+P open the switcher', () => {
   const toolbar = read('src/toolbar.ts');
   assert.ok(toolbar.includes('connBtn.onclick = () => { toggleQuickSwitcher(); };'));
-  const shortcuts = read('src/keyboard-shortcuts.ts');
-  assert.match(shortcuts, /key === 'o' && event\.shiftKey[\s\S]{0,200}toggleQuickSwitcher\(\)/);
-  assert.ok(
-    shortcuts.indexOf("key === 'o' && event.shiftKey") < shortcuts.indexOf('if (!isMac) {'),
-    'the shortcut must work while the terminal has focus on Windows',
-  );
 });
+
+for (const mac of [true, false]) {
+  test(`${mac ? 'macOS' : 'Windows'} shortcuts route Shift+P to search and Shift+O to workspaces`, async () => {
+    const calls: string[] = [];
+    const state = { supportsConnectionWorkflow: true, isHomeView: false };
+    const mocks: Record<string, unknown> = {
+      './app-state': state,
+      './quick-switcher': { toggleQuickSwitcher: () => calls.push('search') },
+      './workspaces': { openWorkspaces: () => calls.push('workspace') },
+      './tabs': { TabManager: { getActiveSessionId: () => 'session' } },
+      './terminal': { TerminalRegistry: { clearSession: () => calls.push('clear') } },
+    };
+    const code = ts.transpileModule(read('src/keyboard-shortcuts.ts'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 },
+    }).outputText;
+    const exports: any = {};
+    let keydown: (event: unknown) => Promise<void>;
+    vm.runInNewContext(code, {
+      exports, Element: El, navigator: { userAgent: mac ? 'Macintosh' : 'Windows' },
+      document: { addEventListener: (_: string, listener: typeof keydown) => { keydown = listener; } },
+      require: (id: string) => mocks[id] ?? {},
+    });
+    exports.setupKeyboardShortcuts();
+    const press = (key: string, shiftKey = false) => keydown({
+      key, shiftKey, metaKey: mac, ctrlKey: !mac,
+      target: { tagName: state.isHomeView ? 'BUTTON' : 'TEXTAREA' },
+      preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {},
+    });
+    await press('P', true);
+    await press('O', true);
+    await press('p');
+    await press('o');
+    await press('k');
+    assert.deepEqual(calls, mac ? ['search', 'workspace', 'clear'] : ['search', 'workspace']);
+    state.isHomeView = true;
+    await press('k');
+    assert.equal(calls.at(-1), 'search');
+  });
+}
 
 test('the docked connections list and the standalone window are gone', () => {
   assert.equal(existsSync(new URL('../src/connections-drawer.ts', import.meta.url)), false);

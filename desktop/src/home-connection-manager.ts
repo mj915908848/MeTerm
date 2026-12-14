@@ -146,7 +146,7 @@ export function createConnectionManager(startContent: HTMLElement): HTMLElement 
     clear.onclick = () => searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
     searchWrap.append(searchInput, clear);
   } else searchWrap.appendChild(searchInput);
-  if (supportsConnectionWorkflow) searchInput.title = t('globalSearch') + ' · ' + (isMacPlatform ? '⌘⇧O' : 'Ctrl+Shift+O');
+  if (supportsConnectionWorkflow) searchInput.title = t('globalSearch') + ' · ' + (isMacPlatform ? '⌘⇧P' : 'Ctrl+Shift+P');
   // New connection / new group live behind one "+" so the list starts higher.
   const addBtn = iconButton(icon('plus'), L('新建', 'New'), (el) => {
     showActionMenu(el, [

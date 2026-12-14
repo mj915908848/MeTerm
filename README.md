@@ -42,8 +42,9 @@
 
 | 操作 | macOS | Windows |
 |---|---|---|
-| 保存或打开工作区 | `⌘⇧P` | `Ctrl+Shift+P` |
-| 全局搜索 | `⌘⇧O` | `Ctrl+Shift+O` |
+| 全局搜索 | `⌘⇧P` | `Ctrl+Shift+P` |
+| 全局搜索（仅首页） | `⌘K` | `Ctrl+K` |
+| 保存或打开工作区 | `⌘⇧O` | `Ctrl+Shift+O` |
 | 搜索当前窗格 | `⌘F` | `Ctrl+Shift+F` |
 | 插入或执行命令片段 | `⌘⇧S` | `Ctrl+Shift+S` |
 | 开关分屏同步输入 | `⌘⇧I` | `Ctrl+Shift+I` |
@@ -107,7 +108,7 @@
 
 - 多标签页，拖拽排序，拖出标签创建新窗口
 - 分屏布局（水平/竖直分割，各分屏独立会话）
-- 全局搜索（macOS 用 Cmd+Shift+O，Windows 用 Ctrl+Shift+O）
+- 全局搜索（macOS 用 Cmd+Shift+P，Windows 用 Ctrl+Shift+P）
 - Windows 和 macOS 上，单击首页左侧 SSH 连接查看详情、主机备忘与 AI 记忆。双击或按 Enter 优先切换到当前窗口最近使用的匹配窗格，按住 Shift 可新建会话。快速切换器也支持 Shift+Enter。
 - 主机列表同时显示名称、账号和地址。编辑 SSH 连接时可直接选择密码或公钥认证，测试和保存前会检查主机、用户名及端口，启用代理时也会检查代理地址和端口。
 - 用空格组合筛选条件，例如 `group:生产 user:admin status:connected`。还支持 `status:connecting` 和 `status:failed`。全局搜索仅在主动选择「网络搜索」时将当前查询发给 SearXNG。
