@@ -108,10 +108,13 @@ for (const count of [1, 3]) test(`approval cancellation settles and pairs all ${
 test('settings panel saves only the current patch after another panel changes a field', () => {
   const fn = find('settings.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'update');
   let stored = { fontSize: 14, opacity: 1 }; const patches: any[] = [];
-  const update = new Function('updateSettings', 'onSettingsChange', compile(`let current; ${fn.getText()}`) + ';return update;')(
+  let refreshes = 0;
+  const update = new Function('updateSettings', 'onSettingsChange', 'discovery', compile(`let current; ${fn.getText()}`) + ';return update;')(
     (patch: any) => { patches.push(patch); stored = { ...stored, ...patch }; return stored; }, () => {},
+    { scheduleRefresh: () => { refreshes++; } },
   );
   update({ fontSize: 16 }); stored.fontSize = 20; update({ opacity: 0.5 });
+  assert.equal(refreshes, 2);
   assert.deepEqual(patches, [{ fontSize: 16 }, { opacity: 0.5 }]);
   assert.deepEqual(stored, { fontSize: 20, opacity: 0.5 });
 });

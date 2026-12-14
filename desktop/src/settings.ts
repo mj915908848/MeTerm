@@ -1,3 +1,5 @@
+import { isWindowsPlatform, isMacPlatform } from './app-state';
+import { setupSettingsDiscovery } from './settings-discovery';
 import { AppSettings, updateSettings } from './themes';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import { t } from './i18n';
@@ -18,6 +20,7 @@ const LEGACY_TABS: Record<string, string> = { general: 'appearance' };
 
 export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivElement {
   const { onSettingsChange, onLanguageChange } = options;
+  let discovery: ReturnType<typeof setupSettingsDiscovery> | undefined;
   let current = { ...options.settings };
 
   // Only the current edit may override freshly persisted values. Replaying all
@@ -32,6 +35,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
   function update(patch: Partial<AppSettings>): void {
     current = updateSettings(patch);
     onSettingsChange(current);
+    discovery?.scheduleRefresh();
   }
 
   const panel = document.createElement('div');
@@ -87,8 +91,14 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
   let activeKey = pages[0].key;
   function activateTab(key: string): void {
     activeKey = key;
-    if (search.value) { search.value = ''; applySearch(); }
-    navButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === key));
+    panel.dataset.tab = key;
+    if (discovery) {
+      search.value = '';
+      discovery.filter();
+    } else {
+      if (search.value) { search.value = ''; applySearch(); }
+      navButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === key));
+    }
     for (const page of pages) {
       const on = page.key === key;
       page.el.classList.toggle('active', on);
@@ -99,7 +109,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
 
   sidebar.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.settings-nav-item');
-    if (btn?.dataset.tab) activateTab(btn.dataset.tab);
+    if (btn?.dataset.tab && navButtons.includes(btn)) activateTab(btn.dataset.tab);
   });
 
   // Search filters the card rows of every page at once. About is not laid
@@ -130,13 +140,18 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
     noResults.hidden = !q || anyShown;
     contentWrapper.scrollTop = 0;
   }
-  search.addEventListener('input', applySearch);
-  search.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && search.value) { e.preventDefault(); search.value = ''; applySearch(); }
-  });
+  if (isWindowsPlatform || isMacPlatform) {
+    discovery = setupSettingsDiscovery(panel, pages, () => current, activateTab);
+  } else {
+    search.addEventListener('input', applySearch);
+    search.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && search.value) { e.preventDefault(); search.value = ''; applySearch(); }
+    });
+  }
 
   const wanted = options.initialTab ? (LEGACY_TABS[options.initialTab] ?? options.initialTab) : '';
-  activateTab(pages.some((p) => p.key === wanted) ? wanted : pages[0].key);
+  const shortcut = discovery && ['common', 'modified'].includes(wanted);
+  activateTab(shortcut || pages.some(p => p.key === wanted) ? wanted : pages[0].key);
 
   return panel;
 }

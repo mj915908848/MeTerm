@@ -64,6 +64,17 @@ export interface Translations {
   settingsGroupOnConnect: string;
   settingsSearchPlaceholder: string;
   settingsSearchNoResults: string;
+  settingsOn: string;
+  settingsOff: string;
+  settingsCommon: string;
+  settingsModified: string;
+  settingsChangedHint: string;
+  settingsUnchanged: string;
+  settingsResetCategory: string;
+  settingsConfirmReset: string;
+  settingsDefaultValue: string;
+  settingsReset: string;
+  settingsResultCount: string;
   opacity: string;
   enableVibrancy: string;
   fontSize: string;
@@ -918,6 +929,17 @@ const translations: Record<Language, Translations> = {
     settingsGroupOnConnect: 'After Connecting',
     settingsSearchPlaceholder: 'Search settings',
     settingsSearchNoResults: 'No matching settings',
+    settingsOn: 'On',
+    settingsOff: 'Off',
+    settingsCommon: 'Common',
+    settingsModified: 'Modified',
+    settingsChangedHint: 'Only resettable preferences appear here. Credentials, permission rules and memory are preserved.',
+    settingsUnchanged: 'All resettable preferences are at their defaults.',
+    settingsResetCategory: 'Reset category',
+    settingsConfirmReset: 'Restore defaults for these settings?',
+    settingsDefaultValue: 'Default {value}',
+    settingsReset: 'Reset',
+    settingsResultCount: 'Search results · {count}',
     opacity: 'Window Opacity',
     enableVibrancy: 'Background Blur',
     fontSize: 'Font Size',
@@ -1778,6 +1800,17 @@ const translations: Record<Language, Translations> = {
     settingsGroupOnConnect: '连接后',
     settingsSearchPlaceholder: '搜索设置',
     settingsSearchNoResults: '没有匹配的设置',
+    settingsOn: '开',
+    settingsOff: '关',
+    settingsCommon: '常用',
+    settingsModified: '已修改',
+    settingsChangedHint: '这里只显示可恢复的偏好设置。凭据、权限规则和记忆不会被重置。',
+    settingsUnchanged: '可恢复的设置均为默认值。',
+    settingsResetCategory: '恢复此分类',
+    settingsConfirmReset: '恢复以下设置的默认值？',
+    settingsDefaultValue: '默认 {value}',
+    settingsReset: '恢复默认',
+    settingsResultCount: '搜索结果 · {count}',
     opacity: '窗口透明度',
     enableVibrancy: '背景模糊',
     fontSize: '字体大小',
@@ -2612,6 +2645,16 @@ export function setLanguage(lang: Language): void {
 
 export function getLanguage(): Language {
   return currentLanguage;
+}
+
+/** Static labels only. Searching a setting should never index the user's field values. */
+export function translatedLabels(language: Language = currentLanguage): Map<string, string> {
+  const labels = new Map<string, string>();
+  for (const key of Object.keys(translations.en) as (keyof Translations)[]) {
+    const label = translations[language][key];
+    labels.set(label, [labels.get(label), translations.en[key], translations.zh[key]].join(' '));
+  }
+  return labels;
 }
 
 export function t(key: keyof Translations): string {

@@ -48,6 +48,12 @@
 | Insert or run a snippet | `⌘⇧S` | `Ctrl+Shift+S` |
 | Toggle synchronized input | `⌘⇧I` | `Ctrl+Shift+I` |
 
+### Find and reset settings
+
+In Settings on Windows or macOS, press Ctrl+F or ⌘F to search. Combine English and Chinese terms such as `AI 上下文` or `terminal font size`. Esc clears the search. Choose **Common** for frequent options or jump to a section on the Terminal and AI pages.
+
+**Modified** lists resettable preferences with their current and default values. Click a name to locate its control, reset one item, or review the list before resetting a category. Credentials, permission rules, host notes and command snippets are excluded.
+
 ### Save and reopen a workspace
 
 On Windows and macOS, Ctrl-click (⌘-click on Mac) saved SSH hosts on the home page, or Shift-click a range. Select at least two and choose **SSH workspace** below the list. Preview separate tabs, side-by-side pairs or a four-pane grid. Choose **Open now** to start sessions, or enter a name and save the layout without connecting.

@@ -1,3 +1,4 @@
+import { registerSelect } from './settings-catalog';
 import { openRunStats } from './ai-run-stats-dialog';
 import { AppSettings } from './themes';
 import { t, getLanguage } from './i18n';
@@ -454,6 +455,7 @@ function createReplyRows(
       selected: current.aiThinkingBudget === tier.value,
     })),
   );
+  registerSelect('aiThinkingBudget', thinkBudgetSel);
   thinkBudgetSel.onchange = () => update({ aiThinkingBudget: Number(thinkBudgetSel.value) });
   const thinkBudgetRow = settingRow(t('aiThinkingBudget'), thinkBudgetSel.el, t('aiThinkingBudgetHint'));
   thinkBudgetRow.classList.toggle('settings-row-disabled', !current.aiEnableThinking);
@@ -669,6 +671,7 @@ function createChatHistoryRows(
     selected: current.aiChatHistoryLimit === limit,
   })));
   limitSel.el.setAttribute('aria-label', t('aiChatHistoryLimit'));
+  registerSelect('aiChatHistoryLimit', limitSel);
   limitSel.onchange = () => update({ aiChatHistoryLimit: Number(limitSel.value) });
   const limitRow = settingRow(t('aiChatHistoryLimit'), limitSel.el, t('aiChatHistoryLimitHint'));
   limitRow.style.display = current.aiSaveChatHistory ? '' : 'none';
