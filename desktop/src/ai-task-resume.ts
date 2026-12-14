@@ -1,3 +1,4 @@
+import { toolOutcome } from './ai-tool-outcome.ts';
 import type { ConvEntry } from './ai-capsule-types';
 import type { AgentCallbacks } from './ai-agent';
 
@@ -16,7 +17,7 @@ export function interruptedRun(messages: readonly ConvEntry[]) {
       if (!entry.continuesTask) break;
     } else if (entry.type === 'tool_call' && entry.toolName !== 'todo_write') {
       count++;
-      if (entry.result == null || entry.isError || /^(?:\[pane: \d+\]\n)?Error\b|outcome unknown|timed out|interrupted/i.test(entry.result)) {
+      if (entry.result == null || entry.isError || toolOutcome(entry.toolName, entry.result).status !== 'success') {
         unverified++;
       }
     }

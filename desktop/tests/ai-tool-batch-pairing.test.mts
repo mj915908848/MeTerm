@@ -1,3 +1,4 @@
+import { modelToolText } from '../src/ai-tool-outcome.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -37,8 +38,8 @@ function drainResults(results: Array<{ callId: string; toolName: string; result:
   const agent = { messages: [] as Array<{ tool_call_id: string }>, abortController: {}, aborted };
   const callbacks = { onError: (error: Error) => errors.push(error), onToolResult: () => {}, onAborted: () => aborts++ };
   const drain = new Function('results', 'callbacks', 'MAX_CONSECUTIVE_ERRORS',
-    'isTerminalInterruption', 'evidence', 'resultLooksFailed', 'uncertainTool', 'uncertainToolNotice', `let consecutiveErrors = 0; let terminalInterrupted = false; let tooManyToolErrors = false; let iteration = 0; ${body}`);
-  drain.call(agent, results, callbacks, 3, () => false, new ExperienceEvidence(), resultLooksFailed, uncertainTool, (name: string) => name + " outcome unknown");
+    'isTerminalInterruption', 'evidence', 'resultLooksFailed', 'uncertainTool', 'uncertainToolNotice', 'modelToolText', `let consecutiveErrors = 0; let terminalInterrupted = false; let tooManyToolErrors = false; let iteration = 0; ${body}`);
+  drain.call(agent, results, callbacks, 3, () => false, new ExperienceEvidence(), resultLooksFailed, uncertainTool, (name: string) => name + " outcome unknown", modelToolText);
   return { agent, errors, aborts };
 }
 

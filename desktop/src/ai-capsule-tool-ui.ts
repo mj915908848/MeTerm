@@ -1,3 +1,4 @@
+import { toolOutcome } from './ai-tool-outcome';
 import { pendingTool } from './ai-task-resume';
 import { escapeHtml } from './status-bar';
 import { scrollChatToEnd } from './ai-chat-scroll';
@@ -170,9 +171,9 @@ export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): H
   const card = document.createElement('div');
   card.className = `ai-tool-card completed${msg.isError ? ' failed' : ''}`;
   card.dataset.tool = msg.toolName;
-  const status = msg.result !== null
-    ? (msg.isError ? statusIcon('error', 12) : statusIcon('success', 12))
-    : statusIcon('error', 12);
+  const state = msg.result === null || msg.isError ? 'failed' : toolOutcome(msg.toolName, msg.result).status;
+  const status = statusIcon(state === 'success' ? 'success'
+    : ['failed', 'timeout', 'cancelled'].includes(state) ? 'error' : 'warning', 12);
   const header = document.createElement('div');
   header.className = 'ai-tool-card-header clickable';
   // Phase 2 pane badge (restore path) — use the stored paneNumber so
@@ -717,10 +718,7 @@ export function updateToolResultCard(
   // (isError=false) but the content indicates a problem the user
   // should notice — CONFLICT (upload file already exists), cancelled,
   // stalled, etc. We show a warning icon instead of green success.
-  const isConflictOrWarning = !isError && (
-    result.startsWith('CONFLICT:') ||
-    result.includes('cancelled by user')
-  );
+  const isConflictOrWarning = !isError && toolOutcome(toolName, result).status !== 'success';
 
   // Cleanup transfer progress listener if this was an upload/download card.
   if ((card as any)._cleanupProgress) {

@@ -1,3 +1,4 @@
+import { toolOutcome } from './ai-tool-outcome.ts';
 // Evidence is scoped to one run. No transcripts, commands or outputs are
 // retained here. A model can propose a lesson, never commit it.
 export const EXPERIENCE_SETTING = 'meterm-ai-suggest-experience';
@@ -27,7 +28,7 @@ export class ExperienceEvidence {
       this.steps++;
     }
     this.verified = !failed && (command
-      ? /^(?:\[pane: \d+\]\n)?\[status: completed, (?:elapsed: [^\]\n]+, )?exit: 0\](?:\n|$)/.test(result)
+      ? toolOutcome(tool, result).exitCode === 0
       : tool === 'read_file' && !!result.trim());
   }
 

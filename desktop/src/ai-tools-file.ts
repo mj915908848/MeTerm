@@ -311,7 +311,8 @@ export function createWriteFileTool(): ToolHandler {
       if (!filePath) {
         return 'Error: write_file requires a non-empty "path" argument.';
       }
-      const content = typeof args.content === 'string' ? args.content : '';
+      if (typeof args.content !== 'string') return 'Error: write_file requires a string "content" argument.';
+      const content = args.content;
 
       // Size guard
       if (content.length > 100 * 1024) {
