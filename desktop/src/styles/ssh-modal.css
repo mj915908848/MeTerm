@@ -522,3 +522,20 @@ html.vibrancy-active .ssh-modal {
   from { opacity: 0; transform: scaleY(0.9) translateY(-6px); }
   to   { opacity: 1; transform: scaleY(1) translateY(0); }
 }
+
+.ssh-modal:has(.ssh-editor) {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.ssh-editor .ssh-auth-method {
+  width: 40%;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.ssh-editor .ssh-input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--status-disconnected-text);
+}
+.ssh-editor .ssh-form-status:empty { display: none; }
+.ssh-editor .ssh-form-status { overflow-wrap: anywhere; }
+.ssh-editor .ssh-form-actions { border-top: 1px solid var(--border-primary); }

@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import { homeDir, join as joinPath } from '@tauri-apps/api/path';
 import { t } from './i18n';
+import { supportsConnectionWorkflow } from './app-state';
 import { escapeHtml } from './status-bar';
 import { loadGroupOrder, sshKey, setConnectionGroup, removeConnectionGroup, getConnectionGroup } from './connection-groups';
 import {
@@ -668,7 +669,7 @@ function createConnectionForm(
   options: { embedded?: boolean } = {},
 ): HTMLDivElement {
   const form = document.createElement('div');
-  form.className = 'ssh-form';
+  form.className = supportsConnectionWorkflow ? 'ssh-form ssh-editor' : 'ssh-form';
 
   // Connection name
   const nameGroup = document.createElement('div');
@@ -726,7 +727,7 @@ function createConnectionForm(
   // Select all on focus so paste replaces the default value
   portInput.addEventListener('focus', () => portInput.select());
   // Filter non-digits and clamp to valid port range on input
-  portInput.addEventListener('input', () => {
+  if (!supportsConnectionWorkflow) portInput.addEventListener('input', () => {
     const digits = portInput.value.replace(/\D/g, '');
     const num = parseInt(digits, 10);
     if (!digits || isNaN(num)) {
@@ -738,7 +739,7 @@ function createConnectionForm(
     }
   });
   // Restore default on blur if empty
-  portInput.addEventListener('blur', () => {
+  if (!supportsConnectionWorkflow) portInput.addEventListener('blur', () => {
     const num = parseInt(portInput.value, 10);
     if (!portInput.value || isNaN(num) || num < 1) {
       portInput.value = '22';
@@ -776,7 +777,7 @@ function createConnectionForm(
   const credGroup = document.createElement('div');
   credGroup.className = 'ssh-form-group ssh-form-group-flex';
 
-  // Hidden select to store auth method value
+  // Shared authentication state for the desktop picker and legacy icon toggle.
   const authSelect = document.createElement('select');
   authSelect.id = 'ssh-authMethod';
   authSelect.style.display = 'none';
@@ -882,15 +883,28 @@ function createConnectionForm(
   credInputWrap.appendChild(keyInput);
   credInputWrap.appendChild(keyBrowseBtn);
   credInputWrap.appendChild(agentBadge);
-  credInputWrap.appendChild(authToggleBtn);
-  credInputWrap.appendChild(authSelect);
+  if (!supportsConnectionWorkflow) credInputWrap.append(authToggleBtn, authSelect);
 
   credGroup.appendChild(credLabel);
   credGroup.appendChild(credInputWrap);
 
   credRow.appendChild(userGroup);
-  credRow.appendChild(credGroup);
-  form.appendChild(credRow);
+  if (supportsConnectionWorkflow) {
+    const method = document.createElement('label');
+    method.className = 'ssh-form-group ssh-auth-method';
+    method.textContent = t('sshAuthMethod');
+    authSelect.style.display = '';
+    authSelect.className = 'ssh-select';
+    optPwd.textContent = t('sshAuthPassword');
+    optKey.textContent = t('sshAuthKey');
+    method.appendChild(authSelect);
+    credRow.appendChild(method);
+    credGroup.className = 'ssh-form-group';
+    form.append(credRow, credGroup);
+  } else {
+    credRow.appendChild(credGroup);
+    form.appendChild(credRow);
+  }
 
   // Selecting the desktop key ladder is a distinct broker capability. Keep it
   // explicit so an absent/lost inline PEM can never silently become agent use.
@@ -942,6 +956,7 @@ function createConnectionForm(
     syncKeySourceControls();
   };
   toggleAuth();
+  authSelect.addEventListener('change', toggleAuth);
 
   authToggleBtn.addEventListener('click', () => {
     authSelect.value = authSelect.value === 'password' ? 'key' : 'password';
@@ -952,7 +967,8 @@ function createConnectionForm(
   const statusMsg = document.createElement('div');
   statusMsg.className = 'ssh-form-status';
   statusMsg.id = 'ssh-form-status';
-  form.appendChild(statusMsg);
+  statusMsg.setAttribute('role', 'status');
+  if (!supportsConnectionWorkflow) form.appendChild(statusMsg);
 
   // ── Proxy settings (collapsible) ──
   const proxySection = document.createElement('details');
@@ -1016,7 +1032,7 @@ function createConnectionForm(
   proxyPortInput.value = prefill?.proxyPort ? String(prefill.proxyPort) : '';
   proxyPortInput.placeholder = '1080';
   proxyPortInput.addEventListener('focus', () => proxyPortInput.select());
-  proxyPortInput.addEventListener('input', () => {
+  if (!supportsConnectionWorkflow) proxyPortInput.addEventListener('input', () => {
     const digits = proxyPortInput.value.replace(/\D/g, '');
     const num = parseInt(digits, 10);
     if (!digits || isNaN(num)) { proxyPortInput.value = ''; }
@@ -1130,7 +1146,8 @@ function createConnectionForm(
   }
   groupRow.appendChild(groupLabel);
   groupRow.appendChild(groupSelect);
-  form.appendChild(groupRow);
+  if (supportsConnectionWorkflow) form.append(groupRow, proxySection, statusMsg);
+  else form.appendChild(groupRow);
 
   // Buttons row
   const btnRow = document.createElement('div');
@@ -1145,117 +1162,114 @@ function createConnectionForm(
     return testSSHConnectionForConfig(config, appState.port, appState.authToken);
   };
 
-  const preConnectTest = async (config: SSHConnectionConfig): Promise<boolean> => {
-    connectBtn.disabled = true;
-    connectSaveBtn.disabled = true;
-    showStatus(t('sshTesting'), 'info');
-    try {
-      const result = await testConfig(config);
-      if (!result.ok) {
-        showStatus(`${t('sshTestFailed')}: ${result.error || 'Unknown error'}`, 'error');
-        return false;
-      }
-      return true;
-    } catch (err) {
-      showStatus(`${t('sshTestFailed')}: ${String(err)}`, 'error');
-      return false;
-    } finally {
-      connectBtn.disabled = false;
-      connectSaveBtn.disabled = false;
-    }
-  };
-
-  const connectBtn = document.createElement('button');
-  connectBtn.className = 'ssh-btn ssh-btn-primary';
-  connectBtn.textContent = t('sshConnectBtn');
-  connectBtn.onclick = async () => {
-    const config = readFormConfig();
-    if (!config.host || !config.username) return;
+  // Include hidden inputs and routing options in the unsaved-change guard.
+  const snapshot = () => JSON.stringify([readFormConfig(), nameInput.value, portInput.value,
+    proxyPortInput.value, keyLadderCheckbox.checked, groupSelect.value]);
+  let savedSnapshot = snapshot();
+  let invalid: HTMLInputElement | undefined;
+  const resetFeedback = () => {
+    invalid?.removeAttribute('aria-invalid');
+    invalid = undefined;
     clearStatus();
-
-    if (!(await preConnectTest(config))) return;
-
-    if (onSubmit) {
-      onSubmit(config);
-    } else if (onConnectHandler) {
-      onConnectHandler(config);
-    }
   };
+  form.addEventListener('input', resetFeedback);
+  form.addEventListener('change', resetFeedback);
 
-  const testBtn = document.createElement('button');
-  testBtn.className = 'ssh-btn ssh-btn-test';
-  testBtn.textContent = t('sshTestConnection');
-  testBtn.onclick = async () => {
-    const config = readFormConfig();
-    console.log('[ssh] test button clicked, config:', { host: config.host, port: config.port, username: config.username, authMethod: config.authMethod, hasPassword: !!config.password, hasPrivateKey: !!config.privateKey });
-    if (!config.host || !config.username) return;
-
-    testBtn.disabled = true;
-    testBtn.textContent = t('sshTesting');
-    showStatus(t('sshTesting'), 'info');
-
-    try {
-      const result = await testConfig(config);
-      if (result.ok) {
-        showStatus(t('sshTestSuccess'), 'success');
-      } else {
-        showStatus(`${t('sshTestFailed')}: ${result.error || 'Unknown error'}`, 'error');
+  function validate(): boolean {
+    const reject = (input: HTMLInputElement, message: string) => {
+      invalid = input;
+      input.setAttribute('aria-invalid', 'true');
+      showStatus(message, 'error');
+      input.focus();
+      return false;
+    };
+    const required = (field: string) => t('sshRequiredField').replace('{field}', field);
+    const portValid = (value: string) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535;
+    if (!hostInput.value.trim()) return reject(hostInput, required(t('sshHost')));
+    if (!portValid(portInput.value)) return reject(portInput, t('sshInvalidPort'));
+    if (!userInput.value.trim()) return reject(userInput, required(t('sshUsername')));
+    if (proxyTypeSelect.value) {
+      if (!proxyHostInput.value.trim()) {
+        proxySection.open = true;
+        return reject(proxyHostInput, required(t('sshProxyHost')));
       }
-    } catch (err) {
-      showStatus(`${t('sshTestFailed')}: ${String(err)}`, 'error');
+      if (!portValid(proxyPortInput.value)) {
+        proxySection.open = true;
+        return reject(proxyPortInput, t('sshInvalidPort'));
+      }
+    }
+    return true;
+  }
+
+  type Action = 'test' | 'save' | 'connect' | 'connect-save';
+  const actionButton = (action: Action, label: string, classes: string) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ssh-btn ' + classes;
+    btn.textContent = label;
+    btn.onclick = () => runAction(action);
+    return btn;
+  };
+  const testBtn = actionButton('test', t('sshTestConnection'), 'ssh-btn-test');
+  const saveBtn = actionButton('save', t('sshSaveConnection'),
+    options.embedded && supportsConnectionWorkflow ? 'ssh-btn-primary' : 'ssh-btn-secondary');
+  const connectBtn = actionButton('connect', t('sshConnectBtn'), 'ssh-btn-primary');
+  const connectSaveBtn = actionButton('connect-save', t('sshConnectAndSave'), 'ssh-btn-primary ssh-btn-connect-save');
+  const actions = [testBtn, saveBtn, connectBtn, connectSaveBtn];
+
+  async function runAction(action: Action) {
+    if (testBtn.disabled) return;
+    resetFeedback();
+    if (supportsConnectionWorkflow && !validate()) return;
+    const config = readFormConfig();
+    if (!config.host || !config.username) return;
+    const submitted = snapshot();
+    const group = groupSelect.value;
+    const current = () => form.isConnected && snapshot() === submitted;
+    actions.forEach(btn => { btn.disabled = true; });
+    try {
+      if (action !== 'save') {
+        showStatus(t('sshTesting'), 'info');
+        if (action === 'test') testBtn.textContent = t('sshTesting');
+        try {
+          const result = await testConfig(config);
+          if (!current()) return;
+          if (!result.ok) {
+            showStatus(`${t('sshTestFailed')}: ${result.error || 'Unknown error'}`, 'error');
+            return;
+          }
+        } catch (err) {
+          if (current()) showStatus(`${t('sshTestFailed')}: ${String(err)}`, 'error');
+          return;
+        }
+        if (action === 'test') {
+          showStatus(t('sshTestSuccess'), 'success');
+          return;
+        }
+        clearStatus();
+      }
+      if (action === 'save' || action === 'connect-save') {
+        try {
+          await addConnection(config);
+          if (group) setConnectionGroup(sshKey(config.name), group);
+          else removeConnectionGroup(sshKey(config.name));
+        } catch (error) {
+          if (current()) showStatus(`${t('sshSaveFailed')}: ${String(error)}`, 'error');
+          return;
+        }
+        savedSnapshot = submitted;
+        const notify = current();
+        document.dispatchEvent(new CustomEvent('ssh-connections-changed'));
+        if (!notify) return;
+        if (supportsConnectionWorkflow) showStatus(t('sshSavedOk'), 'success');
+        onSaved?.(config);
+      }
+      if (action !== 'save') (onSubmit ?? onConnectHandler)?.(config);
     } finally {
-      testBtn.disabled = false;
+      actions.forEach(btn => { btn.disabled = false; });
       testBtn.textContent = t('sshTestConnection');
     }
-  };
-
-  const connectSaveBtn = document.createElement('button');
-  connectSaveBtn.className = 'ssh-btn ssh-btn-primary ssh-btn-connect-save';
-  connectSaveBtn.textContent = t('sshConnectAndSave');
-  connectSaveBtn.onclick = async () => {
-    const config = readFormConfig();
-    if (!config.host || !config.username) return;
-    clearStatus();
-
-    if (!(await preConnectTest(config))) return;
-
-    try {
-      await addConnection(config);
-    } catch (error) {
-      showStatus(`${t('sshImportFailed')}: ${String(error)}`, 'error');
-      return;
-    }
-    const selectedGroup = groupSelect.value;
-    if (selectedGroup) setConnectionGroup(sshKey(config.name), selectedGroup);
-    else removeConnectionGroup(sshKey(config.name));
-    document.dispatchEvent(new CustomEvent('ssh-connections-changed'));
-    onSaved?.(config);
-    if (onSubmit) {
-      onSubmit(config);
-    } else if (onConnectHandler) {
-      onConnectHandler(config);
-    }
-  };
-
-  const saveBtn = document.createElement('button');
-  saveBtn.className = 'ssh-btn ssh-btn-secondary';
-  saveBtn.textContent = t('sshSaveConnection');
-  saveBtn.onclick = async () => {
-    const config = readFormConfig();
-    if (!config.host || !config.username) return;
-    try {
-      await addConnection(config);
-    } catch (error) {
-      showStatus(`${t('sshImportFailed')}: ${String(error)}`, 'error');
-      return;
-    }
-    const selectedGrp = groupSelect.value;
-    if (selectedGrp) setConnectionGroup(sshKey(config.name), selectedGrp);
-    else removeConnectionGroup(sshKey(config.name));
-    clearStatus();
-    document.dispatchEvent(new CustomEvent('ssh-connections-changed'));
-    onSaved?.(config);
-  };
+  }
 
   const spacer = document.createElement('div');
   spacer.style.flex = '1';
@@ -1271,21 +1285,7 @@ function createConnectionForm(
   }
   form.appendChild(btnRow);
 
-  // Dirty tracking: snapshot initial state, track saves
-  // Use local element refs (not document.getElementById) since form may not be in DOM yet
-  const getSnapshot = () =>
-    `${nameInput.value}|${hostInput.value}|${portInput.value}|${userInput.value}|${authSelect.value}|${pwdInput.value}|${keyInput.value}`;
-  let savedSnapshot = getSnapshot();
-
-  // Re-snapshot after save
-  const origSaveClick = saveBtn.onclick!;
-  saveBtn.onclick = (e) => {
-    (origSaveClick as (e: MouseEvent) => void).call(saveBtn, e!);
-    savedSnapshot = getSnapshot();
-  };
-
-  // Expose dirty check on form element
-  (form as any).__isDirty = () => getSnapshot() !== savedSnapshot;
+  (form as any).__isDirty = () => snapshot() !== savedSnapshot;
 
   return form;
 }

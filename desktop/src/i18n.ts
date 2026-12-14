@@ -157,6 +157,11 @@ export interface Translations {
   sshPrivateKey: string;
   sshConnectBtn: string;
   sshFailed: string;
+  sshAuthMethod: string;
+  sshRequiredField: string;
+  sshInvalidPort: string;
+  sshSavedOk: string;
+  sshSaveFailed: string;
   sshAuthPassword: string;
   sshAuthKey: string;
   sshSavedConnections: string;
@@ -1008,6 +1013,11 @@ const translations: Record<Language, Translations> = {
     sshPrivateKey: 'Private Key Path',
     sshConnectBtn: 'Connect',
     sshFailed: 'Connection Failed',
+    sshAuthMethod: 'Authentication',
+    sshRequiredField: 'Enter {field}.',
+    sshInvalidPort: 'Enter a port from 1 to 65535.',
+    sshSavedOk: 'Connection saved.',
+    sshSaveFailed: 'Could not save connection',
     sshAuthPassword: 'Password',
     sshAuthKey: 'Public Key',
     sshSavedConnections: 'Saved Connections',
@@ -1854,6 +1864,11 @@ const translations: Record<Language, Translations> = {
     sshPrivateKey: '私钥路径',
     sshConnectBtn: '连接',
     sshFailed: '连接失败',
+    sshAuthMethod: '认证方式',
+    sshRequiredField: '请输入{field}。',
+    sshInvalidPort: '端口必须是 1 到 65535 之间的整数。',
+    sshSavedOk: '连接已保存。',
+    sshSaveFailed: '保存连接失败',
     sshAuthPassword: '密码认证',
     sshAuthKey: '公钥认证',
     sshSavedConnections: '已保存的连接',
