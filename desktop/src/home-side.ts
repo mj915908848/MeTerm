@@ -5,7 +5,7 @@ import { showGroupSortMenu } from './group-sort-menu';
 
 import { t } from './i18n';
 import { icon } from './icons';
-import { settings } from './app-state';
+import { settings, supportsConnectionWorkflow } from './app-state';
 import {
   type ConnectionItem,
   collectAllConnections,
@@ -186,10 +186,14 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
       row.dataset.group = g;
       if (deps.isRowSelected?.(item.key)) row.classList.add('hsr-picked');
       const pinned = isPinned(item.key);
+      const status = item.sessions?.length ? 'connected' : item.attempt?.status;
+      const label = item.sessions?.length ? t('connected') + ' · ' + item.sessions.length : item.attempt?.label;
+      const name = `<span class="hsr-name" title="${escapeHtml(item.detail)}">${escapeHtml(item.name)}</span>`;
       row.innerHTML = `<span class="hsr-icon">${icon(connTypeIcon(item.type))}</span>`
-        + `<span class="hsr-name" title="${escapeHtml(item.detail)}">${escapeHtml(item.name)}</span>`
-        + (item.sessions?.length ? `<span class="hcm-live">${t('connected')} · ${item.sessions.length}</span>`
-          : item.attempt ? `<span class="hcm-live">${escapeHtml(item.attempt.label)}</span>` : '')
+        + (supportsConnectionWorkflow
+          ? `<span class="hsr-identity">${name}<bdi dir="ltr" class="hsr-address" title="${escapeHtml(item.detail)}">${escapeHtml(item.detail)}</bdi></span>`
+          : name)
+        + (status && label ? `<span class="hcm-live hcm-live-${status}">${escapeHtml(label)}</span>` : '')
         + `<button class="hsr-pin${pinned ? ' pinned' : ''}" type="button" tabindex="-1" title="${L('收藏', 'Pin')}">${STAR_SVG}</button>`;
       const onRowClick = deps.onRowClick;
       row.onclick = (event) => {

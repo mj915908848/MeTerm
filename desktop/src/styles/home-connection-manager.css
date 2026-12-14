@@ -283,3 +283,35 @@
 .hcm-session-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .hcm-session-actions .hcm-tip { margin: 0; }
 .hcm-session-actions .ssh-btn { font-size: 12px; padding: 0 12px; }
+
+.home-side-row .hsr-identity {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding-block: 2px;
+}
+.hsr-identity .hsr-name { font-weight: 500; }
+.hsr-address {
+  color: var(--text-secondary);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hsr-identity + .hcm-live {
+  max-width: 36%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.hsr-identity + .hcm-live-connected {
+  color: var(--status-connected-text);
+  background: var(--status-connected-bg);
+}
+.hsr-identity + .hcm-live-failed {
+  color: var(--status-disconnected-text);
+  background: var(--status-disconnected-bg);
+}
