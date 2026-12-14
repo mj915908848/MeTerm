@@ -1,5 +1,45 @@
 # MeTerm 更新记录
 
+## v0.6.0
+
+### 连接与工作区
+
+- 在 Windows 和 macOS 首页多选 SSH 主机，预览标签、左右分屏或四宫格布局。可直接打开，也可以先保存工作区，稍后再连接。
+- 选中 2 到 64 台主机后，可在「批量操作」中核对目标和命令。只向启用 Shell Hook 且处于空闲提示符的已连接窗格发送命令，跳过的目标会标为「未发送」。
+- 打开已有连接时可复用当前窗口中的 SSH 窗格。连接编辑器改进了认证方式提示和输入校验。
+
+### AI 与 Agent
+
+- 按主机检索和预览历史对话。主机备忘支持编辑、置顶和查看来源。确认后可保存任务经验，也可单独开启跨主机的个人偏好。
+- 在「设置 › AI」管理 Agent Skills，填入参数并预览任务和目标。中断后可确认目标再继续任务。新增失败诊断和本机运行统计。
+- Agent 输入达到配置上下文窗口的 75% 时触发自动压缩，优先保留任务约束和终端证据。工具执行结果不确定时停止后续批量调用。
+- 在「文件变更」查看并撤销符合条件的本地或 SFTP 文本修改。当前聊天面板仅在内存保留最近 8 份快照，单个已有文件修改前后均须不超过 256 KiB。终端命令和新建文件无法撤销。
+
+### 设置
+
+- 新增「常用」和「已修改」。在设置窗口按 `⌘F` 或 `Ctrl+F` 搜索中英文关键词。可对比当前值和默认值，逐项恢复或确认后按分类恢复。凭据、权限规则和记忆会保留。
+
+---
+
+## Changelog (English)
+
+### Connections and workspaces
+
+- Select multiple SSH hosts on Windows or macOS to preview tabs, side-by-side splits or a four-pane grid. Open the layout immediately or save it without connecting.
+- Review a command and its targets across 2–64 hosts. Only connected, idle panes with Shell Hook receive the command. Skipped targets are marked as unsent.
+- Reuse an existing SSH pane in the current window. The connection editor now gives clearer authentication guidance and validates input.
+
+### AI and Agent
+
+- Search and preview history by host. Edit and pin host notes, check their sources and review lessons before saving. Personal preferences across hosts are opt-in.
+- Manage Agent Skills in AI settings, preview parameterized tasks and confirm the target before resuming interrupted work. Review failed commands and local run statistics.
+- Agent input compacts at 75% of the configured context window, prioritizing task constraints and terminal evidence. Uncertain tool outcomes stop the remaining batch.
+- Review and undo eligible local and SFTP text edits. The chat panel keeps up to eight snapshots in memory for existing files up to 256 KiB before and after editing. Terminal commands and new files cannot be undone.
+
+### Settings
+
+- Browse frequently used and modified settings. Press `⌘F` or `Ctrl+F` in Settings to search in English or Chinese. Compare values with defaults and reset individual preferences or confirm a category reset. Credentials, permission rules and memory are preserved.
+
 ## v0.5.0
 
 ### 新功能
