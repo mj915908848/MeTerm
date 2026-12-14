@@ -1,3 +1,4 @@
+import { shortcutLabel } from './shortcuts';
 /**
  * toolbar.ts — Toolbar rendering and Windows app menu
  *
@@ -295,7 +296,7 @@ export function renderToolbarActions(): void {
   connBtn.innerHTML = `<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span>`;
   connBtn.onclick = () => { toggleQuickSwitcher(); };
   if (isMacPlatform || isWindowsPlatform) {
-    connBtn.title = t('globalSearch') + (isMacPlatform ? ' (⌘⇧P)' : ' (Ctrl+Shift+P)');
+    connBtn.title = t('globalSearch') + ' (' + shortcutLabel('search', settings?.shortcuts, isMacPlatform) + ')';
     connBtn.setAttribute('aria-label', connBtn.title);
     if (!isHomeView) toolbarLeftEl.appendChild(connBtn);
   } else toolbarLeftEl.appendChild(connBtn);
@@ -304,7 +305,7 @@ export function renderToolbarActions(): void {
     const spaces = document.createElement('button');
     spaces.type = 'button';
     spaces.className = 'toolbar-action-btn';
-    spaces.title = t('wsTitle') + (isMacPlatform ? ' (⌘⇧O)' : ' (Ctrl+Shift+O)');
+    spaces.title = t('wsTitle') + ' (' + shortcutLabel('workspaces', settings?.shortcuts, isMacPlatform) + ')';
     spaces.setAttribute('aria-label', spaces.title);
     spaces.innerHTML = '<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16M10 12h11"/></svg></span>';
     spaces.onclick = () => { void import('./workspaces').then(m => m.openWorkspaces()); };

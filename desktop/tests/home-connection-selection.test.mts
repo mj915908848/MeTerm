@@ -8,6 +8,7 @@
  * click select several (moved or deleted from the row menu), "home" goes back to
  * the start content, and an unsaved form is not thrown away without asking.
  */
+import * as shortcuts from '../src/shortcuts.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -92,6 +93,7 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
   const mocks: Record<string, any> = {
     './workspaces': { openHostWorkspace: (hosts: any) => h.workspaces.push(hosts) },
     './i18n': { t: (key: string) => key },
+    './shortcuts': shortcuts,
     './app-state': { supportsConnectionWorkflow: options.desktop, settings: { language: 'zh' } },
     './overlay-scrollbar': { createOverlayScrollbar: () => {} },
     './home-side': { renderSidebarList: (_l: El, _h: El, query: string, deps: any) => { h.renderCalls.push({ query, deps }); } },

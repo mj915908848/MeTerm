@@ -5,6 +5,8 @@ import { createOverlayScrollbar } from './overlay-scrollbar';
 import { t } from './i18n';
 import { createGeneralPages } from './settings-general';
 import { createAIPage } from './settings-ai';
+import { snippetHint } from './settings-snippets';
+import { shortcutsPage } from './settings-shortcuts';
 import { createAboutTab } from './settings-about';
 import { SETTINGS_ICONS, type SettingsPage } from './settings-layout';
 
@@ -34,6 +36,10 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
   // "forget" its window frame and reopen at the default one.
   function update(patch: Partial<AppSettings>): void {
     current = updateSettings(patch);
+    if (patch.shortcuts) {
+      const hint = panel.querySelector('.snippet-settings-intro');
+      if (hint) hint.textContent = snippetHint(current);
+    }
     onSettingsChange(current);
     discovery?.scheduleRefresh();
   }
@@ -44,6 +50,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
   const pages: SettingsPage[] = [
     ...createGeneralPages(current, update, onLanguageChange),
     { key: 'ai', label: t('settingsTabAI'), icon: SETTINGS_ICONS.ai, el: createAIPage(current, update), searchable: true },
+    ...(isWindowsPlatform || isMacPlatform ? [shortcutsPage(current, update)] : []),
     { key: 'about', label: t('settingsTabAbout'), icon: SETTINGS_ICONS.about, el: wrapPage(null, createAboutTab()), searchable: false },
   ];
 

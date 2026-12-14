@@ -4,6 +4,7 @@
 import type { AppSettings, CommandSnippet } from './themes';
 import { t } from './i18n';
 import { isMacPlatform } from './app-state';
+import { shortcutLabel } from './shortcuts';
 
 function newSnippetId(): string {
   return `snip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -81,7 +82,7 @@ export function createSnippetRows(
     container.innerHTML = '';
     const intro = document.createElement('div');
     intro.className = 'snippet-settings-intro';
-    intro.textContent = t(isMacPlatform ? 'snippetSettingsHintMac' : 'snippetSettingsHint');
+    intro.textContent = snippetHint(current);
     container.appendChild(intro);
 
     snippets.forEach((snippet, index) => {
@@ -144,4 +145,9 @@ export function createSnippetRows(
 
   render();
   return [container];
+}
+
+export function snippetHint(settings: AppSettings): string {
+  return t(isMacPlatform ? 'snippetSettingsHintMac' : 'snippetSettingsHint')
+    .replace(/⌘⇧S|Ctrl\+Shift\+S/, shortcutLabel('snippets', settings.shortcuts, isMacPlatform));
 }

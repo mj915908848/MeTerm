@@ -20,7 +20,7 @@ export const LIVE_APPEARANCE_KEYS: ReadonlySet<string> = new Set([
  */
 export const SETTINGS_PANEL_KEYS: ReadonlySet<string> = new Set([
   ...Object.keys(preferences),
-  'theme', 'language', 'backgroundImage', 'commandSnippets',
+  'theme', 'language', 'backgroundImage', 'commandSnippets', 'shortcuts',
   'aiProviders', 'aiAgentTrustLevel', 'aiPermissionMode', 'aiPermissionRules',
   'searxngUrl', 'searxngUsername',
 ]);

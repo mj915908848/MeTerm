@@ -1,3 +1,4 @@
+import { shortcutLabel } from './shortcuts';
 /**
  * home-connection-manager.ts — the home page's saved-connection manager.
  *
@@ -146,7 +147,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     clear.onclick = () => searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
     searchWrap.append(searchInput, clear);
   } else searchWrap.appendChild(searchInput);
-  if (supportsConnectionWorkflow) searchInput.title = t('globalSearch') + ' · ' + (isMacPlatform ? '⌘⇧P' : 'Ctrl+Shift+P');
+  if (supportsConnectionWorkflow) searchInput.title = t('globalSearch') + ' · ' + shortcutLabel('search', settings?.shortcuts, isMacPlatform);
   // New connection / new group live behind one "+" so the list starts higher.
   const addBtn = iconButton(icon('plus'), L('新建', 'New'), (el) => {
     showActionMenu(el, [

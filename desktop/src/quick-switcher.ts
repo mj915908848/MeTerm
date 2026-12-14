@@ -1,3 +1,4 @@
+import { shortcutLabel } from './shortcuts';
 /** One search surface for the home page, toolbar and keyboard shortcut.
  * Keep the original connection-only behavior on unsupported platforms. */
 import { filterCommands, searchCommands, runCommand, type Command } from './global-search';
@@ -209,9 +210,7 @@ export function openQuickSwitcher(): void {
   input.autocomplete = 'off';
   const kbd = document.createElement('span');
   kbd.className = 'qs-kbd';
-  kbd.textContent = navigator.userAgent.includes('Mac')
-    ? (supportsConnectionWorkflow ? '⌘⇧P' : '⌘⇧O')
-    : (supportsConnectionWorkflow ? 'Ctrl+Shift+P' : 'Ctrl+Shift+O');
+  kbd.textContent = shortcutLabel(supportsConnectionWorkflow ? 'search' : 'workspaces', settings?.shortcuts, navigator.userAgent.includes('Mac'));
   head.append(searchIcon, input, kbd);
   panel.appendChild(head);
 

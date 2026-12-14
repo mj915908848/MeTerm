@@ -63,6 +63,10 @@ In a terminal, toggle the AI panel or available file manager, or find a snippet 
 
 On Windows and macOS, use the right rail to switch between AI, files, server info and host notes. Select the active tool again to collapse it. Switching tools keeps AI conversations and running tasks alive. Server info is available for direct SSH sessions. Notes follow the focused pane and use the remote address and port. Drag the left edge to resize. New installations default to the file tree and existing bottom drawer preferences are preserved.
 
+### Customize shortcuts
+
+In Settings › Shortcuts, search by action or current binding. Select a binding and press a letter with ⌘ or ⌘⇧ on macOS, or Ctrl+Shift on Windows. Esc cancels. Conflicts and reserved keys leave the previous binding intact. Reset one action or all shortcuts. Plain Ctrl letters remain available to the shell in a focused Windows terminal.
+
 ### Find and reset settings
 
 In Settings on Windows or macOS, press Ctrl+F or ⌘F to search. Combine English and Chinese terms such as `AI 上下文` or `terminal font size`. Esc clears the search. Choose **Common** for frequent options or jump to a section on the Terminal and AI pages.

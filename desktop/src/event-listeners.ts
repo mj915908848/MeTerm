@@ -653,6 +653,7 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
 
   void listen<{ target_window: string }>('menu-show-shortcuts', (event) => {
     if (!isForThisWindow(event.payload)) return;
+    if (supportsConnectionWorkflow) { void openSettings('shortcuts'); return; }
     const isMac = navigator.userAgent.includes('Mac');
     const mod = isMac ? '⌘' : 'Ctrl+';
     const shift = isMac ? '⇧' : 'Shift+';
