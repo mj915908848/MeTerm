@@ -80,6 +80,7 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
   const h = {
     renderCalls: [] as any[],
     connected: [] as string[],
+    workspaces: [] as any[],
     forms: [] as { prefill: any; dirty: boolean; onSaved: (c: any) => void }[],
     deleted: [] as string[][],
     moved: [] as { keys: string[]; group: string | null }[],
@@ -89,6 +90,7 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
     root: null as unknown as El,
   };
   const mocks: Record<string, any> = {
+    './workspaces': { openHostWorkspace: (hosts: any) => h.workspaces.push(hosts) },
     './i18n': { t: (key: string) => key },
     './app-state': { supportsConnectionWorkflow: options.desktop, settings: { language: 'zh' } },
     './overlay-scrollbar': { createOverlayScrollbar: () => {} },
@@ -292,4 +294,19 @@ test('desktop selection opens host details without connecting or discarding an a
   deps(h).onRowClick(ITEMS[1], plain, visible);
   assert.equal(findAll(detail(h), 'ssh-form-embedded').length, 1);
   assert.equal(h.forms[0].prefill, SSH_A);
+});
+
+test('desktop multi-selection previews SSH hosts without connecting or passing credentials', async () => {
+  const { h } = boot({ desktop: true });
+  const btn = findAll(h.root, 'hcm-workspace')[0];
+  deps(h).onRowClick(ITEMS[0], plain, visible);
+  assert.equal(btn.hidden, true);
+  deps(h).onRowClick(ITEMS[1], { toggle: true, range: false }, visible);
+  assert.equal(btn.hidden, false);
+  await btn.onclick!();
+  assert.deepEqual(JSON.parse(JSON.stringify(h.workspaces)), [
+    ITEMS.map(({ raw: { name, host, port, username } }) => ({ name, host, port, username })),
+  ]);
+  assert.deepEqual(h.connected, []);
+  assert.equal(findAll(boot().h.root, 'hcm-workspace').length, 0);
 });

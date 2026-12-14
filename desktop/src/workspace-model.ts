@@ -112,3 +112,24 @@ export async function prepareTab(
     throw error;
   }
 }
+
+export type WorkspaceHost = Pick<Extract<Target, { kind: 'ssh' }>, 'name' | 'host' | 'port' | 'username'>;
+export type HostLayout = 'tabs' | 'pairs' | 'grid';
+
+/** Keep selection order, with the first pane of each new tab focused. */
+export function workspaceFromHosts(name: string, hosts: readonly WorkspaceHost[], mode: HostLayout): Workspace | null {
+  if (!hosts.length || hosts.length > 64) return null;
+  const perTab = mode === 'tabs' ? 1 : mode === 'pairs' ? 2 : 4;
+  const tabs: Layout[] = [];
+  const split = (direction: 'horizontal' | 'vertical', a: Layout, b: Layout): Layout =>
+    ({ type: 'branch', direction, ratio: 0.5, children: [a, b] });
+  for (let i = 0; i < hosts.length; i += perTab) {
+    const panes = hosts.slice(i, i + perTab).map(({ name, host, port, username }, index): Layout => ({
+      type: 'leaf', focused: index === 0, target: { kind: 'ssh', name, host, port, username, cwd: '' },
+    }));
+    const top = panes.length === 1 ? panes[0] : split('horizontal', panes[0], panes[1]);
+    const bottom = panes.length === 4 ? split('horizontal', panes[2], panes[3]) : panes[2];
+    tabs.push(bottom ? split('vertical', top, bottom) : top);
+  }
+  return decodeWorkspace(JSON.stringify({ version: 1, name: name.trim(), active: 0, tabs }));
+}

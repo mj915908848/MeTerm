@@ -3,7 +3,7 @@ import { isMacPlatform, isWindowsPlatform, settings } from './app-state';
 import { t } from './i18n';
 import { showToast } from './notify';
 import { TabManager } from './tabs';
-import { decodeWorkspace, targets, type Layout, type Workspace } from './workspace-model';
+import { decodeWorkspace, targets, workspaceFromHosts, type WorkspaceHost, type HostLayout, type Layout, type Workspace } from './workspace-model';
 import { restoreWorkspace, snapshot } from './workspace-sessions';
 import './styles/workspaces.css';
 
@@ -31,6 +31,13 @@ function button(text: string, action: () => void): HTMLButtonElement {
   el.textContent = text;
   el.onclick = action;
   return el;
+}
+
+async function saveWorkspace(workspace: Workspace): Promise<boolean> {
+  const key = prefix + workspace.name;
+  if (localStorage.getItem(key) !== null && !await confirm(t('wsReplace') + ' “' + workspace.name + '”')) return false;
+  localStorage.setItem(key, JSON.stringify(workspace));
+  return true;
 }
 
 export function openWorkspaces(): void {
@@ -110,10 +117,7 @@ export function openWorkspaces(): void {
     const name = input.value.trim();
     if (!name) return;
     try {
-      const key = prefix + name;
-      const workspace: Workspace = snapshot(name);
-      if (localStorage.getItem(key) !== null && !await confirm(t('wsReplace') + ' “' + name + '”')) return;
-      localStorage.setItem(key, JSON.stringify(workspace));
+      if (!await saveWorkspace(snapshot(name))) return;
       input.value = '';
       notice.textContent = t('wsSaved') + ' · ' + name;
       render();
@@ -126,4 +130,93 @@ export function openWorkspaces(): void {
   try { render(); } catch (error) { report(error); }
   dialog.showModal();
   if (!input.disabled) input.focus();
+}
+
+/** Plan a workspace without first creating any live sessions. */
+export function openHostWorkspace(hosts: WorkspaceHost[]): void {
+  if ((!isWindowsPlatform && !isMacPlatform) || document.querySelector('dialog[open]')) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ws-dialog ws-hosts';
+  dialog.setAttribute('aria-label', t('wsFromHosts'));
+  const header = document.createElement('header');
+  const title = document.createElement('strong');
+  title.textContent = t('wsFromHosts') + ' · ' + hosts.length;
+  const close = button('×', () => dialog.close());
+  close.setAttribute('aria-label', t('wsClose'));
+  header.append(title, close);
+  const hint = document.createElement('p');
+  hint.textContent = t('wsHostsHint');
+  const choices = document.createElement('div');
+  choices.className = 'ws-choices';
+  choices.setAttribute('role', 'group');
+  choices.setAttribute('aria-label', t('wsLayout'));
+  const list = document.createElement('section');
+  const form = document.createElement('form');
+  const input = document.createElement('input');
+  input.placeholder = t('wsName');
+  input.setAttribute('aria-label', t('wsName'));
+  input.maxLength = 64;
+  input.required = true;
+  const notice = document.createElement('div');
+  notice.setAttribute('role', 'status');
+  let mode: HostLayout = hosts.length > 2 ? 'grid' : 'pairs';
+  const draft = () => workspaceFromHosts(input.value.trim() || t('wsFromHosts'), hosts, mode);
+  const open = button(t('wsOpenNow'), () => {
+    const item = draft();
+    if (!item) { notice.textContent = t('wsInvalid'); return; }
+    dialog.close();
+    void restoreWorkspace(item, false).catch(error => showToast({ title: t('wsFailed'), body: String(error) }));
+  });
+  open.className = 'ws-primary';
+  const save = button(t('wsSaveLayout'), () => {});
+  save.type = 'submit';
+  form.append(input, save, open);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (!input.value.trim()) { input.focus(); return; }
+    const item = draft();
+    if (!item) { notice.textContent = t('wsInvalid'); return; }
+    save.disabled = true;
+    try {
+      if (await saveWorkspace(item)) notice.textContent = t('wsSaved') + ' · ' + item.name;
+    } catch (error) { notice.textContent = String(error); }
+    finally { save.disabled = false; }
+  };
+  const options = [['tabs', t('wsSeparate')], ['pairs', t('wsPairs')], ['grid', t('wsGrid')]] as const;
+  const buttons = options.map(([value, label]) => button(label, () => { mode = value; render(); }));
+  choices.append(...buttons);
+  function render() {
+    buttons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(options[i][0] === mode)));
+    notice.textContent = '';
+    list.replaceChildren();
+    const item = draft();
+    if (!item) { notice.textContent = t('wsInvalid'); return; }
+    for (const [i, layout] of item.tabs.entries()) {
+      const row = document.createElement('article');
+      const thumb = document.createElement('div');
+      thumb.className = 'ws-thumb';
+      thumb.append(preview(layout));
+      const desc = document.createElement('div');
+      const tab = document.createElement('strong');
+      tab.textContent = '#' + (i + 1);
+      desc.append(tab);
+      for (const target of targets(layout)) {
+        if (target.kind !== 'ssh') continue;
+        const line = document.createElement('small');
+        line.textContent = target.name + ' · ' + target.username + '@' + target.host + ':' + target.port;
+        line.title = line.textContent;
+        desc.append(line);
+      }
+      row.append(thumb, desc);
+      list.append(row);
+    }
+  }
+  input.oninput = () => { notice.textContent = ''; };
+  dialog.append(header, hint, choices, list, form, notice);
+  dialog.onclose = () => dialog.remove();
+  dialog.addEventListener('keydown', event => event.stopPropagation());
+  document.body.append(dialog);
+  render();
+  dialog.showModal();
+  input.focus();
 }

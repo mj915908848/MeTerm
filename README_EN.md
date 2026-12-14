@@ -50,6 +50,8 @@
 
 ### Save and reopen a workspace
 
+On Windows and macOS, Ctrl-click (⌘-click on Mac) saved SSH hosts on the home page, or Shift-click a range. Select at least two and choose **SSH workspace** below the list. Preview separate tabs, side-by-side pairs or a four-pane grid. Choose **Open now** to start sessions, or enter a name and save the layout without connecting.
+
 1. Arrange your tabs and panes. Click the layout icon in the toolbar, enter a name and select **Save current window**. MeTerm asks before replacing an existing workspace.
 2. Select **Open** in the workspace list. MeTerm adds tabs to the current window and restores split directions, proportions and focus. If one tab fails to connect, the others can still open.
 
