@@ -1,5 +1,41 @@
 # MeTerm 更新记录
 
+## v0.7.0
+
+### 快捷键变化
+
+- 全局搜索使用 `⌘⇧P`（macOS）或 `Ctrl+Shift+P`（Windows）。原来使用这组快捷键的工作区改为 `⌘⇧O` 或 `Ctrl+Shift+O`。首页仍可按 `⌘K` 或 `Ctrl+K` 搜索。
+- 在「设置 › 快捷键」搜索并修改 10 项常用操作。冲突或保留键会提示并保留原配置，可单项或全部恢复默认。
+
+### 首页与终端
+
+- 在同一个面板搜索连接、工作区、设置和快捷命令。首页可把搜索结果应用到连接列表，继续多选和批量操作。
+- 首页仪表盘显示已保存连接、当前窗口的在线窗格和工作区。点击可跳转到对应分屏或恢复布局。模块记住折叠状态，连接状态来自已有会话。
+- 终端右侧集中显示 AI、文件管理、服务器信息和主机备忘。再次点击收起，切换工具时保留 AI 对话。新安装默认使用树形文件侧栏，原有底部抽屉设置继续生效。
+
+### Agent
+
+- 工具调用默认折叠，摘要展示当前步骤、目标窗格和异常状态。点击展开可查看输出。确认请求、等待输入和传输控件保持可见。
+
+---
+
+## Changelog (English)
+
+### Shortcut changes
+
+- Global search uses `⌘⇧P` on macOS or `Ctrl+Shift+P` on Windows. Workspaces moved to `⌘⇧O` or `Ctrl+Shift+O`. Home still accepts `⌘K` or `Ctrl+K` for search.
+- Search and rebind ten actions in Settings › Shortcuts. Conflicts and reserved keys leave the current binding intact. Reset one binding or all of them.
+
+### Home and terminal
+
+- Search connections, workspaces, settings and snippets in one panel. Apply a search to the connection list on Home to select multiple hosts and run batch actions.
+- Home shows saved connections, live panes in this window and workspaces. Jump to a pane or restore a layout. Each section remembers its collapsed state. Connection status comes from existing sessions.
+- Switch between AI, files, server info and host notes on the right rail. Click again to collapse. Switching tools preserves AI conversations. New installs use the file tree by default and existing drawer preferences are preserved.
+
+### Agent
+
+- Tool calls start collapsed. Summaries show the current step, target pane and issues. Expand to inspect output. Approvals, input prompts and transfer controls stay visible.
+
 ## v0.6.0
 
 ### 连接与工作区
