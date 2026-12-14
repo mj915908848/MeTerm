@@ -5,7 +5,7 @@ import { t } from './i18n';
 import { settings, supportsConnectionWorkflow } from './app-state';
 import { icon } from './icons';
 import { createOverlayScrollbar } from './overlay-scrollbar';
-import { renderStartLists } from './home-dashboard-left';
+import { createOverview } from './home-overview';
 import { createConnectionManager, refreshConnectionManager } from './home-connection-manager';
 import { renderSearchOverlay, hideSearchOverlay } from './home-dashboard-right';
 import { createUnifiedSearch } from './home-dashboard-search';
@@ -102,21 +102,17 @@ export function createDashboardHomeView(): HTMLDivElement {
   if (!supportsConnectionWorkflow) searchRow.appendChild(overlay);
   scroll.appendChild(searchRow);
 
-  // ── Favourites (cards) and recent connections (rows) ──
-  // Filled by renderStartLists. An empty section stays empty and `:empty`
-  // takes it out of the column, so it costs no gap.
-  const favoritesSection = document.createElement('div');
-  favoritesSection.id = 'home-favorites';
-  scroll.appendChild(favoritesSection);
-
-  const recentSection = document.createElement('div');
-  recentSection.id = 'home-recent-activity';
-  scroll.appendChild(recentSection);
-
-  // ── Saved connections: list on the left, the selection on the right ──
-  // The start content above (search, session grid, recent) is what the right
-  // pane shows while nothing is selected.
-  container.appendChild(createConnectionManager(scroll));
+  if (supportsConnectionWorkflow) {
+    const refreshOverview = createOverview(scroll);
+    container.appendChild(createConnectionManager(scroll, refreshOverview));
+  } else {
+    for (const id of ['home-favorites', 'home-recent-activity']) {
+      const section = document.createElement('div');
+      section.id = id;
+      scroll.appendChild(section);
+    }
+    container.appendChild(createConnectionManager(scroll));
+  }
 
   // ── Footer (outside the scroll, pinned to the bottom) ──
   const footer = document.createElement('div');
@@ -209,6 +205,5 @@ export function createDashboardHomeView(): HTMLDivElement {
 }
 
 export function updateDashboardHomeView(): void {
-  renderStartLists('');
   refreshConnectionManager();
 }

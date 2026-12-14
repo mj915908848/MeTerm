@@ -21,30 +21,15 @@ export function installConnectionNavigation(): void {
   document.addEventListener('split-pane-focus-changed', () => queueMicrotask(remember));
   setSessionLookup(config => {
     const matches: OpenSession[] = [];
-    const zh = settings.language === 'zh';
     for (const [session, target] of sshConfigMap) {
       if (jumpServerConfigMap.has(session) || !sameConnection(config, target)) continue;
-      const owner = TabManager.locateSession(session);
-      const terminal = TerminalRegistry.get(session);
-      if (!owner || !terminal || terminal.ended || !(terminal.transport?.connected || terminal.ws?.readyState === 1)) continue;
-      const number = TabManager.tabs.indexOf(owner.tab) + 1;
-      const pane = owner.tab.paneNumbers.get(owner.paneId);
+      const pane = livePane(session);
+      if (!pane) continue;
       matches.push({
-        id: session, order: visits.get(session) ?? 0,
-        label: (zh ? '标签 ' : 'Tab ') + number + (getAllLeaves(owner.tab.splitRoot).length > 1
-          ? (zh ? ' · 窗格 ' : ' · Pane ') + pane : ''),
+        id: session, order: visits.get(session) ?? 0, label: pane.label,
         focus() {
-          const current = TabManager.locateSession(session);
-          if (!current || TerminalRegistry.get(session) !== terminal || terminal.ended) return;
           const currentConfig = sshConfigMap.get(session);
-          if (!(terminal.transport?.connected || terminal.ws?.readyState === 1)
-            || !currentConfig || jumpServerConfigMap.has(session) || !sameConnection(config, currentConfig)) return;
-          current.tab.focusedPaneId = current.paneId;
-          current.tab.title = terminal.shellTitle || terminal.title;
-          current.tab.status = 'connected';
-          TabManager.activate(current.tab.id);
-          void activateTab(current.tab.id);
-          renderTabs();
+          if (currentConfig && !jumpServerConfigMap.has(session) && sameConnection(config, currentConfig)) pane.focus();
         },
       });
     }
@@ -68,4 +53,34 @@ export function installConnectionNavigation(): void {
       }
     }
   });
+}
+
+// Use the live transport, never the tab's status (it reflects only the focused pane).
+function livePane(session: string) {
+  const owner = TabManager.locateSession(session);
+  const terminal = TerminalRegistry.get(session);
+  const connected = () => terminal && !terminal.ended && (terminal.transport?.connected || terminal.ws?.readyState === 1);
+  if (!owner || !terminal || !connected()) return;
+  const zh = settings.language === 'zh';
+  const number = TabManager.tabs.indexOf(owner.tab) + 1;
+  const pane = owner.tab.paneNumbers.get(owner.paneId);
+  return {
+    name: jumpServerConfigMap.get(session)?.asset.name || sshConfigMap.get(session)?.name || terminal.title || owner.tab.title,
+    label: (zh ? '标签 ' : 'Tab ') + number + (getAllLeaves(owner.tab.splitRoot).length > 1
+      ? (zh ? ' · 窗格 ' : ' · Pane ') + pane : ''),
+    focus() {
+      const current = TabManager.locateSession(session);
+      if (!current || TerminalRegistry.get(session) !== terminal || !connected()) return;
+      current.tab.focusedPaneId = current.paneId;
+      current.tab.title = terminal.shellTitle || terminal.title;
+      current.tab.status = 'connected';
+      TabManager.activate(current.tab.id);
+      void activateTab(current.tab.id);
+      renderTabs();
+    },
+  };
+}
+
+export function liveDashboardPanes() {
+  return TabManager.tabs.flatMap(tab => getAllLeaves(tab.splitRoot).flatMap(leaf => livePane(leaf.sessionId) ?? []));
 }
