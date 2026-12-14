@@ -608,6 +608,7 @@ export function buildAgentCallbacks(
     onError: (err) => {
       instance.agent.interruptTodos();
       recordLocalPlanUpdate(instance, 'Local task-plan update after an error; unfinished tasks were not completed. No tool was executed for this update.');
+      collapseToolGroups(instance.chatPanel?.querySelector('.ai-chat-messages'));
       showError(instance, err.message);
     },
     onAborted: (_steps) => {
@@ -618,6 +619,7 @@ export function buildAgentCallbacks(
       if (instance.streamMsgEl && instance.streamBuffer) {
         finalizeMessage(instance, instance.streamBuffer, finalizeDeps);
       } else {
+        collapseToolGroups(instance.chatPanel?.querySelector('.ai-chat-messages'));
         instance.isStreaming = false;
         document.dispatchEvent(new CustomEvent('status-bar-ai', { detail: { active: false, key: instance.tabId } }));
         updateButtonHighlight(instance);

@@ -2,7 +2,9 @@ import { toolOutcome } from './ai-tool-outcome';
 import { pendingTool } from './ai-task-resume';
 import { escapeHtml } from './status-bar';
 import { scrollChatToEnd } from './ai-chat-scroll';
-import { t, tf } from './i18n';
+import { supportsAgentStats } from './app-state';
+import { stepLabel, stepResult, summarizeSteps, type Step } from './ai-tool-progress';
+import { getLanguage, t, tf } from './i18n';
 import { toolIcon, statusIcon, spinnerIcon, approveIcon, rejectIcon, editIcon, TOOL_COLORS } from './ai-icons';
 import type { AICapsuleInstance, ConvEntry } from './ai-capsule-types';
 import { notifyAgentWaiting } from './ai-notifications';
@@ -75,10 +77,28 @@ export function toolArgsInline(toolName: string, args: Record<string, unknown>):
 }
 
 // ─── Tool-call groups ───────────────────────────────────────
-// Consecutive tool cards share one group. A group of two or more gets a
-// summary header ("Ran 5 steps · 1 failed") and folds once the run is
-// over, so a long agent run leaves the final answer in view instead of a
-// wall of cards. One card on its own renders exactly as before.
+// Keep only presentation metadata. In particular, a folded group should
+// never expose a command, file contents, or a tool's untrusted output.
+const steps = new WeakMap<Element, Step>();
+
+function setStep(card: HTMLElement, step: Step): void {
+  if (!supportsAgentStats) return;
+  steps.set(card, step);
+  const failed = step.status === 'failed' || step.status === 'timeout';
+  card.classList.toggle('failed', failed);
+  const status = card.querySelector<HTMLElement>('.ai-tool-status');
+  if (!status) return;
+  const label = stepLabel(step, getLanguage() === 'zh');
+  status.setAttribute('aria-label', label);
+  status.title = label;
+  if (step.status === 'running') return;
+  status.innerHTML = statusIcon(failed ? 'error' : step.status === 'success' ? 'success' : 'warning', 12);
+  if (step.status !== 'success') status.append(label);
+}
+
+function syncDisclosure(group: Element) {
+  group.querySelector(':scope > .ai-tool-group-header')?.setAttribute('aria-expanded', String(!group.classList.contains('collapsed')));
+}
 
 const CHEVRON_SVG = `<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 2 6.5 5 3.5 8"/></svg>`;
 
@@ -93,6 +113,18 @@ function lastVisibleChild(container: Element): Element | null {
 /** Refresh a group's header text and whether it shows at all. */
 export function refreshToolGroup(group: Element): void {
   const cards = group.querySelectorAll(':scope > .ai-tool-card');
+  if (supportsAgentStats) {
+    const items = Array.from(cards, card => steps.get(card)).filter((step): step is Step => !!step);
+    const header = group.querySelector<HTMLElement>(':scope > .ai-tool-group-header');
+    if (!header || !items.length) return;
+    const { text, tone } = summarizeSteps(items, getLanguage() === 'zh');
+    header.dataset.tone = tone;
+    header.querySelector('.ai-tool-group-label')!.textContent = text;
+    header.querySelector('.ai-step-icon')!.innerHTML = tone === 'running'
+      ? spinnerIcon('currentColor', 13) : statusIcon(tone, 13);
+    syncDisclosure(group);
+    return;
+  }
   const failed = group.querySelectorAll(':scope > .ai-tool-card.failed').length;
   group.classList.toggle('multi', cards.length >= 2);
   const label = group.querySelector(':scope > .ai-tool-group-header .ai-tool-group-label');
@@ -120,18 +152,30 @@ export function appendToRunGroup(container: Element, el: HTMLElement): void {
 /** Append a tool card, joining the group right above it or starting one. */
 export function appendToolCardGrouped(container: Element, card: HTMLElement): void {
   if (card.hidden) { container.appendChild(card); return; }
+  // Never put interactive controls behind a disclosure, even a user-folded one.
+  if (supportsAgentStats && (card.classList.contains('ai-wait-card') || card.querySelector('.ai-tool-transfer-progress'))) {
+    container.appendChild(card);
+    return;
+  }
   const last = lastVisibleChild(container);
   let group = last?.classList.contains('ai-tool-group') ? last as HTMLDivElement : null;
   if (!group) {
     group = document.createElement('div');
-    group.className = 'ai-tool-group';
+    group.className = supportsAgentStats ? 'ai-tool-group compact collapsed' : 'ai-tool-group';
     const header = document.createElement('button');
     header.type = 'button';
     header.className = 'ai-tool-group-header';
     header.innerHTML = `<span class="ai-tool-group-chevron">${CHEVRON_SVG}</span><span class="ai-tool-group-label"></span>`;
+    if (supportsAgentStats) {
+      const indicator = document.createElement('span');
+      indicator.className = 'ai-step-icon';
+      indicator.setAttribute('aria-hidden', 'true');
+      header.prepend(indicator);
+    }
     header.addEventListener('click', () => {
       group!.classList.toggle('collapsed');
       group!.dataset.userToggled = '1';
+      syncDisclosure(group!);
     });
     group.appendChild(header);
     const pulse = container.querySelector(':scope > .ai-agent-pulse');
@@ -143,8 +187,17 @@ export function appendToolCardGrouped(container: Element, card: HTMLElement): vo
 
 /** Fold every multi-card group the user hasn't opened or closed by hand. */
 export function collapseToolGroups(container: Element | null | undefined): void {
-  container?.querySelectorAll('.ai-tool-group.multi').forEach((g) => {
+  container?.querySelectorAll('.ai-tool-group.multi, .ai-tool-group.compact').forEach((g) => {
+    if (supportsAgentStats) {
+      for (const card of Array.from(g.querySelectorAll<HTMLElement>(':scope > .ai-tool-card:not(.completed)'))) {
+        const step = steps.get(card);
+        if (step) setStep(card, { ...step, status: 'interrupted' });
+        card.classList.add('completed');
+      }
+      refreshToolGroup(g);
+    }
     if ((g as HTMLElement).dataset.userToggled !== '1') g.classList.add('collapsed');
+    syncDisclosure(g);
   });
 }
 
@@ -153,6 +206,27 @@ const RESULT_DISPLAY_MAX = 20_000;
 
 function clipResult(text: string): string {
   return text.length > RESULT_DISPLAY_MAX ? `${text.slice(0, RESULT_DISPLAY_MAX)}…` : text;
+}
+
+function bindResultToggle(header: HTMLElement, result: HTMLElement): void {
+  header.classList.add('clickable');
+  if (supportsAgentStats) {
+    header.tabIndex = 0;
+    header.setAttribute('role', 'button');
+    header.setAttribute('aria-expanded', 'false');
+    header.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      header.click();
+    });
+  }
+  header.addEventListener('click', () => {
+    const show = result.style.display === 'none';
+    result.style.display = show ? '' : 'none';
+    if (supportsAgentStats) header.setAttribute('aria-expanded', String(show));
+    if (show) attachToolResultScrollbar(result);
+  });
 }
 
 /** Build a completed tool card element (for history rendering).
@@ -191,13 +265,13 @@ export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): H
   resultEl.className = `ai-tool-result${msg.isError ? ' ai-tool-result-error' : ''}`;
   resultEl.style.display = 'none';
   resultEl.innerHTML = `<pre>${escapeHtml(clipResult(msg.result ?? ''))}</pre>`;
-  header.addEventListener('click', () => {
-    const willShow = resultEl.style.display === 'none';
-    resultEl.style.display = willShow ? '' : 'none';
-    if (willShow) attachToolResultScrollbar(resultEl);
-  });
+  bindResultToggle(header, resultEl);
   card.appendChild(header);
   card.appendChild(resultEl);
+  if (supportsAgentStats) setStep(card, {
+    name: toolDisplayName(msg.toolName), pane: msg.paneNumber,
+    ...stepResult(msg.toolName, msg.result, msg.isError),
+  });
   // Re-render any attached screenshots (e.g. from a prior read_screen call)
   if (msg.images && msg.images.length > 0) {
     card.appendChild(buildImageThumbStrip(msg.images));
@@ -437,6 +511,9 @@ export function appendToolCallCard(
     }
   }
 
+  if (toolName !== 'wait_for_user_input') {
+    setStep(card, { name: toolDisplayName(toolName), pane: paneNumber ?? undefined, status: 'running' });
+  }
   appendToolCardGrouped(container, card);
   sinkAgentPulse(instance);
   scrollChatToEnd(container);
@@ -758,19 +835,13 @@ export function updateToolResultCard(
   resultEl.innerHTML = `<pre>${escapeHtml(clipResult(result))}</pre>`;
   card.appendChild(resultEl);
 
-  // Make header clickable to toggle result
-  const header = card.querySelector('.ai-tool-card-header');
-  if (header) {
-    header.classList.add('clickable');
-    header.addEventListener('click', () => {
-      const willShow = resultEl.style.display === 'none';
-      resultEl.style.display = willShow ? '' : 'none';
-      if (willShow) attachToolResultScrollbar(resultEl);
-    });
-  }
+  const header = card.querySelector<HTMLElement>('.ai-tool-card-header');
+  if (header) bindResultToggle(header, resultEl);
 
   card.classList.add('completed');
   if (isError) card.classList.add('failed');
+  const step = steps.get(card);
+  if (step) setStep(card, { ...step, ...stepResult(toolName, result, isError) });
   const group = card.parentElement;
   if (group?.classList.contains('ai-tool-group')) refreshToolGroup(group);
   scrollChatToEnd(container);
@@ -865,6 +936,8 @@ export function showConfirmCard(
       <span class="ai-tool-icon">${toolIcon(toolName, 14)}</span>
       <span class="ai-tool-name" title="${escapeHtml(toolName)}">${escapeHtml(toolDisplayName(toolName))}</span>
     `;
+
+    header.innerHTML += `<span class="ai-confirm-pending">${escapeHtml(t('aiConfirmPending'))}</span>`;
 
     // Command preview
     const preview = document.createElement('div');
@@ -971,7 +1044,7 @@ export function showConfirmCard(
     const autoRejectTimer = setTimeout(() => {
       if (settled) return;
       cleanup();
-      card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('warning', 10)} Timed out</span>`;
+      card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('warning', 10)} ${escapeHtml(t('aiConfirmTimeout'))}</span>`;
       resolve(false);
     }, 5 * 60 * 1000);
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -980,14 +1053,14 @@ export function showConfirmCard(
     approveBtn.addEventListener('click', () => {
       if (settled) return;
       cleanup();
-      card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('success', 10)} Approved</span>`;
+      card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('success', 10)} ${escapeHtml(t('aiConfirmApproved'))}</span>`;
       resolve(true);
     });
 
     rejectBtn.addEventListener('click', () => {
       if (settled) return;
       cleanup();
-      card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('error', 10)} Rejected</span>`;
+      card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('error', 10)} ${escapeHtml(t('aiConfirmRejected'))}</span>`;
       resolve(false);
     });
 
@@ -1013,7 +1086,7 @@ export function showConfirmCard(
       const runEdited = () => {
         if (settled) return;
         cleanup();
-        card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('success', 10)} Edited</span>`;
+        card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('success', 10)} ${escapeHtml(t('aiConfirmEdited'))}</span>`;
         resolve(editInput.value);
       };
 

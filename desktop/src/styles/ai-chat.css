@@ -1575,3 +1575,41 @@ html.vibrancy-active .ai-host-notes-popover {
 .ai-file-changes summary { cursor: pointer; color: var(--text-secondary); }
 .ai-file-changes pre { max-height: 180px; overflow: auto; white-space: pre-wrap; user-select: text; }
 .ai-file-changes button { justify-self: start; }
+
+/* Compact step summaries remain visible even for a single tool call. */
+.ai-tool-group.compact > .ai-tool-group-header {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 6px 8px;
+  line-height: 1.45;
+  text-align: left;
+}
+.ai-tool-group.compact .ai-tool-group-label { overflow-wrap: anywhere; }
+.ai-tool-group.compact .ai-tool-group-chevron { order: 1; flex: none; }
+.ai-tool-group.compact .ai-step-icon { display: inline-flex; flex: none; }
+.ai-tool-group.compact [data-tone="running"] { color: var(--text-primary); }
+.ai-tool-group.compact [data-tone="running"] .ai-step-icon { color: var(--accent); }
+.ai-tool-group.compact [data-tone="warning"] { background: rgba(245, 158, 11, .10); color: var(--text-primary); }
+.ai-tool-group.compact [data-tone="error"] { background: rgba(239, 68, 68, .10); color: var(--text-primary); }
+.ai-tool-group.compact .ai-tool-status { gap: 4px; font-size: var(--fs-xs); }
+.ai-tool-group.compact .ai-tool-status svg { flex: none; }
+.ai-tool-group.compact .ai-tool-group-header:focus-visible,
+.ai-tool-group.compact .ai-tool-card-header:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.ai-confirm-pending { display: none; }
+:is(.platform-windows, .platform-macos) .ai-confirm-card:not(.resolved) {
+  align-self: stretch;
+  max-width: 100%;
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, .4);
+}
+:is(.platform-windows, .platform-macos) .ai-confirm-card:not(.resolved) .ai-confirm-pending {
+  display: inline-flex;
+  margin-left: auto;
+  border-radius: var(--radius-md);
+  background: rgba(245, 158, 11, .18);
+  color: var(--text-primary);
+  padding: 3px 7px;
+  font-weight: 600;
+  flex: none;
+}
+:is(.platform-windows, .platform-macos) .ai-confirm-card.resolved :is(.ai-confirm-buttons, .ai-confirm-editor button) { display: none; }
