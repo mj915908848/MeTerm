@@ -101,6 +101,20 @@ export function shouldAutoCompact(
   return estimateMessageTokens(messages) + fixedPromptTokens > threshold;
 }
 
+// Keep the terminal status, final diagnostics and any output-store handle.
+// Never turn a user-supplied string into a new recall instruction.
+function toolExcerpt(text: string, limit: number, suffix: string): string {
+  const id = /Full output saved as "(out-[a-z0-9]{4}-\d+)": read_output\(/.exec(text)?.[1];
+  const priorId = /\[… read_output id: (out-[a-z0-9]{4}-\d+) …\]/.exec(text)?.[1];
+  const handle = id ?? priorId;
+  const gap = handle ? '\n[… read_output id: ' + handle + ' …]\n' : '\n[…]\n';
+  text = text.replace(OLDER_TOOL_MARKER, '');
+  const room = limit - suffix.length - gap.length;
+  if (room < 2) return safeTruncate(text, limit, suffix);
+  const head = Math.ceil(room / 2);
+  return text.slice(0, head) + gap + text.slice(-(room - head)) + suffix;
+}
+
 const OLDER_TOOL_MARKER = /\n\.\.\.\(older tool output truncated; \d+ chars\)$/;
 
 /**
@@ -127,6 +141,7 @@ export function microCompact(
   maxOlderToolChars = 800,
   keepRecent = 2,
   minSavingsChars = 8000,
+  focused = false,
 ): boolean {
   let toolCount = 0;
   // Count tool messages to know which ones are "recent" (from the end).
@@ -153,7 +168,7 @@ export function microCompact(
   if (candidates.length === 0 || savings < minSavingsChars) return false;
 
   for (const msg of candidates) {
-    msg.content = safeTruncate(
+    msg.content = (focused ? toolExcerpt : safeTruncate)(
       msg.content,
       maxOlderToolChars,
       `\n...(older tool output truncated; ${msg.content.length} chars)`,
@@ -166,38 +181,38 @@ export function microCompact(
  * Trim message history by total character count, mutating in place.
  * Removes oldest messages first, preserving tool_call / tool pairs.
  */
-export function trimHistory(messages: ChatMessage[]): void {
+export function trimHistory(messages: ChatMessage[], focused = false): void {
   const maxChars = MESSAGE_HISTORY_MAX_CHARS;
   let totalChars = messages.reduce((sum, m) => sum + contentCharLength(m.content), 0);
   if (totalChars <= maxChars || messages.length <= 2) return;
-  const retention = buildTaskRetention(messages);
+  const dropped = messages.filter(isTaskRetention);
+  const retention = focused ? null : buildTaskRetention(messages);
   for (let i = messages.length - 1; i >= 0; i--) {
     if (isTaskRetention(messages[i])) messages.splice(i, 1);
   }
   totalChars = messages.reduce((sum, m) => sum + contentCharLength(m.content), 0);
-  const retainedChars = retention ? contentCharLength(retention.content) : 0;
+  let record = focused ? buildTaskRetention(dropped, true) : retention;
+  let retainedChars = record ? contentCharLength(record.content) : 0;
 
   while (totalChars + retainedChars > maxChars && messages.length > 2) {
     const removed = messages.shift()!;
+    if (focused && removed.role === 'user') {
+      record = buildTaskRetention(record ? [record, removed] : [removed], true);
+      retainedChars = record ? contentCharLength(record.content) : 0;
+    }
     totalChars -= contentCharLength(removed.content);
 
     // If we removed an assistant message with tool_calls,
     // also remove the corresponding tool-result messages
     if (removed.role === 'assistant' && removed.tool_calls) {
-      const tcIds = new Set(removed.tool_calls.map((tc) => tc.id));
-      for (let i = messages.length - 1; i >= 0; i--) {
-        if (
-          messages[i].role === 'tool' &&
-          tcIds.has(messages[i].tool_call_id!)
-        ) {
-          totalChars -= contentCharLength(messages[i].content);
-          messages.splice(i, 1);
-        }
+      // IDs may recur in a later provider response. Only drop this batch.
+      while (messages[0]?.role === 'tool') {
+        totalChars -= contentCharLength(messages.shift()!.content);
       }
     }
   }
   while (messages[0]?.role === 'tool') messages.shift();
-  if (retention) messages.unshift(retention);
+  if (record) messages.unshift(record);
 }
 
 /**
@@ -221,9 +236,10 @@ function safeTruncate(s: string, max: number, suffix: string): string {
  *
  * Returns true if any compression was performed.
  */
-export function compressContext(messages: ChatMessage[]): boolean {
+export function compressContext(messages: ChatMessage[], focused = false): boolean {
   if (messages.length <= 4) return false;
-  const retention = buildTaskRetention(messages);
+  const dropped = messages.filter(isTaskRetention);
+  const retention = focused ? null : buildTaskRetention(messages);
   for (let i = messages.length - 1; i >= 0; i--) {
     if (isTaskRetention(messages[i])) messages.splice(i, 1);
   }
@@ -236,7 +252,7 @@ export function compressContext(messages: ChatMessage[]): boolean {
   for (const msg of messages) {
     if (!isStringContent(msg.content)) continue;
     if (msg.role === 'tool' && msg.content.length > TOOL_MAX) {
-      msg.content = safeTruncate(msg.content, TOOL_MAX, '\n...(output truncated)');
+      msg.content = (focused ? toolExcerpt : safeTruncate)(msg.content, TOOL_MAX, '\n...(output truncated)');
       compressed = true;
     }
     if (msg.role === 'assistant' && msg.content.length > ASSISTANT_MAX) {
@@ -247,10 +263,18 @@ export function compressContext(messages: ChatMessage[]): boolean {
 
   // Phase 2: Remove oldest messages until count halved
   // Keeps tool_call/tool_result pairs together
-  const targetCount = Math.max(4, Math.ceil(messages.length * 0.5));
+  // A large parallel batch can be more than half the history. Dropping
+  // its assistant message would also remove every current tool result.
+  let latestBatch = 0;
+  if (focused) {
+    while (messages[messages.length - 1 - latestBatch]?.role === 'tool') latestBatch++;
+    if (latestBatch) latestBatch++;
+  }
+  const targetCount = Math.max(4, latestBatch, Math.ceil(messages.length * 0.5));
 
   while (messages.length > targetCount) {
     const first = messages.shift()!;
+    if (focused && first.role === 'user') dropped.push(first);
     compressed = true;
 
     // If we removed an assistant with tool_calls, also remove its tool results
@@ -271,6 +295,7 @@ export function compressContext(messages: ChatMessage[]): boolean {
     }
   }
 
-  if (retention) messages.unshift(retention);
+  const record = focused ? buildTaskRetention(dropped, true) : retention;
+  if (record) messages.unshift(record);
   return compressed;
 }

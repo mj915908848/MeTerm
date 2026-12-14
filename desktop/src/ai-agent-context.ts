@@ -41,6 +41,7 @@ export interface PaneSnapshot {
   shell?: string;
   /** Last ~N lines of terminal output for this pane, ANSI-stripped. */
   recentOutput: string;
+  repeatedRead?: boolean;
   /** The last finished command and its whole output, when the shell hook
    *  marked where it started. Preferred over recentOutput in the prompt. */
   lastCommand?: { command: string; exitCode: number; byAgent: boolean; output: string };
@@ -88,6 +89,18 @@ function lastCommandFor(sessionId: string): PaneSnapshot['lastCommand'] {
   return lastCommandBlock(mt) ?? undefined;
 }
 
+// The empty-state UI still needs the raw tail even when a command block
+// exists. Only Agent prompts pass a map of current in-context tool results.
+function paneOutput(sessionId: string, paneNumber: number, maxLines: number, diagnosis = false,
+  reads?: ReadonlyMap<string, string>) {
+  if (diagnosis) return { recentOutput: '' };
+  const lastCommand = lastCommandFor(sessionId);
+  const recentOutput = lastCommand && reads ? '' : recentOutputFor(sessionId, maxLines);
+  const read = reads?.get(sessionId);
+  const repeatedRead = !!recentOutput && (read === recentOutput || read === '[pane: ' + paneNumber + ']\n' + recentOutput);
+  return { recentOutput, lastCommand, repeatedRead };
+}
+
 /** OS and shell of a pane, where known. */
 function envFacts(sessionId: string, isSSH: boolean): { os?: string; shell?: string } {
   const os = isSSH ? remoteOsFor(sessionId) : localOsFromUserAgent(navigator.userAgent);
@@ -103,6 +116,7 @@ function snapshotPane(
   maxLines: number,
   targetPaneNumber: number | null,
   diagnosis = false,
+  reads?: ReadonlyMap<string, string>,
 ): PaneSnapshot {
   const paneNumber = tab.paneNumbers.get(paneId) ?? 0;
   const info = DrawerManager.getServerInfo(sessionId);
@@ -117,8 +131,7 @@ function snapshotPane(
     serverInfo,
     cwd,
     ...envFacts(sessionId, isSSH),
-    recentOutput: diagnosis ? '' : recentOutputFor(sessionId, maxLines),
-    lastCommand: diagnosis ? undefined : lastCommandFor(sessionId),
+    ...paneOutput(sessionId, paneNumber, maxLines, diagnosis, reads),
     isTarget: targetPaneNumber !== null && paneNumber === targetPaneNumber,
     isFocused: paneId === tab.focusedPaneId,
   };
@@ -140,6 +153,7 @@ export function gatherContext(
     targetPaneNumber?: number | null;
     closureNotices?: number[];
     diagnosis?: boolean;
+    reads?: ReadonlyMap<string, string>;
   },
 ): TerminalContext {
   const located = TabManager.locateSession(sessionId);
@@ -155,7 +169,7 @@ export function gatherContext(
     const serverInfo = info ? `${info.username}@${info.host}:${info.port}` : '';
     const mt = TerminalRegistry.get(sessionId);
     const cwd = mt?.shellState.cwd ?? '';
-    const recent = opts?.diagnosis ? '' : recentOutputFor(sessionId, maxLines);
+    const output = paneOutput(sessionId, 1, maxLines, opts?.diagnosis, opts?.reads);
     const singlePane: PaneSnapshot = {
       paneNumber: 1,
       sessionId,
@@ -163,13 +177,12 @@ export function gatherContext(
       serverInfo,
       cwd,
       ...envFacts(sessionId, isSSH),
-      recentOutput: recent,
-      lastCommand: opts?.diagnosis ? undefined : lastCommandFor(sessionId),
+      ...output,
       isTarget: true,
       isFocused: true,
     };
     return {
-      recentOutput: recent,
+      recentOutput: output.recentOutput,
       serverInfo,
       isSSH,
       cwd,
@@ -183,7 +196,7 @@ export function gatherContext(
   const { tab } = located;
   const leaves = getAllLeaves(tab.splitRoot);
   const panes = leaves.filter(leaf => !opts?.diagnosis || leaf.sessionId === sessionId).map((leaf) =>
-    snapshotPane(tab, leaf.id, leaf.sessionId, maxLines, targetPaneNumber, opts?.diagnosis),
+    snapshotPane(tab, leaf.id, leaf.sessionId, maxLines, targetPaneNumber, opts?.diagnosis, opts?.reads),
   );
   // Sort by paneNumber so the agent always sees them in stable
   // ascending order regardless of the binary tree's traversal.
@@ -281,6 +294,8 @@ function renderTopologySection(ctx: TerminalContext, contextLines: number): stri
         for (const line of neutralizeUntrustedMarkers(excerpt).split('\n')) lines.push(`      ${line}`);
         lines.push(`      ${UNTRUSTED_CLOSE}`);
       }
+    } else if (p.repeatedRead) {
+      lines.push('    recent output matches the latest read_terminal result for this pane.');
     } else if (p.recentOutput) {
       const excerpt = excerptForPane(p.recentOutput, contextLines, share);
       remainingChars -= excerpt.length;

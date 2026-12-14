@@ -1,3 +1,4 @@
+import { buildTaskRetention, isSelfCheckMessage } from './ai-agent-retention';
 // ─── AI Agent: LLM-based History Summarization ─────────────
 // When the conversation approaches the model's context window,
 // we ask the model to summarize everything except the most recent
@@ -50,6 +51,7 @@ export async function summarizeOlderMessages(
   provider: AIProvider,
   signal?: AbortSignal,
   onUsage?: (usage: TokenUsage) => void,
+  focused = false,
 ): Promise<ChatMessage[] | null> {
   if (messages.length < COMPACT_MIN_MESSAGES) return null;
 
@@ -63,7 +65,9 @@ export async function summarizeOlderMessages(
   if (toSummarize.length === 0) return null;
 
   // Build a plain-text transcript for the summarizer to read.
-  const transcript = formatTranscriptForSummary(toSummarize);
+  const transcript = formatTranscriptForSummary(
+    focused ? toSummarize.filter(m => !isSelfCheckMessage(m)) : toSummarize,
+  );
 
   // Make a single LLM call. We bypass tool support — the summarizer
   // doesn't need it, and not all providers handle tools uniformly.
@@ -99,7 +103,10 @@ export async function summarizeOlderMessages(
       '\n\n[End of summary. The conversation continues below.]',
   };
 
-  return [summaryMessage, ...toKeep];
+  // A model can omit user constraints. Carry a single bounded copy from
+  // the discarded prefix only, never the user messages kept verbatim.
+  const retained = focused ? buildTaskRetention(toSummarize, true, true) : null;
+  return retained ? [retained, summaryMessage, ...toKeep] : [summaryMessage, ...toKeep];
 }
 
 /** Flatten a message array into a plain-text transcript. */
@@ -170,9 +177,9 @@ async function callLLMOnce(
 
     const wrapped: StreamCallbacks = {
       ...callbacks,
-      onComplete: (full, tcs) => {
+      onComplete: (full, tcs, reasoning, info) => {
         clearTimeout(timer);
-        callbacks.onComplete(full, tcs);
+        callbacks.onComplete(full, tcs, reasoning, info);
       },
       onError: (err) => {
         clearTimeout(timer);

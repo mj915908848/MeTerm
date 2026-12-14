@@ -1,3 +1,5 @@
+import { TerminalReads } from './ai-terminal-context';
+import { selfCheckMessage } from './ai-agent-retention';
 import { RunStats, type Finish } from './ai-run-stats';
 import { requestProfile, profileAllows, followUpProfile, type ToolProfile } from './ai-tool-profile';
 // ─── AI Agent ─────────────────────────────────────────────────────
@@ -27,7 +29,7 @@ import { loadSettings } from './themes';
 import {
   gatherContext, buildSystemPrompt, fixCodeBlocks,
 } from './ai-agent-context';
-import { supportsHostMemory, supportsToolProfiles, supportsAgentStats } from './app-state';
+import { supportsHostMemory, supportsToolProfiles, supportsAgentStats, supportsAgentContext } from './app-state';
 import { hostNotesKey } from './ai-host-notes';
 import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
 import { createHistorySearchTool } from './ai-tools-history';
@@ -514,7 +516,7 @@ export class ToolAgent {
     } else {
       this.messages.push({ role: 'user', content: nextContent });
     }
-    trimHistory(this.messages);
+    trimHistory(this.messages, supportsAgentContext);
 
     // Reset per-turn notification throttle so the first waiting /
     // complete event of this new turn will always fire.
@@ -794,6 +796,7 @@ export class ToolAgent {
     let consecutiveErrors = 0;
     let llmRetryCount = 0;
     let contextCompressions = 0;
+    const reads = supportsAgentContext ? new TerminalReads() : undefined;
     const selfCheck = newSelfCheckState();
     const evidence = new ExperienceEvidence();
     let evidenceSession: string | undefined;
@@ -833,7 +836,8 @@ export class ToolAgent {
 
       // MicroCompact: truncate older tool outputs before every call.
       // Cheap, no model call, keeps the most recent 2 tool results intact.
-      microCompact(this.messages);
+      microCompact(this.messages, 800, 2, 8000, supportsAgentContext);
+      let prepared = reads?.prepare(this.messages);
 
       // AutoCompact (preventive): if estimated tokens are over the
       // threshold, proactively shrink history before we hit a hard
@@ -846,7 +850,7 @@ export class ToolAgent {
       if (
         contextCompressions < MAX_CONTEXT_COMPRESSIONS &&
         shouldAutoCompact(
-          this.messages,
+          prepared?.history ?? this.messages,
           historyBudgetTokens,
           settings.aiMaxTokens,
           toolSpecTokens + this.lastSystemPromptTokens,
@@ -885,6 +889,7 @@ export class ToolAgent {
             compactProvider,
             compactCtl.signal,
             (usage) => { this.runUsage = addUsage(this.runUsage, usage); },
+            supportsAgentContext,
           );
           if (summarized) {
             const beforeMessageCount = this.messages.length;
@@ -916,7 +921,7 @@ export class ToolAgent {
           // compressContext mutates the array in place, so sample the
           // length before calling it.
           const beforeMessageCount = this.messages.length;
-          const compressed = compressContext(this.messages);
+          const compressed = compressContext(this.messages, supportsAgentContext);
           if (compressed) {
             contextCompressions++;
             callbacks.onContextCompressed?.({
@@ -926,6 +931,7 @@ export class ToolAgent {
             });
           }
         }
+        prepared = reads?.prepare(this.messages);
       }
 
       // Refresh terminal context each iteration (captures latest
@@ -937,7 +943,7 @@ export class ToolAgent {
       const closureNotices = diagnosis || profile === 'explain' ? [] : meta.consumeClosureNotices();
       const ctx = gatherContext(sessionId, contextLines, {
         targetPaneNumber: meta.targetPaneNumber,
-        closureNotices, diagnosis: diagnosis || profile === 'explain',
+        closureNotices, diagnosis: diagnosis || profile === 'explain', reads: prepared?.latest,
       });
       const hasTools = useTools && toolSpecs.length > 0;
       const systemPrompt = buildSystemPrompt(ctx, hasTools, {
@@ -974,7 +980,7 @@ export class ToolAgent {
 
       const fullMessages: ChatMessage[] = [
         { role: 'system', content: systemPrompt.text, stablePrefixChars: systemPrompt.stablePrefixChars },
-        ...this.messages,
+        ...(prepared?.history ?? this.messages),
       ];
 
       const provider = makeProvider(providerConfig);
@@ -1047,7 +1053,7 @@ export class ToolAgent {
           if (checkNote) {
             selfCheck.nudged = true;
             callbacks.onThinkingComplete?.(fixed);
-            this.messages.push({ role: 'user', content: checkNote });
+            this.messages.push(selfCheckMessage(checkNote));
             continue;
           }
 
@@ -1486,6 +1492,11 @@ export class ToolAgent {
             name: r.toolName,
             content: normalizedContent,
           });
+          if (r.toolName === 'read_terminal' && !r.isError && reads) {
+            const decision = decisions.get(r.callId);
+            const source = decision?.kind === 'run' && terminalSessionFor(toolCtx, decision.args);
+            if (source) reads.record(this.messages[this.messages.length - 1], source);
+          }
           // UI callback: text + optional images attached via onToolImages.
           evidence.observe(r.toolName, uiText, r.isError || resultLooksFailed(uiText, r.toolName));
           callbacks.onToolResult?.(r.toolName, uiText, r.isError);
@@ -1557,7 +1568,7 @@ export class ToolAgent {
             // compressContext mutates the array in place, so sample the
             // length before calling it.
             const beforeMessageCount = this.messages.length;
-            const compressed = compressContext(this.messages);
+            const compressed = compressContext(this.messages, supportsAgentContext);
             if (compressed) {
               contextCompressions++;
               callbacks.onContextCompressed?.({
