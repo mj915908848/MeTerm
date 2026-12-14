@@ -642,6 +642,11 @@ export interface Translations {
   aiTransferWaiting: string;
   aiTransferCancel: string;
   aiTransferCompleted: string;
+  aiConfirmPending: string;
+  aiConfirmApproved: string;
+  aiConfirmRejected: string;
+  aiConfirmEdited: string;
+  aiConfirmTimeout: string;
   aiConfirmReject: string;
   aiConfirmEdit: string;
   aiConfirmAllOccurrences: string;
@@ -1488,6 +1493,11 @@ const translations: Record<Language, Translations> = {
     aiTransferWaiting: 'waiting…',
     aiTransferCancel: 'Cancel transfer',
     aiTransferCompleted: 'completed',
+    aiConfirmPending: 'Needs approval',
+    aiConfirmApproved: 'Approved',
+    aiConfirmRejected: 'Rejected',
+    aiConfirmEdited: 'Edited',
+    aiConfirmTimeout: 'Timed out',
     aiConfirmReject: 'Reject',
     aiConfirmEdit: 'Edit',
     aiConfirmAllOccurrences: ' (all occurrences)',
@@ -2360,6 +2370,11 @@ const translations: Record<Language, Translations> = {
     aiTransferWaiting: '等待中…',
     aiTransferCancel: '取消传输',
     aiTransferCompleted: '已完成',
+    aiConfirmPending: '待确认',
+    aiConfirmApproved: '已允许',
+    aiConfirmRejected: '已拒绝',
+    aiConfirmEdited: '已修改',
+    aiConfirmTimeout: '已超时',
     aiConfirmReject: '拒绝',
     aiConfirmEdit: '编辑',
     aiConfirmAllOccurrences: '（全部匹配项）',
