@@ -94,7 +94,9 @@ class ServerInfoPanelClass {
     this._open = true;
 
     // Single left dock: the file sidebar (sidebar mode) has to give way.
-    void import('./file-manager-toggle').then((m) => m.closeFileSidebarForDockSwap());
+    void import('./file-manager-toggle').then((m) => {
+      if (TabManager.activeTabId === tabId && this.isOpen()) m.closeFileSidebarForDockSwap();
+    });
 
     this.syncToActiveSession();
     this.requestSysInfo();

@@ -67,7 +67,9 @@ export function getSidePanelBounds(): { min: number; max: number } {
   const jsHandle = mainContent.querySelector('.js-panel-resize-handle') as HTMLElement | null;
   const jsHandleW = jsHandle && jsHandle.style.display !== 'none' ? jsHandle.offsetWidth : 0;
 
-  const available = totalW - jsWidth - jsHandleW;
+  const rail = mainContent.querySelector<HTMLElement>('.terminal-tools');
+  const railWidth = rail ? rail.offsetWidth + (parseFloat(getComputedStyle(mainContent).columnGap) || 0) : 0;
+  const available = totalW - jsWidth - jsHandleW - railWidth;
   return {
     min: Math.max(SIDE_MIN_WIDTH, Math.round(available * SIDE_MIN_RATIO)),
     max: Math.min(SIDE_MAX_WIDTH, Math.round(available * SIDE_MAX_RATIO)),

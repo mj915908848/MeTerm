@@ -8,6 +8,7 @@
  * - WIN_ICON_* constants
  */
 
+import { renderTerminalTools, type ToolButtons } from './terminal-tools';
 import { TabManager } from './tabs';
 import { icon } from './icons';
 import { t } from './i18n';
@@ -21,7 +22,7 @@ import { updateSSHHomeView, exportConnectionsToFile, formatSSHExportResult, impo
 import { showHomeView, showGalleryView, openSettings } from './view-manager';
 import { createNewSession, closeAllSessions, createNewWindowNearCurrent } from './session-actions';
 import { renderTabs } from './tab-renderer';
-import { settings, isHomeView, isGalleryView, isWindowsPlatform, isMacPlatform, activeJumpServers } from './app-state';
+import { settings, isHomeView, isGalleryView, isWindowsPlatform, isMacPlatform, supportsConnectionWorkflow, activeJumpServers } from './app-state';
 import { toggleJumpServerPanel, isJumpServerPanelOpen, showJsConnectionContextMenu } from './jumpserver-panel';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
@@ -241,6 +242,11 @@ export function showWindowsToolbarMenu(anchor: HTMLElement): void {
 export function renderToolbarActions(): void {
   if (!_aiChatToggleHooked) {
     _aiChatToggleHooked = true;
+    if (supportsConnectionWorkflow) {
+      const refresh = () => queueMicrotask(renderToolbarActions);
+      window.addEventListener('meterm-server-conn-updated', refresh);
+      document.addEventListener('file-panel-toggled', refresh);
+    }
     document.addEventListener('ai-chat-toggled', () => renderToolbarActions());
   }
 
@@ -309,10 +315,7 @@ export function renderToolbarActions(): void {
   // an active terminal.
   const hasActiveSession = TabManager.tabs.length > 0 && !isHomeView && !isGalleryView;
 
-  // Server info (left dock) — placed before the file manager so the two docks
-  // read left-to-right in the order they occupy the window. Only SSH sessions
-  // get the entry: a local session has no remote side, and a JumpServer
-  // session's Koko connection carries no exec channel (hasRemoteServerInfo).
+  const tools: ToolButtons = {};
   const siSessionId = TabManager.getActiveSessionId() ?? null;
   if (hasActiveSession && hasRemoteServerInfo(siSessionId)) {
     const siBtn = document.createElement('button');
@@ -321,7 +324,8 @@ export function renderToolbarActions(): void {
     siBtn.title = t('serverInfoToggle');
     siBtn.innerHTML = `<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><line x1="7" y1="7.5" x2="7.01" y2="7.5"/><line x1="7" y1="16.5" x2="7.01" y2="16.5"/></svg></span>`;
     siBtn.onclick = () => { ServerInfoPanel.toggle(); };
-    toolbarLeftEl.appendChild(siBtn);
+    if (supportsConnectionWorkflow) tools.monitor = siBtn;
+    else toolbarLeftEl.appendChild(siBtn);
   }
 
   // File manager toggle button — only when tabs exist and not in home/gallery view
@@ -337,7 +341,8 @@ export function renderToolbarActions(): void {
       fmBtn.onclick = () => {
         toggleFileManager(activeSessionId);
       };
-      toolbarLeftEl.appendChild(fmBtn);
+      if (supportsConnectionWorkflow) tools.files = fmBtn;
+      else toolbarLeftEl.appendChild(fmBtn);
     }
   }
 
@@ -399,7 +404,8 @@ export function renderToolbarActions(): void {
         // when the panel is closed from its own header ✕ or by Esc.
         AICapsuleManager.toggleChatSidebar(agentSessionId);
       };
-      toolbarRightEl.appendChild(agentBtn);
+      if (supportsConnectionWorkflow) tools.ai = agentBtn;
+      else toolbarRightEl.appendChild(agentBtn);
     }
   }
 
@@ -461,6 +467,7 @@ export function renderToolbarActions(): void {
     closeBtn.onclick = () => { void getCurrentWindow().close(); };
     toolbarRightEl.appendChild(closeBtn);
   }
+  renderTerminalTools(tools, renderToolbarActions);
 }
 
 // ── JumpServer dropdown (multiple connections) ──

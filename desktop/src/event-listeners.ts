@@ -8,6 +8,7 @@
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { enterMirror, exitMirror } from './viewer-mirror';
+import { ServerInfoPanel } from './server-info-panel';
 import { DrawerManager } from './drawer';
 import { SidebarManager } from './file-sidebar';
 import { getAllLeaves } from './split-pane';
@@ -62,7 +63,7 @@ import {
 import {
   port, authToken, metermReady, setPort, setAuthToken, setMetermReady,
   settings, setSettings,
-  isHomeView, isGalleryView,
+  isHomeView, isGalleryView, supportsConnectionWorkflow,
   sshConfigMap, sessionProgressMap,
   isMacPlatform, isWindowsPlatform,
   setLastFocusedMainWindowLabel,
@@ -232,6 +233,7 @@ export function setupDomEventListeners(): void {
     }
     // Only switch AI Bar, keep side panel as-is (shared within tab)
     AICapsuleManager.switchBarOnly(sessionId, terminalPanelEl);
+    if (supportsConnectionWorkflow && ServerInfoPanel.isOpen()) ServerInfoPanel.syncToActiveSession();
     TerminalRegistry.focusTerminal(sessionId);
 
     // Phase 2: refresh the status-bar pane capsule for the

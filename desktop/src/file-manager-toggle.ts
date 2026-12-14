@@ -30,7 +30,11 @@ export function toggleFileManager(sessionId: string): void {
   // server-info panel, and vice versa.
   const willOpen = mode === 'sidebar' ? !SidebarManager.isOpen(sessionId) : !DrawerManager.isOpen(sessionId);
   if (willOpen && mode === 'sidebar') {
-    void import('./server-info-panel').then((m) => m.ServerInfoPanel.close());
+    void import('./server-info-panel').then((m) => {
+      if (TabManager.getActiveSessionId() === sessionId && SidebarManager.isOpen(sessionId) && m.ServerInfoPanel.isOpen()) {
+        m.ServerInfoPanel.close();
+      }
+    });
   }
   if (mode === 'sidebar') {
     if (!SidebarManager.has(sessionId)) {
