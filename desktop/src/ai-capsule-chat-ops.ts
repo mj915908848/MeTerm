@@ -2,9 +2,10 @@
 // Create / open / minimize / close the chat panel, plus conversation
 // restoration and "send to LLM" logic. Extracted from ai-capsule.ts.
 
+import { openSkills, supportsSkills } from './ai-skills-dialog';
 import { showResume, supportsTaskResume } from './ai-task-resume-ui';
 import { trackRun } from './ai-task-resume';
-import { t, tf } from './i18n';
+import { getLanguage, t, tf } from './i18n';
 import { installChatScrollFollow, scrollChatToEnd } from './ai-chat-scroll';
 import { loadSettings } from './themes';
 import { TerminalRegistry } from './terminal';
@@ -29,7 +30,7 @@ import { clearPendingAttachments } from './ai-capsule-file-attach';
 import { attachLightboxClick } from './ai-image-lightbox';
 import { renderEmptyState } from './ai-empty-state';
 import { hostsMatch } from './ai-conversation-host';
-import { allowConversationSend, currentConversationHost, focusedRunTarget, previewHostConversation } from './ai-conversation-host-ui';
+import { allowConversationSend, conversationHostLabel, currentConversationHost, focusedRunTarget, previewHostConversation } from './ai-conversation-host-ui';
 import { bindLegacyConversation } from './ai-capsule-chat-persistence';
 import { announceHostNotes, attachPersistentTodoListener, buildUserMessageActions } from './ai-capsule-chat-ui';
 import { renderTodoBoard as renderTodoBoardImport, restoreTodoBoardFromHistory, appendToolCardGrouped, appendToRunGroup, collapseToolGroups } from './ai-capsule-tool-ui';
@@ -288,6 +289,35 @@ export function createChatPanel(
   closeBtn.addEventListener('click', () => closeChatAndSave(currentInstance(), host));
 
   header.appendChild(title);
+  if (supportsSkills) {
+    const skills = document.createElement('button');
+    skills.className = 'ai-chat-header-btn';
+    skills.title = getLanguage() === 'zh' ? 'Agent 技能' : 'Agent Skills';
+    skills.setAttribute('aria-label', skills.title);
+    skills.innerHTML = `<svg ${HEADER_SVG}><path d="m8 1 7 4-7 4-7-4zM1 8l7 4 7-4M1 11l7 4 7-4"/></svg>`;
+    skills.onclick = () => {
+      const initial = currentInstance();
+      const target = focusedRunTarget(initial);
+      const id = initial.currentConversationId;
+      const zh = getLanguage() === 'zh';
+      openSkills(target ? {
+        label: conversationHostLabel(target.host) + (zh ? ' · 窗格 ' : ' · Pane ') + target.paneNumber,
+        send(prompt) {
+          const active = currentInstance();
+          const live = focusedRunTarget(active);
+          if (!panel.isConnected || !panel.getClientRects().length
+            || !live || live.sessionId !== target.sessionId || live.paneNumber !== target.paneNumber
+            || !hostsMatch(live.host, target.host) || active.currentConversationId !== id
+            || active.isStreaming || active.agentDone || active.state.restoringFile
+            || active.pendingImages.length || active.pendingAttachments.length) return false;
+          if (!sendToLLMFrom(active, prompt, host)) return false;
+          leaveHeaderHistoryView(active, instance, panel, host);
+          return true;
+        },
+      } : undefined);
+    };
+    header.appendChild(skills);
+  }
   header.appendChild(newChatBtn);
   header.appendChild(clearBtn);
   header.appendChild(layoutBtn);
