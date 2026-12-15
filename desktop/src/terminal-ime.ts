@@ -3,7 +3,6 @@ import { readText as clipboardReadText, writeText as clipboardWriteText } from '
 import { encodeMessage, MsgInput } from './protocol';
 import { sendToTerminal } from './terminal-transport';
 import type { ManagedTerminal } from './terminal-types';
-import type { InlineCompletion } from './cmd-completion';
 
 /**
  * Set up custom key event handler with clipboard shortcuts + inline completion.
@@ -21,26 +20,10 @@ export function setupKeyHandler(mt: ManagedTerminal, terminal: Terminal): void {
     }
 
     // Inline ghost text completion key interception
-    if (event.type === 'keydown' && !event.isComposing) {
-      const completion = (mt as any)._inlineCompletion as InlineCompletion | undefined;
-      if (completion?.isActive()) {
-        if (event.key === 'ArrowRight' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-          if (completion.handleRightArrow()) {
-            event.preventDefault();
-            return false;
-          }
-        }
-        if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.shiftKey && !event.ctrlKey) {
-          if (completion.handleUpDown(event.key === 'ArrowUp' ? 'up' : 'down')) {
-            event.preventDefault();
-            return false;
-          }
-        }
-        if (event.key === 'Escape') {
-          completion.hideGhost();
-          // Don't return false — let Escape propagate
-        }
-      }
+    const completion = mt.inlineCompletion;
+    if (completion?.handleKey(event)) {
+      event.preventDefault();
+      return false;
     }
 
     // 阻止单独按下修饰键时 xterm.js 自动滚到底部（影响 Ctrl/Cmd+Click 文件链接）

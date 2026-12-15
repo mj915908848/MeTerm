@@ -1,3 +1,4 @@
+import type { InlineCompletion } from './cmd-completion';
 import type { Terminal } from '@xterm/xterm';
 import type { CanvasAddon } from '@xterm/addon-canvas';
 import type { FitAddon } from '@xterm/addon-fit';
@@ -30,6 +31,7 @@ export interface SessionInfo {
 }
 
 export interface ManagedTerminal {
+  inlineCompletion?: InlineCompletion;
   id: string;
   title: string;
   shellTitle: string;

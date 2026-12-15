@@ -22,7 +22,7 @@ import { AppSettings, getTheme, getColorSchemeBg, hexToRgba } from './themes';
 import { loadFont, getFontFamily, getEffectiveFontWeight } from './fonts';
 import { DrawerManager } from './drawer';
 import { registerFileLinkProvider, getSSHDirProbe, clearSSHDirProbe } from './terminal-file-link';
-import { isMacPlatform, isWindowsPlatform, supportsCommandTracking } from './app-state';
+import { isMacPlatform, isWindowsPlatform, supportsCommandTracking, jumpServerConfigMap } from './app-state';
 import type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 export type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 import { patchCanvasBgOpacity, patchOverlayScrollbar, patchCanvasTextRendering, patchCanvasSharpness } from './terminal-patches';
@@ -42,6 +42,8 @@ import { handleOscEvents, type OscHandlerCallbacks } from './terminal-osc';
 import { setShellType } from './ai-tools';
 import { connectTerminal } from './terminal-websocket';
 import { sendToTerminal } from './terminal-transport';
+import { getHistoryKey, loadHistory } from './ai-capsule-history';
+import { suggestCommand } from './cmd-completion-history';
 import { InlineCompletion } from './cmd-completion';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { setupClickToMoveCursor } from './terminal-click-move';
@@ -221,19 +223,25 @@ class TerminalRegistryClass {
    * for `globalCompletionIndex.ready`; the same index instance becomes usable
    * as soon as history or tldr data arrives. */
   private _syncInlineCompletion(mt: ManagedTerminal, enabled: boolean): void {
-    const existing = (mt as any)._inlineCompletion as InlineCompletion | undefined;
+    const existing = mt.inlineCompletion;
     if (enabled && !existing) {
       const completion = new InlineCompletion(
-        mt.id,
-        mt.terminal,
-        mt.container,
+        mt.terminal, mt.container,
+        listener => this.onInput(mt.id, listener),
         globalCompletionIndex,
+        isMacPlatform || isWindowsPlatform ? prefix => {
+          if (mt.shellState.hookInjected && mt.shellState.phase !== 'ready') return null;
+          const key = getHistoryKey(mt.id);
+          if (key === 'local' && jumpServerConfigMap.has(mt.id)) return null;
+          return suggestCommand(prefix, mt.shellState.cwd, loadHistory(key), () =>
+            this.settings?.tldrEnabled ? globalCompletionIndex.getMatches(prefix, 1, 'tldr')[0]?.text ?? null : null);
+        } : undefined,
       );
       completion.attach();
-      (mt as any)._inlineCompletion = completion;
+      mt.inlineCompletion = completion;
     } else if (!enabled && existing) {
       existing.detach();
-      delete (mt as any)._inlineCompletion;
+      delete mt.inlineCompletion;
     }
   }
 
@@ -1162,7 +1170,7 @@ class TerminalRegistryClass {
     if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
     if (mt.observer) mt.observer.disconnect();
     // Detach inline completion
-    const ic = (mt as any)._inlineCompletion as InlineCompletion | undefined;
+    const ic = mt.inlineCompletion;
     if (ic) ic.detach();
     this.inputListeners.delete(sessionId);
     this.outputListeners.delete(sessionId);
@@ -1509,7 +1517,7 @@ class TerminalRegistryClass {
       return;
     }
     mt.ended = true;
-    const completion = (mt as any)._inlineCompletion as InlineCompletion | undefined;
+    const completion = mt.inlineCompletion;
     if (completion) completion.detach();
     this.inputListeners.delete(sessionId);
     this.outputListeners.delete(sessionId);
