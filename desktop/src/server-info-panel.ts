@@ -17,14 +17,15 @@
  * DrawerManager, which stores them on the instance and re-renders into whichever
  * container is registered here (drawer-system-info.ts).
  */
-import { t } from './i18n';
+import { intervals, monitorFor } from './server-monitor';
+import { getLanguage, t } from './i18n';
 import { TerminalRegistry } from './terminal';
 import { TabManager } from './tabs';
 import { DrawerManager } from './drawer';
 import { renderSysInfo, registerSysInfoContainer, unregisterSysInfoContainer } from './drawer-system-info';
 import { attachDockResizer, createDockHeader, loadDockWidth, mountInDock } from './dock-panel';
 import { escapeHtml } from './status-bar';
-import { isHomeView, isGalleryView } from './app-state';
+import { supportsServerMonitor, isHomeView, isGalleryView } from './app-state';
 
 /** Matches the compact breakpoint in drawer-system-info.ts. */
 const COMPACT_BREAKPOINT = 104;
@@ -69,6 +70,54 @@ class ServerInfoPanelClass {
   private timer: number | null = null;
   /** Ticks since the process list was last asked for — see PROCESS_EVERY_TICKS. */
   private processTick = 0;
+  private controls?: HTMLDivElement;
+  private paused = false;
+  private interval = SYSINFO_INTERVAL_MS;
+  private clock?: number;
+
+  private buildControls(): HTMLDivElement {
+    const zh = getLanguage() === 'zh';
+    const bar = document.createElement('div');
+    bar.className = 'si-controls';
+    const saved = Number(localStorage.getItem('server-monitor.interval'));
+    if (intervals.includes(saved)) this.interval = saved;
+    bar.innerHTML = `<select aria-label="${zh ? '刷新间隔' : 'Refresh interval'}">
+      ${intervals.map(ms => `<option value="${ms}">${ms / 1000}s</option>`).join('')}
+    </select><button class="pause"></button><button class="refresh">${zh ? '刷新' : 'Refresh'}</button><small></small>`;
+    const select = bar.querySelector('select')!;
+    select.value = String(this.interval);
+    select.onchange = () => {
+      this.interval = Number(select.value);
+      localStorage.setItem('server-monitor.interval', select.value);
+      this.stopPolling();
+      if (this.canPoll()) this.startPolling();
+    };
+    const pause = bar.querySelector<HTMLButtonElement>('.pause')!;
+    pause.textContent = zh ? '暂停' : 'Pause';
+    pause.onclick = () => {
+      this.paused = !this.paused;
+      pause.textContent = this.paused ? (zh ? '继续' : 'Resume') : (zh ? '暂停' : 'Pause');
+      if (!this.paused) this.requestSysInfo(true);
+      this.updateStatus();
+    };
+    bar.querySelector<HTMLButtonElement>('.refresh')!.onclick = () => {
+      if (this.canPoll() && this.sessionId) this.pollMonitor(this.sessionId, true);
+    };
+    return bar;
+  }
+
+  private updateStatus(): void {
+    if (!this.controls || !this.sessionId) return;
+    const zh = getLanguage() === 'zh';
+    const stamp = DrawerManager.getInstance(this.sessionId)?.prevNetTimestamp;
+    const online = DrawerManager.getFileManager(this.sessionId)?.serverInfoConnected;
+    const stale = stamp && Date.now() - stamp > Math.max(15000, this.interval * 2);
+    const status = this.controls.querySelector('small')!;
+    const label = !online ? (zh ? '已断开' : 'Offline') : this.paused ? (zh ? '已暂停' : 'Paused')
+      : stale ? (zh ? '数据过期' : 'Stale') : stamp ? (zh ? '更新于' : 'Updated') : (zh ? '等待数据' : 'Waiting');
+    status.classList.toggle('warn', !online || !!stale);
+    status.textContent = label + (stamp ? ' ' + new Date(stamp).toLocaleTimeString() : '');
+  }
 
   /** User intent for the currently active tab. */
   isOpen(): boolean {
@@ -98,8 +147,9 @@ class ServerInfoPanelClass {
       if (TabManager.activeTabId === tabId && this.isOpen()) m.closeFileSidebarForDockSwap();
     });
 
+    const previous = this.sessionId;
     this.syncToActiveSession();
-    this.requestSysInfo();
+    if (previous === this.sessionId) this.requestSysInfo(true);
     TerminalRegistry.resizeAll();
     this.renderToolbar();
   }
@@ -224,6 +274,8 @@ class ServerInfoPanelClass {
       this.infoEl = infoEl;
     }
 
+    this.updateStatus();
+    if (this.controls && this.infoEl.querySelector(".si-monitor") && !this.compact) return;
     const info = DrawerManager.getServerInfo(sessionId);
     this.infoEl.innerHTML = `${this.connBlock(info)}`
       + (instance.sysInfo ? '' : `<div class="server-info-loading">${t('serverInfoLoading')}</div>`);
@@ -246,12 +298,24 @@ class ServerInfoPanelClass {
 
   // ── sysinfo polling ──
 
+  private pollMonitor(sessionId: string, forceProcesses: boolean): void {
+    const fileManager = DrawerManager.getFileManager(sessionId);
+    const instance = DrawerManager.getInstance(sessionId);
+    if (!instance || !fileManager?.serverInfoConnected) return;
+    const monitor = monitorFor(instance);
+    if (monitor.request('sysinfo')) fileManager.requestServerInfo('sysinfo');
+    if ((forceProcesses || Date.now() - monitor.processesAt >= PROCESS_INTERVAL_MS - 250)
+        && monitor.request('processes')) fileManager.requestServerInfo('processes');
+  }
+
   private startPolling(): void {
     if (this.timer !== null) return;
-    this.timer = window.setInterval(() => this.requestSysInfo(), SYSINFO_INTERVAL_MS);
+    if (this.controls) this.clock = window.setInterval(() => this.updateStatus(), 1000);
+    this.timer = window.setInterval(() => this.requestSysInfo(), this.interval);
   }
 
   private stopPolling(): void {
+    clearInterval(this.clock);
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -283,6 +347,7 @@ class ServerInfoPanelClass {
   }
 
   private requestSysInfo(forceProcesses = false): void {
+    if (this.paused) return;
     // Gated here as well as at the timer: open() and a session switch each fire a
     // request directly, so "nothing is on screen" has to hold for every caller —
     // not only for the path that remembered to stop the timer.
@@ -294,6 +359,7 @@ class ServerInfoPanelClass {
     // sysinfo is the gauge and goes out every tick. The process box lives in
     // this panel too, but nothing else polls it — so it still rides the same
     // tick, just far more rarely.
+    if (this.controls) return this.pollMonitor(sessionId, forceProcesses);
     fileManager?.requestServerInfo('sysinfo');
     const due = forceProcesses || this.processTick % PROCESS_EVERY_TICKS === 0;
     this.processTick++;
@@ -356,6 +422,7 @@ class ServerInfoPanelClass {
 
     const header = createDockHeader(t('serverInfoToggle'), t('serverInfoPanelClose'), () => this.close());
     panel.appendChild(header);
+    if (supportsServerMonitor) panel.appendChild(this.controls = this.buildControls());
 
     const body = document.createElement('div');
     body.className = 'server-info-panel-body';

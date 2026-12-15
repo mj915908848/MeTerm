@@ -80,6 +80,8 @@ export class FileManager {
   private currentPath: string = '/';
   private _showHiddenFiles: boolean = false;
 
+  get serverInfoConnected(): boolean { return this._isConnected; }
+
   private get _isConnected(): boolean {
     return !!(this.transport?.connected) || (this.ws?.readyState === WebSocket.OPEN);
   }
