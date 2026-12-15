@@ -55,6 +55,7 @@ import {
   processNextUpload as _processNextUpload,
   uploadDirectory as _uploadDirectory,
   downloadFile as _downloadFile,
+  downloadSelection,
   processNextDownload as _processNextDownload,
   dlCallbacks as _dlCallbacks,
   checkFileExists as _checkFileExists,
@@ -243,6 +244,7 @@ export class FileManager {
       setBatchDirAction: (v) => { this._batchDirAction = v; },
       get batchUploadCount() { return self._batchUploadCount; },
       setBatchUploadCount: (v) => { this._batchUploadCount = v; },
+      addTransferRecords: items => this._transferHistory!.addTransferRecords(items),
       addTransferRecord: (type, filename, path, size, savePath) => this.addTransferRecord(type, filename, path, size, savePath),
       updateTransferProgress: (id, progress, status, error) => this.updateTransferProgress(id, progress, status, error),
       updateTransferSize: (id, size) => this._transferHistory!.updateTransferSize(id, size),
@@ -1139,6 +1141,10 @@ export class FileManager {
 
   private async downloadFile(filename: string, isDir: boolean = false): Promise<void> {
     await _downloadFile(this._transferCtx(), filename, isDir);
+  }
+
+  async downloadSelectedFiles(files: import('./file-download-batch').DownloadSelection[]): Promise<void> {
+    await downloadSelection(this._transferCtx(), files);
   }
 
   /** Public download entry for sidebar tree */

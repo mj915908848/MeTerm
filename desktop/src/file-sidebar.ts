@@ -144,7 +144,7 @@ class SidebarManagerClass {
           invoke('open_path', { path: node.path }).catch(() => {});
         } else {
           // Remote non-editable: download
-          fileManager.downloadFilePublic(node.name, false);
+          fileManager.downloadFilePublic(node.path, false);
         }
       },
       onContextMenu: (_node, event) => { void event; },
@@ -260,6 +260,10 @@ class SidebarManagerClass {
     });
     setupContextMenu(drawerInst, treeContainer, undefined, {
       getCurrentDir: () => instance.currentRootPath,
+      getTreeSelection: () => tree.getSelectedPaths().flatMap(path => {
+        const node = tree.getNode(path);
+        return node ? [{ path, isDir: node.isDir, size: node.size }] : [];
+      }),
       // 文件夹右键 → "设为根目录"，等同拖入面包屑设根
       onSetAsRoot: (path) => this.setTreeRootAndLock(instance, path),
     });

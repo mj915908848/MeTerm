@@ -1,3 +1,4 @@
+import { drawerDownloads, type DownloadSelection } from './file-download-batch';
 import type { DrawerInstance } from './drawer';
 import { MsgInput } from './protocol';
 import { escapeHtml } from './status-bar';
@@ -8,7 +9,7 @@ import { openFileInEditor } from './file-editor-bridge';
 import { isImageFile } from './file-editor-md';
 import { loadSettings, updateSettings } from './themes';
 import { invoke } from '@tauri-apps/api/core';
-import { isMacPlatform } from './app-state';
+import { isMacPlatform, isWindowsPlatform } from './app-state';
 import { t } from './i18n';
 import { showFileDetailsDialog } from './file-details-dialog';
 
@@ -109,6 +110,7 @@ function buildMenu(items: MenuItem[], parent: HTMLElement, closeMenu: () => void
 }
 
 export interface ContextMenuOptions {
+  getTreeSelection?: () => DownloadSelection[];
   /** Provide the "current directory" for the context (e.g. sidebar tree root) */
   getCurrentDir?: () => string;
   /** Re-root the file tree at the right-clicked folder (sidebar only). When
@@ -139,8 +141,10 @@ export function setupContextMenu(
     const fm = instance.fileManager;
     if (!fm) return;
 
-    const selected = fm.getSelectedFiles();
-    const multiSelect = selected.length > 1;
+    const batch = (isMacPlatform || isWindowsPlatform) && instance.executorType !== 'local';
+    const treeSelection = batch ? options?.getTreeSelection?.() : undefined;
+    const selected = treeSelection?.map(item => item.path) ?? fm.getSelectedFiles();
+    const multiSelect = selected.length > 1 && (!batch || !!treeSelection || !fileName || selected.includes(fileName));
     const hasFile = fileName !== null;
     const fullPath = hasFile ? fm.getFullPath(fileName) : '';
     const getSafeShellArg = (path: string): string | null => {
@@ -154,15 +158,6 @@ export function setupContextMenu(
         }).catch(() => {});
       }
       return quoted;
-    };
-
-    // Resolve selected items to full paths and detect which are dirs
-    const resolveSelectedInfo = (): { path: string; isDir: boolean }[] => {
-      return selected.map(f => {
-        const p = f.startsWith('/') ? f : fm.getFullPath(f);
-        const info = fm.getFileInfo(f.startsWith('/') ? (f.split('/').pop() || f) : f);
-        return { path: p, isDir: info?.is_dir ?? false };
-      });
     };
 
     // Directory for "new file/folder" operations:
@@ -238,16 +233,26 @@ export function setupContextMenu(
     if (multiSelect) {
       const fullPaths = selected.map(f => f.startsWith('/') ? f : fm.getFullPath(f));
 
-      items.push({
-        label: t('ctxMenuDownloadN').replace('{count}', String(selected.length)),
-        disabled: isLocal,
-        action: isLocal ? undefined : async () => {
-          const infos = resolveSelectedInfo();
-          for (const info of infos) {
-            await (fm as any).downloadFile(info.path, info.isDir);
-          }
-        },
-      });
+      if (batch) {
+        const files = treeSelection ?? drawerDownloads(fm.getCurrentPath(), selected, fm.getFiles());
+        const count = files.filter(file => !file.isDir).length;
+        items.push({
+          label: t('ctxMenuDownloadN').replace('{count}', String(count)),
+          disabled: count === 0,
+          action: () => fm.downloadSelectedFiles(files),
+        });
+      } else {
+        items.push({
+          label: t('ctxMenuDownloadN').replace('{count}', String(selected.length)),
+          disabled: isLocal,
+          action: isLocal ? undefined : async () => {
+            for (const path of fullPaths) {
+              const info = fm.getFileInfo(path.split('/').pop() || path);
+              await fm.downloadFilePublic(path, info?.is_dir ?? false);
+            }
+          },
+        });
+      }
       items.push({ separator: true, label: '' });
       items.push({
         label: t('ctxMenuCopyToN').replace('{count}', String(selected.length)),

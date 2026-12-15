@@ -64,3 +64,20 @@ test('the list is newest first, capped, and tolerates corrupt storage', () => {
   const broken = { getItem: () => '{not json', setItem: () => {} };
   assert.deepEqual(new TransferStore(broken, () => 'i').list(), []);
 });
+
+test('a large download batch saves once and keeps even the oldest active transfer visible', () => {
+  const storage = memory();
+  let writes = 0;
+  const store = new TransferStore({
+    ...storage, setItem(key, value) { writes++; storage.setItem(key, value); },
+  }, () => 'interrupted');
+  const batch = Array.from({ length: MAX_TRANSFER_RECORDS + 5 }, (_, i) =>
+    record('d' + i, 'pending', i, { type: 'download' }));
+  store.addMany(batch);
+  assert.equal(writes, 1);
+  assert.equal(store.list().length, batch.length);
+  assert.ok(store.list().some(r => r.id === 'd0'));
+  for (const row of batch) row.status = 'completed';
+  store.save();
+  assert.equal(store.list().length, MAX_TRANSFER_RECORDS);
+});

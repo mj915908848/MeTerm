@@ -153,25 +153,27 @@ export class TransferHistoryManager {
   }
 
   addTransferRecord(type: 'upload' | 'download', filename: string, path: string, size: number, savePath?: string): string {
-    const id = `${type}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    const record: TransferRecord = {
-      id,
-      type,
-      filename,
-      path,
-      size,
+    return this.addTransferRecords([{ type, filename, path, size, savePath }])[0];
+  }
+
+  addTransferRecords(items: Pick<TransferRecord, 'type' | 'filename' | 'path' | 'size' | 'savePath'>[]): string[] {
+    const records: TransferRecord[] = items.map(item => ({
+      ...item,
+      id: `${item.type}-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
       progress: 0,
       status: 'pending',
       timestamp: Date.now(),
-      savePath,
       serverLabel: this.serverLabel,
-    };
-
-    transferStore().add(record);
-    document.dispatchEvent(new CustomEvent('status-bar-transfer', {
-      detail: { sessionId: this.sessionId, id, type, progress: 0, status: 'pending' }
     }));
-    return id;
+    transferStore().addMany(records);
+    // Register the whole batch before repainting either transfer panel.
+    const ids = records.map(r => r.id);
+    if (records.length) {
+      document.dispatchEvent(new CustomEvent('status-bar-transfer', {
+        detail: { sessionId: this.sessionId, id: ids[0], type: records[0].type, progress: 0, status: 'pending', pending: records.map(({ id, type }) => ({ id, type })) },
+      }));
+    }
+    return ids;
   }
 
   updateTransferProgress(id: string, progress: number, status: TransferRecord['status'], error?: string): void {
