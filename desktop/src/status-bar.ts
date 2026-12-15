@@ -606,6 +606,7 @@ class StatusBarClass {
   private listenForTransfers(): void {
     this.transferListener = ((e: CustomEvent<{
       sessionId: string; id: string; type: 'upload' | 'download'; progress: number; status: string;
+      pending?: Array<{ id: string; type: 'upload' | 'download' }>;
     }>) => {
       const { id, type, progress, status } = e.detail;
       const isTerminal = status === 'completed' || status === 'failed' || status === 'cancelled';
@@ -613,6 +614,8 @@ class StatusBarClass {
       // bar open indefinitely. It re-enters the set when it resumes.
       if (isTerminal || status === 'paused') {
         this.activeTransfers.delete(id);
+      } else if (e.detail.pending) {
+        for (const item of e.detail.pending) this.activeTransfers.set(item.id, { type: item.type, progress, status });
       } else {
         this.activeTransfers.set(id, { type, progress, status });
       }

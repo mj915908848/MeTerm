@@ -1,3 +1,9 @@
+import { planDownloads, type DownloadSelection } from './file-download-batch';
+import { isWindowsPlatform } from './app-state';
+import { getLanguage } from './i18n';
+import { showToast } from './notify';
+import { join, sep } from '@tauri-apps/api/path';
+import { open as chooseDirectory } from '@tauri-apps/plugin-dialog';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import {
   MsgFileUploadStart,
@@ -24,7 +30,7 @@ import {
   cleanupDownloadState as _cleanupDownloadState,
   resumeDownload as _resumeDownload,
 } from './file-download';
-import { readFile, stat as fsStat, open as fsOpen, SeekMode } from '@tauri-apps/plugin-fs';
+import { mkdir, readFile, stat as fsStat, open as fsOpen, SeekMode } from '@tauri-apps/plugin-fs';
 import type { FileHandle } from '@tauri-apps/plugin-fs';
 
 export { _handleDownloadChunk as handleDownloadChunk };
@@ -81,6 +87,7 @@ export interface TransferContext {
   batchUploadCount: number;
   setBatchUploadCount: (v: number) => void;
 
+  addTransferRecords: import('./file-transfer-history').TransferHistoryManager['addTransferRecords'];
   addTransferRecord: (type: 'upload' | 'download', filename: string, path: string, size: number, savePath?: string) => string;
   updateTransferProgress: (id: string, progress: number, status: 'pending' | 'inprogress' | 'completed' | 'failed' | 'paused' | 'cancelled', error?: string) => void;
   updateTransferSize: (id: string, size: number) => void;
@@ -684,6 +691,49 @@ function ensureRemoteDir(ctx: TransferContext, remotePath: string): Promise<void
   });
 }
 
+function queueDownloads(ctx: TransferContext, files: Omit<DownloadQueueItem, 'transferId' | 'numTransferId'>[]) {
+  const ids = ctx.addTransferRecords(files.map(file => ({
+    type: 'download', filename: file.filename, path: file.remotePath, size: file.fileSize, savePath: file.savePath,
+  })));
+  files.forEach((file, index) => {
+    ctx.downloadQueue.push({ ...file, transferId: ids[index], numTransferId: nextNumTransferId() });
+  });
+}
+
+export async function downloadSelection(ctx: TransferContext, selection: DownloadSelection[]): Promise<void> {
+  const zh = getLanguage() === 'zh';
+  const title = zh ? '批量下载' : 'Batch download';
+  const disconnected = zh ? '连接已断开' : 'Disconnected';
+  const { files, skipped } = planDownloads(selection, isWindowsPlatform);
+  if (!files.length) {
+    showToast({ title, body: zh ? '没有可下载的文件，已跳过文件夹和无效文件名。' : 'No files to download. Folders and invalid names were skipped.' });
+    return;
+  }
+  try {
+    if (!ctx.isConnected) throw new Error(disconnected);
+    const folder = 'MeTerm-' + new Date().toISOString().replace(/[:.]/g, '-');
+    const parent = await chooseDirectory({
+      directory: true, multiple: false,
+      title: zh ? `下载 ${files.length} 个文件到新文件夹 ${folder}` : `Download ${files.length} files into new folder ${folder}`,
+    });
+    if (!parent) return;
+    const destination = await join(parent, folder);
+    if (!ctx.isConnected) throw new Error(disconnected);
+    // Exclusive creation avoids merging into an existing folder or silently
+    // replacing files. Never reuse the folder on a name collision.
+    await mkdir(destination, { recursive: false });
+    if (!ctx.isConnected) throw new Error(disconnected);
+    const prefix = destination + sep();
+    queueDownloads(ctx, files.map(file => ({ ...file, savePath: prefix + file.filename, isDir: false })));
+    const summary = zh ? `${files.length} 个文件已加入队列` : `${files.length} files queued`;
+    const omitted = !skipped ? '' : zh ? `，跳过 ${skipped} 个文件夹或无效文件名` : ` · skipped ${skipped} folders or invalid names`;
+    showToast({ title: summary + omitted, body: destination });
+    await processNextDownload(ctx);
+  } catch (err) {
+    showToast({ title: zh ? '批量下载失败' : 'Batch download failed', body: String(err) });
+  }
+}
+
 export async function downloadFile(ctx: TransferContext, filename: string, isDir: boolean = false): Promise<void> {
   // Support absolute paths (e.g. from sidebar multi-select which stores full paths)
   const isAbsolute = filename.startsWith('/');
@@ -716,10 +766,7 @@ export async function downloadFile(ctx: TransferContext, filename: string, isDir
     const fileInfo = ctx.files.find(f => f.name === displayName);
     const fileSize = fileInfo ? fileInfo.size : 0;
 
-    const transferId = ctx.addTransferRecord('download', displayName, filePath, fileSize, savePath);
-    const numTid = nextNumTransferId();
-    const queueItem: DownloadQueueItem = { filename: displayName, remotePath: filePath, savePath, fileSize, transferId, isDir, numTransferId: numTid };
-    ctx.downloadQueue.push(queueItem);
+    queueDownloads(ctx, [{ filename: displayName, remotePath: filePath, fileSize, savePath, isDir }]);
 
     if (ctx.activeDownloads.size < MAX_CONCURRENT_DOWNLOADS) {
       await processNextDownload(ctx);

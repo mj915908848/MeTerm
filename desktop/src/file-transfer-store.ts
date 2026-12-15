@@ -71,7 +71,9 @@ export class TransferStore {
       }
     }
     for (const [id, live] of this.owned) if (!byId.has(id)) byId.set(id, live);
-    this.cache = [...byId.values()].sort((a, b) => b.timestamp - a.timestamp).slice(0, MAX_TRANSFER_RECORDS);
+    // History retention must not hide a live transfer or its cancel control.
+    this.cache = [...byId.values()].sort((a, b) => b.timestamp - a.timestamp)
+      .filter((record, index) => index < MAX_TRANSFER_RECORDS || isActiveTransfer(record));
     return this.cache;
   }
 
@@ -83,7 +85,11 @@ export class TransferStore {
   isOwned(id: string): boolean { return this.owned.has(id); }
 
   add(record: TransferRecord): void {
-    this.owned.set(record.id, record);
+    this.addMany([record]);
+  }
+
+  addMany(records: TransferRecord[]): void {
+    for (const record of records) this.owned.set(record.id, record);
     this.save();
   }
 
