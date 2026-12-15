@@ -3,10 +3,11 @@ import type { CommandResult } from './command-tracker';
 import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { DrawerManager } from './drawer';
-import { allowConversationSend, currentConversationHost, matchesRunTarget } from './ai-conversation-host-ui';
+import { openSkills } from './ai-skills-dialog';
+import { allowConversationSend, conversationHostLabel, focusedRunTarget, currentConversationHost, matchesRunTarget } from './ai-conversation-host-ui';
 import { hostsMatch } from './ai-conversation-host';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
-import { t } from './i18n';
+import { getLanguage, t } from './i18n';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { isMacPlatform, isWindowsPlatform } from './app-state';
 import { conversationNotesKey } from './ai-host-notes';
@@ -409,6 +410,29 @@ class AICapsuleManagerClass {
     const sid = sessionId ?? this._lastShownSessionId;
     if (!sid) return false;
     return !!this.capsules.get(sid)?.chatOpen;
+  }
+
+  previewServerHealth(sessionId: string, snapshot: string, valid: () => boolean): boolean {
+    if (!(isMacPlatform || isWindowsPlatform) || !snapshot || !valid()) return false;
+    const instance = this.create(sessionId);
+    const target = focusedRunTarget(instance);
+    if (!target || target.sessionId !== sessionId || !allowConversationSend(instance)) return false;
+    const id = instance.currentConversationId;
+    openSkills({
+      health: true,
+      diagnosis: () => snapshot,
+      label: conversationHostLabel(target.host) + (getLanguage() === 'zh' ? ' · 窗格 ' : ' · Pane ') + target.paneNumber,
+      send: prompt => {
+        const live = focusedRunTarget(instance);
+        if (!valid() || this.capsules.get(sessionId) !== instance || !live || live.sessionId !== sessionId
+            || live.paneNumber !== target.paneNumber || !hostsMatch(live.host, target.host)
+            || id !== instance.currentConversationId || instance.isStreaming || instance.agentDone
+            || instance.state.restoringFile || instance.chatHistoryOpen
+            || instance.pendingImages.length || instance.pendingAttachments.length) return false;
+        return this.sendToLLMFrom(instance, prompt);
+      },
+    });
+    return true;
   }
 
   private sendToLLMFrom(instance: AICapsuleInstance, text: string): boolean {

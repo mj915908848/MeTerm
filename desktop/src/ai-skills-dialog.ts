@@ -6,7 +6,7 @@ import './styles/ai-skills.css';
 
 export const supportsSkills = isMacPlatform || isWindowsPlatform;
 
-type Destination = { diagnosis?: () => string; label: string; send: (prompt: string) => boolean };
+type Destination = { health?: boolean; diagnosis?: () => string; label: string; send: (prompt: string) => boolean };
 
 export function openSkills(destination?: Destination): void {
   if (!supportsSkills || document.querySelector('dialog[open]')) return;
@@ -14,7 +14,9 @@ export function openSkills(destination?: Destination): void {
   const text = (cn: string, en: string) => zh ? cn : en;
   const dialog = document.createElement('dialog');
   dialog.className = 'ai-skills';
-  dialog.setAttribute('aria-label', 'Agent Skills');
+  const health = !!destination?.health;
+  const heading = health ? text('服务器健康分析', 'Server health') : 'Agent Skills';
+  dialog.setAttribute('aria-label', heading);
   dialog.addEventListener('keydown', e => e.stopPropagation());
   dialog.onclose = () => dialog.remove();
   const button = (label: string, action: () => void, primary = false) => {
@@ -27,7 +29,7 @@ export function openSkills(destination?: Destination): void {
   };
   const header = document.createElement('header');
   const title = document.createElement('strong');
-  title.textContent = 'Agent Skills';
+  title.textContent = heading;
   const close = button('×', () => dialog.close());
   close.setAttribute('aria-label', text('关闭', 'Close'));
   header.append(title, close);
@@ -37,6 +39,7 @@ export function openSkills(destination?: Destination): void {
   const panel = document.createElement('div');
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
+  hint.hidden = health;
   dialog.append(header, hint, panel, status);
   const errors: Record<string, string> = {
     stale: text('其他窗口已修改模板，请复制草稿后重新打开。', 'Templates changed elsewhere. Copy your draft and reopen.'),
@@ -87,15 +90,17 @@ export function openSkills(destination?: Destination): void {
     if (!destination) return;
     status.textContent = '';
     const instructions = document.createElement('small');
-    instructions.textContent = text(
+    instructions.textContent = health ? text(
+      '请检查并编辑采样快照。发送后会使用当前对话、已启用的偏好和主机备忘。不会自动附加终端输出或执行命令，检索历史需单独确认。',
+      'Review and edit the snapshot. Current chat, enabled preferences and host notes apply. No automatic terminal output or command execution. History lookup requires approval.') : text(
       '可编辑下方故障信息，请手动检查并移除敏感内容。本轮不自动附加终端输出，不执行命令或读写文件。仍使用当前对话、已启用的偏好和主机备忘，历史片段需另行确认。',
       'Review the editable evidence and remove secrets. No automatic terminal output, commands or file access this turn. The current chat, enabled preferences and host notes still apply. History excerpts require separate approval.');
     const evidence = document.createElement('textarea');
     evidence.rows = 6;
     evidence.maxLength = DIAGNOSIS_LIMIT;
     evidence.spellcheck = false;
-    evidence.setAttribute('aria-label', text('故障信息', 'Failure evidence'));
-    evidence.placeholder = text('请粘贴错误信息。', 'Paste the error here.');
+    evidence.setAttribute('aria-label', health ? heading : text('故障信息', 'Failure evidence'));
+    evidence.placeholder = health ? heading : text('请粘贴错误信息。', 'Paste the error here.');
     evidence.value = read();
     if (!evidence.value) instructions.textContent = text('未找到可用的失败命令，请手动粘贴。', 'No tracked failure. Paste an error manually. ') + instructions.textContent;
     const caption = document.createElement('small');
@@ -106,7 +111,7 @@ export function openSkills(destination?: Destination): void {
     target.textContent = destination.label;
     const send = button(text('发送诊断', 'Send diagnosis'), () => {
       if (send.disabled) return;
-      const prompt = diagnosisRequest(evidence.value, zh);
+      const prompt = diagnosisRequest(evidence.value, zh, health);
       if (prompt !== preview.textContent) { refresh(); return; }
       if (destination.send(prompt)) dialog.close();
       else status.textContent = text('请核对目标主机、窗格、当前任务和待发送附件。', 'Check the host, pane, current task and queued attachments.');
@@ -114,11 +119,13 @@ export function openSkills(destination?: Destination): void {
     const refresh = () => {
       status.textContent = '';
       send.disabled = !redactEvidence(evidence.value) || evidence.value.length > DIAGNOSIS_LIMIT;
-      preview.textContent = send.disabled ? '' : diagnosisRequest(evidence.value, zh);
+      preview.textContent = send.disabled ? '' : diagnosisRequest(evidence.value, zh, health);
     };
     evidence.oninput = refresh;
     refresh();
-    footer.append(target, button(text('返回', 'Back'), () => view(back)), send);
+    footer.append(target);
+    if (!health) footer.append(button(text('返回', 'Back'), () => view(back)));
+    footer.append(send);
     panel.replaceChildren(instructions, evidence, caption, preview, footer);
     evidence.focus();
   }
@@ -207,8 +214,11 @@ export function openSkills(destination?: Destination): void {
     }
   }
   try {
-    data = loadSkills();
-    view(0);
+    if (health && destination?.diagnosis) diagnose(0, destination.diagnosis);
+    else {
+      data = loadSkills();
+      view(0);
+    }
   } catch (error) { failed(error); }
   document.body.append(dialog);
   dialog.showModal();

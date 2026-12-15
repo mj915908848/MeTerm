@@ -17,6 +17,7 @@
  * DrawerManager, which stores them on the instance and re-renders into whichever
  * container is registered here (drawer-system-info.ts).
  */
+import { healthSnapshot, freshSample } from './server-health';
 import { intervals, monitorFor } from './server-monitor';
 import { getLanguage, t } from './i18n';
 import { TerminalRegistry } from './terminal';
@@ -83,7 +84,7 @@ class ServerInfoPanelClass {
     if (intervals.includes(saved)) this.interval = saved;
     bar.innerHTML = `<select aria-label="${zh ? '刷新间隔' : 'Refresh interval'}">
       ${intervals.map(ms => `<option value="${ms}">${ms / 1000}s</option>`).join('')}
-    </select><button class="pause"></button><button class="refresh">${zh ? '刷新' : 'Refresh'}</button><small></small>`;
+    </select><button class="pause"></button><button class="refresh">${zh ? '刷新' : 'Refresh'}</button><button class="health">${zh ? 'AI 健康分析' : 'AI health'}</button><small></small>`;
     const select = bar.querySelector('select')!;
     select.value = String(this.interval);
     select.onchange = () => {
@@ -103,6 +104,22 @@ class ServerInfoPanelClass {
     bar.querySelector<HTMLButtonElement>('.refresh')!.onclick = () => {
       if (this.canPoll() && this.sessionId) this.pollMonitor(this.sessionId, true);
     };
+    const health = bar.querySelector<HTMLButtonElement>('.health')!;
+    health.disabled = true;
+    health.onclick = async () => {
+      const sid = this.sessionId;
+      if (!sid) return;
+      const instance = DrawerManager.getInstance(sid);
+      if (!instance || !freshSample(instance.prevNetTimestamp, this.interval)) return;
+      const snapshot = healthSnapshot(instance, monitorFor(instance));
+      const { AICapsuleManager } = await import('./ai-capsule');
+      const valid = () => this.sessionId === sid && TabManager.getActiveSessionId() === sid
+        && DrawerManager.getInstance(sid) === instance && !!DrawerManager.getFileManager(sid)?.serverInfoConnected;
+      if (!AICapsuleManager.previewServerHealth(sid, snapshot, valid)) {
+        const { showToast } = await import('./notify');
+        showToast({ title: zh ? '无法分析' : 'Analysis unavailable', body: zh ? '请核对当前主机和 AI 对话。' : 'Check the active host and AI conversation.' });
+      }
+    };
     return bar;
   }
 
@@ -111,7 +128,8 @@ class ServerInfoPanelClass {
     const zh = getLanguage() === 'zh';
     const stamp = DrawerManager.getInstance(this.sessionId)?.prevNetTimestamp;
     const online = DrawerManager.getFileManager(this.sessionId)?.serverInfoConnected;
-    const stale = stamp && Date.now() - stamp > Math.max(15000, this.interval * 2);
+    const stale = stamp && !freshSample(stamp, this.interval);
+    this.controls.querySelector<HTMLButtonElement>('.health')!.disabled = !online || !stamp || !!stale;
     const status = this.controls.querySelector('small')!;
     const label = !online ? (zh ? '已断开' : 'Offline') : this.paused ? (zh ? '已暂停' : 'Paused')
       : stale ? (zh ? '数据过期' : 'Stale') : stamp ? (zh ? '更新于' : 'Updated') : (zh ? '等待数据' : 'Waiting');

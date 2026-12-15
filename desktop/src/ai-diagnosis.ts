@@ -43,10 +43,13 @@ export function terminalFailure(mt: ManagedTerminal | undefined, zh: boolean): s
   return failureDraft(mt.commandTracker.latest, lastCommandBlock(mt), zh);
 }
 
-export function diagnosisRequest(evidence: string, zh: boolean): string {
+export function diagnosisRequest(evidence: string, zh: boolean, health = false): string {
   const body = redactEvidence(evidence);
   if (!body || evidence.length > DIAGNOSIS_LIMIT) throw new Error('invalid');
-  const task = zh
+  const task = health ? (zh
+    ? '结合当前主机备忘和经验，评估这份服务器快照。先概括健康状况，再按影响列出异常、证据和验证建议。区分瞬时峰值和持续压力，说明采样局限，缺失值用 ? 表示。没有明确异常时直接说明。仅分析，不执行操作。'
+    : 'Assess this server snapshot using relevant host notes and lessons. Summarize health, then rank issues by impact with evidence and verification advice. Distinguish spikes from sustained pressure, explain sampling limits and treat ? as unknown. Say if no issue is evident. Analysis only.')
+    : zh
     ? '请诊断以下故障。列出关键证据、最可能原因、验证方法和修复建议。参考本机或当前主机的备忘和经验，必要时经我确认后检索同主机历史。仅分析，不执行操作。'
     : 'Diagnose this failure. Explain the evidence, likely cause, verification steps and possible fixes. Consult relevant host notes and lessons. If needed, request approval to search this host’s history. Analysis only.';
   return DIAGNOSIS + '\n' + task + '\n\n' + body;
