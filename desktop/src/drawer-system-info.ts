@@ -5,7 +5,9 @@
  */
 
 import type { SysInfoResponse, ProcessInfo, ProcessListResponse, ServerInfoResponse, NetIfaceInfo } from './protocol';
-import { t } from './i18n';
+import { supportsServerMonitor } from './app-state';
+import { appendPoint, monitorFor, trend } from './server-monitor';
+import { getLanguage, t } from './i18n';
 import { escapeHtml } from './status-bar';
 import { cpuUsageFromTicks, formatLoadAverage, orderNicNames, pickDefaultNic, swapPercent } from './server-info-derive';
 
@@ -41,8 +43,11 @@ export function updateNetHistory(instance: SysInfoFields, ifaces: NetIfaceInfo[]
           const rxRate = Math.max(0, (iface.rx_bytes - prev.rx_bytes) / dt);
           const txRate = Math.max(0, (iface.tx_bytes - prev.tx_bytes) / dt);
           const history = instance.netHistory.get(iface.name) || [];
-          history.push({ ts: now, rxRate, txRate });
-          if (history.length > 60) history.shift();
+          if (supportsServerMonitor) appendPoint(history, { ts: now, rxRate, txRate });
+          else {
+            history.push({ ts: now, rxRate, txRate });
+            if (history.length > 60) history.shift();
+          }
           instance.netHistory.set(iface.name, history);
         }
       }
@@ -109,8 +114,13 @@ function sizeShort(bytes: number): string {
 
 /** Network section: NIC picker in the title, then a card with the receive/transmit sparkline and current rates. */
 export function renderNetGroup(instance: SysInfoFields): string {
+  const net = networkParts(instance);
+  return net.body ? `<div class="si-sec">${net.heading}</div>${net.body}` : '';
+}
+
+function networkParts(instance: SysInfoFields) {
   const ifaces = instance.prevNetIfaces || [];
-  if (ifaces.length === 0) return '';
+  if (ifaces.length === 0) return { heading: '', body: '' };
 
   const nic = instance.selectedNic;
   const history = instance.netHistory.get(nic) || [];
@@ -132,7 +142,7 @@ export function renderNetGroup(instance: SysInfoFields): string {
     const maxPoints = 60;
     const W = 100;
     const H = 22;
-    const points = history.slice(-maxPoints);
+    const points = supportsServerMonitor ? history : history.slice(-maxPoints);
     const maxRate = Math.max(...points.map(p => Math.max(p.rxRate, p.txRate)), 1024);
     const xStep = W / (maxPoints - 1);
     const offset = maxPoints - points.length;
@@ -142,19 +152,21 @@ export function renderNetGroup(instance: SysInfoFields): string {
     const rxPts = points.map((p, i) => `${(offset + i) * xStep},${toY(p.rxRate)}`).join(' ');
     const txPts = points.map((p, i) => `${(offset + i) * xStep},${toY(p.txRate)}`).join(' ');
 
-    chartSvg = `<svg class="si-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    chartSvg = supportsServerMonitor ? `<svg class="si-spark" viewBox="0 0 100 22" preserveAspectRatio="none">
+      <path class="si-rx-line" d="${trend(points, p => p.rxRate, maxRate)}"/>
+      <path class="si-tx-line" d="${trend(points, p => p.txRate, maxRate)}"/>
+    </svg>` : `<svg class="si-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
       <polyline class="si-rx-line" points="${rxPts}" fill="none" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
       <polyline class="si-tx-line" points="${txPts}" fill="none" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
     </svg>`;
   }
 
-  return `<div class="si-sec">${t('serverInfoNetwork')}
+  return { heading: `${t('serverInfoNetwork')}
       <select class="net-nic-select" data-session="${instance.sessionId}" aria-label="${t('serverInfoNetwork')}">${nicOptions}</select>
-    </div>
-    <div class="si-group si-group-net">
+    `, body: `<div class="si-group si-group-net">
       ${chartSvg}
       <div class="si-net"><span class="si-rx">↓ ${formatRate(lastRx)}</span><span class="si-tx">↑ ${formatRate(lastTx)}</span></div>
-    </div>`;
+    </div>` };
 }
 
 /** Compact mode breakpoint — exactly 2 columns of 44px tiles + gap + padding */
@@ -250,6 +262,65 @@ function renderCompactSysInfo(instance: SysInfoFields, serverInfoEl: HTMLElement
  *   network    NIC picker in the title; receive/transmit sparkline and rates
  *   processes  command / CPU / memory
  */
+function resourceTrend(instance: SysInfoFields): string {
+  const points = monitorFor(instance).samples;
+  if (points.length < 2) return '';
+  return `<div class="si-history">
+    <div class="si-net"><span class="si-rx">CPU</span><span>5 min</span><span class="si-tx">${t('serverInfoMemory')}</span></div>
+    <svg class="si-spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+      <path class="si-rx-line" d="${trend(points, p => p.cpu, 100)}"/>
+      <path class="si-tx-line" d="${trend(points, p => p.memory, 100)}"/>
+    </svg></div>`;
+}
+
+const lastProcesses = new WeakMap<HTMLElement, ProcessInfo[] | null>();
+
+function updateSections(root: HTMLElement, instance: SysInfoFields, conn: string, system: string, title: string, resources: string): void {
+  if (!root.querySelector('.si-monitor')) {
+    root.innerHTML = `<div class="si-who">${conn}</div><div class="si-monitor"></div>`;
+    const sections = root.querySelector('.si-monitor')!;
+    for (const key of ['system', 'resources', 'network', 'processes']) {
+      const section = document.createElement('details');
+      const pref = 'server-monitor.' + key;
+      section.dataset.section = key;
+      section.innerHTML = '<summary class="si-sec"></summary><div></div>';
+      section.open = localStorage.getItem(pref) !== 'closed';
+      section.ontoggle = () => localStorage.setItem(pref, section.open ? 'open' : 'closed');
+      sections.appendChild(section);
+    }
+  }
+  function patch(key: string, heading: string, html: string) {
+    const section = root.querySelector<HTMLElement>(`[data-section="${key}"]`)!;
+    section.hidden = !html;
+    const summary = section.querySelector('summary')!;
+    const body = section.lastElementChild!;
+    if (summary.dataset.rendered !== heading) {
+      summary.innerHTML = heading;
+      summary.dataset.rendered = heading;
+    }
+    if (body.innerHTML !== html) body.innerHTML = html;
+    return section;
+  }
+  patch('system', getLanguage() === 'zh' ? '系统' : 'System', system);
+  patch('resources', title, resources + resourceTrend(instance));
+  const net = networkParts(instance);
+  const network = patch('network', net.heading, net.body);
+  const select = network.querySelector('select');
+  if (select) {
+    select.onclick = e => e.stopPropagation();
+    select.onchange = () => { instance.selectedNic = select.value; renderSysInfo(instance); };
+  }
+  const box = root.querySelector<HTMLElement>('[data-section="processes"]')!;
+  if (lastProcesses.get(box) !== instance.processes) {
+    const list = box.lastElementChild!;
+    const scroll = list.querySelector('.si-proc-list')?.scrollTop ?? 0;
+    patch('processes', t('serverInfoProcesses'), processRows(instance));
+    const rows = list.querySelector('.si-proc-list');
+    if (rows) rows.scrollTop = scroll;
+    lastProcesses.set(box, instance.processes);
+  }
+}
+
 function renderExpandedSysInfo(instance: SysInfoFields, serverInfoEl: HTMLElement): void {
   const info = instance.sysInfo;
   if (!info) return;
@@ -296,9 +367,17 @@ function renderExpandedSysInfo(instance: SysInfoFields, serverInfoEl: HTMLElemen
   </div>`;
 
   const loads = formatLoadAverage(info.load_avg).split(', ').filter(Boolean);
-  const resourceTitle = `<div class="si-sec">${t('serverInfoResources')}${
+  const heading = `${t('serverInfoResources')}${
     loads.length > 0 ? `<em title="1m · 5m · 15m">${t('serverInfoLoad')} ${loads.join(' · ')}</em>` : ''
-  }</div>`;
+  }`;
+  const resourceTitle = `<div class="si-sec">${heading}</div>`;
+
+  if (supportsServerMonitor) {
+    serverInfoEl.classList.add('server-info-expanded');
+    serverInfoEl.classList.remove('server-info-compact');
+    updateSections(serverInfoEl, instance, connHtml, systemGroup, heading, resourceGroup);
+    return;
+  }
 
   serverInfoEl.innerHTML = `
     <div class="si-who">${connHtml}</div>
@@ -349,6 +428,11 @@ function processMetric(value: number | null | undefined): { text: string; high: 
  * leave the command column a few characters wide.
  */
 function renderProcessBox(instance: SysInfoFields): string {
+  const body = processRows(instance);
+  return body ? `<div class="si-sec">${t('serverInfoProcesses')}</div>${body}` : '';
+}
+
+function processRows(instance: SysInfoFields): string {
   const procs = instance.processes ?? [];
   if (procs.length === 0) return '';
   const rows = procs.map(p => {
@@ -362,8 +446,7 @@ function renderProcessBox(instance: SysInfoFields): string {
     </div>`;
   }).join('');
 
-  return `<div class="si-sec">${t('serverInfoProcesses')}</div>
-    <div class="si-group">
+  return `<div class="si-group">
       <div class="si-proc si-proc-head">
         <span class="si-proc-cmd">${t('processColCommand')}</span>
         <span class="si-proc-num">${t('processColCPU')}</span>
@@ -393,14 +476,14 @@ export function renderSysInfo(instance: SysInfoFields): void {
 
   // Tooltip on truncated text
   serverInfoEl.querySelectorAll('.server-info-value, .si-gr-v, .si-stack-k').forEach((el) => {
-    el.addEventListener('mouseenter', () => {
+    (el as HTMLElement).onmouseenter = () => {
       const htmlEl = el as HTMLElement;
       if (htmlEl.scrollWidth > htmlEl.clientWidth) {
         htmlEl.title = htmlEl.textContent || '';
       } else {
         htmlEl.removeAttribute('title');
       }
-    });
+    };
   });
 }
 
@@ -417,11 +500,18 @@ export function handleServerInfoResponse(instance: SysInfoFields, data: ServerIn
     else if (sysInfo.cpu_ticks) sysInfo.cpu_usage = undefined;
     instance.sysInfo = sysInfo;
     updateNetHistory(instance, sysInfo.net_ifaces || []);
+    if (supportsServerMonitor) {
+      const monitor = monitorFor(instance);
+      monitor.received('sysinfo');
+      appendPoint(monitor.samples, { ts: instance.prevNetTimestamp, cpu: sysInfo.cpu_usage,
+        memory: sysInfo.mem_total > 0 ? 100 * sysInfo.mem_used / sysInfo.mem_total : undefined });
+    }
     renderSysInfo(instance);
   } else if (data.type === 'processes') {
     // Cached and re-rendered as a whole: the box lives inside the sysinfo
     // template, so writing the rows into their own node would be undone by the
     // next sysinfo tick (see renderProcessBox).
+    if (supportsServerMonitor) monitorFor(instance).received('processes');
     instance.processes = (data as ProcessListResponse).processes;
     renderSysInfo(instance);
   }

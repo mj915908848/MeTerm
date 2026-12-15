@@ -209,3 +209,40 @@
   color: #e05050;
   font-weight: 600;
 }
+
+.si-controls {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-xs);
+}
+.si-controls :is(button, select) {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--fill-subtle);
+  padding: 4px 6px;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.si-controls button:hover { background: var(--fill-hover); }
+.si-controls small { color: var(--text-muted); font-size: inherit; margin-left: auto; }
+.si-controls .warn { color: #d97706; }
+.si-monitor summary { cursor: pointer; justify-content: flex-start; gap: 5px; }
+.si-monitor summary::-webkit-details-marker { display: none; }
+.si-monitor summary::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(-45deg);
+  margin-right: 3px;
+}
+.si-monitor details[open] summary::before { transform: rotate(45deg); }
+.si-monitor summary > :last-child { margin-left: auto; }
+.si-history { padding: 3px 10px 6px; color: var(--text-muted); }
+.si-monitor .si-spark path { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
