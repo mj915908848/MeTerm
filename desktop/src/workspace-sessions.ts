@@ -1,9 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
-import { message } from '@tauri-apps/plugin-dialog';
-import { authToken, port, settings, sshConfigMap, jumpServerConfigMap } from './app-state';
+import { confirm, message } from '@tauri-apps/plugin-dialog';
+import { isMacPlatform, isWindowsPlatform, authToken, port, settings, sshConfigMap, jumpServerConfigMap } from './app-state';
 import { knownShellType } from './ai-tools-core';
 import { DrawerManager } from './drawer';
-import { t } from './i18n';
+import { t, tf } from './i18n';
 import { getAccounts, getAssets, loadJumpServerConfigs } from './jumpserver-api';
 import { createBoundJumpServerSshSession, ensureJSAuthenticated, jumpSessionMetadata } from './jumpserver-handler';
 import { showToast } from './notify';
@@ -131,36 +131,52 @@ export async function restoreWorkspace(workspace: Workspace, directories: boolea
   if (restoring) return;
   restoring = true;
   try {
-    if (!(await ensureMeTermReady())) return;
-    showToast({ title: workspace.name, body: t('wsOpening') });
-    const errors: string[] = [];
+    // Keep the original tab numbers across retries. Once mounted, a tab is
+    // never recreated, even if the user closes it while another host connects.
+    const pending = new Map(workspace.tabs.entries());
     const restored = new Map<number, Tab>();
-    for (const [index, layout] of workspace.tabs.entries()) {
-      const sessions = new Map<string, Prepared>();
-      try {
-        const tab = await prepareTab(layout, generatePaneId, async target => {
-          const session = await connect(target, directories);
-          sessions.set(session.id, session);
-          return session.id;
-        }, tab => TabManager.mountWorkspaceTab(tab, leaf => {
-          const session = sessions.get(leaf.sessionId)!;
-          if (leaf.id === tab.focusedPaneId) tab.title = session.title;
-          session.attach(tab);
-        }), releaseSession);
-        restored.set(index, tab);
-      } catch (error) {
-        errors.push('#' + (index + 1) + ' · ' + String(error).slice(0, 240));
+    while (pending.size) {
+      if (!(await ensureMeTermReady())) return;
+      showToast({ title: workspace.name, body: t('wsOpening') });
+      const errors: string[] = [];
+      for (const [index, layout] of pending) {
+        const sessions = new Map<string, Prepared>();
+        try {
+          const tab = await prepareTab(layout, generatePaneId, async target => {
+            const session = await connect(target, directories);
+            sessions.set(session.id, session);
+            return session.id;
+          }, tab => TabManager.mountWorkspaceTab(tab, leaf => {
+            const session = sessions.get(leaf.sessionId)!;
+            if (leaf.id === tab.focusedPaneId) tab.title = session.title;
+            session.attach(tab);
+          }), releaseSession);
+          restored.set(index, tab);
+          pending.delete(index);
+        } catch (error) {
+          errors.push('#' + (index + 1) + ' · ' + String(error).slice(0, 240));
+        }
       }
+      const selected = restored.get(workspace.active);
+      const available = [...restored.values()].filter(tab => TabManager.tabs.includes(tab));
+      const active = selected && available.includes(selected) ? selected : available[0];
+      if (active && active.id !== TabManager.activeTabId) {
+        TabManager.activate(active.id);
+        await activateTab(active.id);
+        StatusBar.setConnection(active.status, connectionLabelFor(TabManager.getActiveSessionId()));
+      }
+      if (!errors.length) return;
+      const details = errors.join('\n');
+      if (!isMacPlatform && !isWindowsPlatform) {
+        await message(details, { title: t('wsFailed'), kind: 'warning' });
+        return;
+      }
+      const retry = await confirm(details, {
+        title: workspace.name + ' · ' + t('wsFailed'), kind: 'warning',
+        okLabel: tf('wsRetryFailed', { count: pending.size }), cancelLabel: t('wsClose'),
+      });
+      if (!retry) return;
     }
-    const selected = restored.get(workspace.active);
-    const available = [...restored.values()].filter(tab => TabManager.tabs.includes(tab));
-    const active = selected && available.includes(selected) ? selected : available[0];
-    if (active) {
-      TabManager.activate(active.id);
-      await activateTab(active.id);
-      StatusBar.setConnection(active.status, connectionLabelFor(TabManager.getActiveSessionId()));
-    }
-    if (errors.length) await message(errors.join('\n'), { title: t('wsFailed'), kind: 'warning' });
   } finally {
     restoring = false;
   }
