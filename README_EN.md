@@ -141,7 +141,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 - SFTP File Manager — Breadcrumb navigation, keyboard nav, file search, multi-select, remote copy/move, chmod, bookmarks, speed limit, transfer notifications, drag-and-drop, resume, parallel high-speed transfers via adaptive SFTP pipeline
 - Built-in Editor — Remote file editing, Markdown preview, image preview, word wrap, multi-format formatting (JSON/XML/HTML/CSS), [line-by-line comparison](#compare-file-changes)
 - Shell Hook Integration — OSC 7766/7768 semantic prompts: click-to-move cursor, drag-select-to-edit in command area; automatic fallback when hook is unavailable
-- Command completion & tldr help cards
+- Command completion & tldr help cards. On macOS and Windows, enable inline completion in Settings → Terminal → Command Assist. Type at least two characters to see suggestions from this host’s history, with the current directory first. Press → to insert, Esc to dismiss, and Enter to run.
 - **Find in terminal** — Search the active pane's output with Cmd+F on macOS or Ctrl+Shift+F on Windows. Supports regex and case-sensitive matching.
 - **Command snippets** — Manage reusable commands in Settings › Terminal › Snippets. Open the palette with Cmd/Ctrl+Shift+S to insert or run a snippet.
 - **Synced input across panes** — Toggle with Cmd/Ctrl+Shift+I to send typing and pastes to all panes in the current tab. Highlighted borders show when it is active.

@@ -72,7 +72,7 @@ export class CompletionIndex {
   }
 
   /** Get all matching candidates sorted by priority. */
-  getMatches(prefix: string, maxResults = 10): CompletionCandidate[] {
+  getMatches(prefix: string, maxResults = 10, source?: CompletionCandidate['source']): CompletionCandidate[] {
     const trimmed = prefix.trim();
     if (trimmed.length < 2) return [];
 
@@ -93,6 +93,7 @@ export class CompletionIndex {
     const seen = new Set<string>();
     const unique: CompletionCandidate[] = [];
     for (const c of results) {
+      if (source && c.source !== source) continue;
       if (!seen.has(c.text) && c.text !== trimmed) {
         seen.add(c.text);
         unique.push(c);

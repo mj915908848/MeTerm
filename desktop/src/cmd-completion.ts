@@ -4,11 +4,16 @@
  */
 
 import type { Terminal } from '@xterm/xterm';
-import { TerminalRegistry } from './terminal';
-import { CompletionIndex, type CompletionCandidate } from './cmd-completion-data';
+import { canSuggest } from './cmd-completion-history.ts';
+import type { CompletionIndex, CompletionCandidate } from './cmd-completion-data';
 
 export class InlineCompletion {
-  private sessionId: string;
+  private subscribe: (listener: (data: string) => void) => () => void;
+  private suggest?: (prefix: string) => string | null;
+  private listeners: { dispose(): void }[] = [];
+  private awaitingEcho = false;
+  private accepting = false;
+  private suspended = false;
   private terminal: Terminal;
   private container: HTMLDivElement;
   private index: CompletionIndex;
@@ -21,37 +26,51 @@ export class InlineCompletion {
   private unsubInput: (() => void) | null = null;
   private debounceTimer: number | null = null;
 
-  constructor(sessionId: string, terminal: Terminal, container: HTMLDivElement, index: CompletionIndex) {
-    this.sessionId = sessionId;
+  constructor(
+    terminal: Terminal, container: HTMLDivElement,
+    subscribe: (listener: (data: string) => void) => () => void,
+    index: CompletionIndex, suggest?: (prefix: string) => string | null,
+  ) {
+    this.subscribe = subscribe;
+    this.suggest = suggest;
     this.terminal = terminal;
     this.container = container;
     this.index = index;
   }
 
   attach(): void {
-    this.unsubInput = TerminalRegistry.onInput(this.sessionId, (data) => {
+    if (this.suggest) {
+      this.listeners.push(
+        this.terminal.onScroll(() => this.hideGhost()),
+        this.terminal.onResize(() => this.hideGhost()),
+        this.terminal.onWriteParsed(() => {
+          if (this.awaitingEcho && this.atPrompt()) this.renderSuggestion();
+          else if (this.isActive() && !this.atPrompt()) this.hideGhost();
+        }),
+      );
+    }
+    this.unsubInput = this.subscribe(data => {
+      if (this.accepting) return;
+      this.hideGhost();
+      // Focus reports do not edit the command line.
+      if (/^\x1b\[[IO]$/.test(data)) return;
+      if (/[\r\n\x03\x15]/.test(data)) {
+        this.resetBuffer();
+        return;
+      }
+      // Navigation, readline edits and shell completion make the typed
+      // prefix unreliable. Resume only on a new or cleared command line.
+      if (this.suggest && (this.terminal.buffer.active.type === 'alternate'
+          || /[\x00-\x07\x09-\x1f\x80-\x9f]/.test(data))) {
+        this.suspended = true;
+        this.lineBuffer = '';
+      }
+      if (this.suspended || /[\t\x1b]/.test(data)) return;
       let changed = false;
       for (const ch of data) {
-        if (ch === '\r' || ch === '\n') {
-          this.lineBuffer = '';
-          this.hideGhost();
-          return;
-        } else if (ch === '\x7f' || ch === '\b') {
-          this.lineBuffer = this.lineBuffer.slice(0, -1);
+        if (ch === '\x7f' || ch === '\b') {
+          this.lineBuffer = Array.from(this.lineBuffer).slice(0, -1).join('');
           changed = true;
-        } else if (ch === '\x15' || ch === '\x03') {
-          // Ctrl+U or Ctrl+C: clear line
-          this.lineBuffer = '';
-          this.hideGhost();
-          return;
-        } else if (ch === '\t') {
-          // Tab: don't intercept, just clear ghost
-          this.hideGhost();
-          return;
-        } else if (ch === '\x1b') {
-          // Escape sequence start: clear ghost and stop processing
-          this.hideGhost();
-          return;
         } else if (ch.charCodeAt(0) >= 32) {
           this.lineBuffer += ch;
           changed = true;
@@ -66,31 +85,53 @@ export class InlineCompletion {
       this.unsubInput();
       this.unsubInput = null;
     }
-    if (this.debounceTimer) {
-      clearTimeout(this.debounceTimer);
-      this.debounceTimer = null;
-    }
-    this.hideGhost();
+    for (const listener of this.listeners.splice(0)) listener.dispose();
+    this.resetBuffer();
+    this.ghostEl?.remove();
+    this.ghostEl = null;
   }
 
-  /** Right Arrow handler. Returns true if completion was accepted. */
-  handleRightArrow(): boolean {
-    if (!this.currentSuggestion || !this.ghostEl) return false;
-
-    // Only accept when cursor is at end of line
+  private atPrompt(): boolean {
     const buf = this.terminal.buffer.active;
-    const line = buf.getLine(buf.cursorY);
-    if (!line) return false;
-    const lineStr = line.translateToString(true);
-    const afterCursor = lineStr.substring(buf.cursorX).trim();
-    if (afterCursor.length > 0) return false;
+    if (buf.type === 'alternate' || buf.viewportY !== buf.baseY || this.terminal.hasSelection()) return false;
+    const line = buf.getLine(buf.baseY + buf.cursorY);
+    if (!line || line.translateToString(true, buf.cursorX).length) return false;
+    return canSuggest(this.lineBuffer, line.translateToString(false, 0, buf.cursorX));
+  }
 
-    const suffix = this.currentSuggestion.slice(this.lineBuffer.length);
-    if (!suffix) return false;
+  handleKey(event: KeyboardEvent): boolean {
+    if (event.type !== 'keydown' || event.isComposing || event.altKey || event.metaKey
+        || event.shiftKey || event.ctrlKey || !this.isActive()) return false;
+    if (event.key === 'ArrowRight') return this.handleRightArrow();
+    if (event.key === 'Escape') {
+      this.hideGhost();
+      return !!this.suggest;
+    }
+    if (!this.suggest && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      return this.handleUpDown(event.key === 'ArrowUp' ? 'up' : 'down');
+    }
+    return false;
+  }
 
-    this.terminal.paste(suffix);
-    this.lineBuffer += suffix;
+  /** Right Arrow inserts only the visible suffix, never Enter. */
+  handleRightArrow(): boolean {
+    const command = this.currentSuggestion;
+    if (!command || !this.atPrompt() || !command.startsWith(this.lineBuffer)
+        || (this.suggest && this.suggest(this.lineBuffer) !== command)) {
+      this.hideGhost();
+      return false;
+    }
+    const suffix = command.slice(this.lineBuffer.length);
     this.hideGhost();
+    if (!suffix) return false;
+    // xterm echoes paste through onData synchronously, including bracket markers.
+    this.accepting = true;
+    try {
+      this.terminal.paste(suffix);
+      this.lineBuffer = command;
+    } finally {
+      this.accepting = false;
+    }
     return true;
   }
 
@@ -114,6 +155,9 @@ export class InlineCompletion {
   }
 
   hideGhost(): void {
+    this.awaitingEcho = false;
+    if (this.debounceTimer !== null) clearTimeout(this.debounceTimer);
+    this.debounceTimer = null;
     if (this.ghostEl) {
       this.ghostEl.style.display = 'none';
     }
@@ -124,25 +168,33 @@ export class InlineCompletion {
 
   /** Reset lineBuffer (e.g. when shell reports command executed). */
   resetBuffer(): void {
+    this.suspended = false;
     this.lineBuffer = '';
     this.hideGhost();
   }
 
   private debounceSuggest(): void {
-    if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.debounceTimer = window.setTimeout(() => {
-      const prefix = this.lineBuffer;
-      if (prefix.trim().length < 2) { this.hideGhost(); return; }
-
-      const best = this.index.getBestMatch(prefix);
-      if (best) {
-        this.allMatches = this.index.getMatches(prefix, 10);
-        this.matchIndex = 0;
-        this.showGhost(best);
-      } else {
-        this.hideGhost();
+      this.debounceTimer = null;
+      if (this.lineBuffer.trim().length < 2) return;
+      if (this.suggest && !this.atPrompt()) {
+        // A remote PTY may echo the prefix after the debounce window.
+        this.awaitingEcho = true;
+        return;
       }
+      this.renderSuggestion();
     }, 50);
+  }
+
+  private renderSuggestion(): void {
+    this.awaitingEcho = false;
+    if (this.suggest) {
+      const best = this.suggest(this.lineBuffer);
+      if (best) this.showGhost(best);
+      return;
+    }
+    this.allMatches = this.index.getMatches(this.lineBuffer, 10);
+    if (this.allMatches.length) this.showGhost(this.allMatches[0].text);
   }
 
   private showGhost(suggestion: string): void {
@@ -184,9 +236,15 @@ export class InlineCompletion {
     this.ghostEl.style.height = `${cellHeight}px`;
     this.ghostEl.style.lineHeight = `${cellHeight}px`;
     this.ghostEl.style.fontSize = `${this.terminal.options.fontSize}px`;
+    this.ghostEl.style.fontFamily = this.terminal.options.fontFamily ?? '';
     this.ghostEl.textContent = suffix;
     this.ghostEl.style.display = 'inline';
 
+    // Avoid accepting unseen arguments past the right edge.
+    if (this.suggest && this.ghostEl.offsetWidth > (this.terminal.cols - buf.cursorX) * cellWidth + 1) {
+      this.hideGhost();
+      return;
+    }
     this.currentSuggestion = suggestion;
   }
 }

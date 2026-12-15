@@ -1,4 +1,4 @@
-import { supportsCommandTracking } from './app-state';
+import { supportsCommandTracking, sshConfigMap } from './app-state';
 import { matchesStatus, resultLabel, type CommandResult } from './command-tracker';
 import { addResultActions } from './command-result-ui';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
@@ -13,7 +13,7 @@ import { showTldrPopup } from './tldr-card';
 import { getPopupScrollViewport } from './overlay-scrollbar';
 
 export function getHistoryKey(sessionId: string): string {
-  const info = DrawerManager.getServerInfo(sessionId);
+  const info = DrawerManager.getServerInfo(sessionId) ?? sshConfigMap.get(sessionId);
   if (info) return `${info.username}@${info.host}:${info.port}`;
   return 'local';
 }
