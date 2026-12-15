@@ -246,3 +246,43 @@
 .si-monitor summary > :last-child { margin-left: auto; }
 .si-history { padding: 3px 10px 6px; color: var(--text-muted); }
 .si-monitor .si-spark path { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+.si-table { padding: 8px; font-size: var(--fs-xs); }
+.si-table button, .si-snapshot button {
+  border: 0;
+  padding: 4px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.si-table button:hover, .si-snapshot button:hover { background: var(--fill-hover); }
+.si-proc-tools, .si-snapshot header { display: flex; align-items: center; gap: 6px; }
+.si-proc-tools input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px;
+  font: inherit;
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  background: var(--fill-subtle);
+  border-radius: 5px;
+}
+.si-table .si-proc { width: 100%; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 2px; }
+.si-table .si-proc-head button:not(:first-child) { text-align: right; }
+.si-table small, .si-snapshot small { display: block; margin-top: 6px; color: var(--text-muted); }
+.si-snapshot {
+  width: min(600px, 85vw);
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  background: rgb(var(--bg-settings));
+  font-size: var(--fs-sm);
+}
+.si-snapshot::backdrop { background: #0006; }
+.si-snapshot header { justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
+.si-snapshot .si-proc-list { max-height: 55vh; }
+.si-snapshot pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
