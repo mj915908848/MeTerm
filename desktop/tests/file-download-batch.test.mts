@@ -92,3 +92,103 @@ test('drawer selection snapshots the active directory and ignores missing rows',
   assert.deepEqual(drawerDownloads('/', ['a', 'missing', 'dir'], rows), [file('/a', 8), file('/dir', 0, true)]);
   assert.deepEqual(drawerDownloads('/srv', ['a'], rows), [file('/srv/a', 8)]);
 });
+
+test('holding a session prevents queued starts even after a running download fails', async () => {
+  const h = harness();
+  const tracked = new Set();
+  const policy = { slots: 1, track: record => tracked.add(record) };
+  Object.assign(h.ctx, { queuePolicy: policy });
+  await h.api.downloadSelection(h.ctx, [file('/a'), file('/b'), file('/c'), file('/d')]);
+  assert.equal(tracked.size, 4);
+  assert.equal(h.calls.length, 1);
+  policy.slots = 0;
+  h.calls[0].onEvent.onmessage({ kind: 'failed', message: 'read error' });
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.ctx.downloadQueue.length, 3);
+  await h.api.cancelTransfer(h.ctx, '3');
+  policy.slots = 2;
+  await h.api.processNextDownload(h.ctx);
+  assert.deepEqual(h.calls.map(c => c.remotePath), ['/a', '/b', '/d']);
+});
+
+test('upload queue observes the same live limit and leaves running files alone', async () => {
+  const h = harness();
+  const policy = { slots: 0 };
+  const uploads = [1,2,3].map(i => ({
+    localFilePath: '/local/' + i, path: '/remote/' + i, filename: String(i),
+    numTransferId: i, transferId: String(i), size: 1,
+  }));
+  h.history.push(...uploads.map(() => ({status:'pending'})));
+  const activeUploads = new Map();
+  Object.assign(h.ctx, {queuePolicy: policy, activeUploads, uploadQueue: uploads, useBackendUpload: true});
+  await h.api.processNextUpload(h.ctx);
+  assert.equal(h.calls.length, 0);
+  policy.slots = 2;
+  await h.api.processNextUpload(h.ctx);
+  assert.equal(activeUploads.size, 2);
+  policy.slots = 1;
+  await h.api.processNextUpload(h.ctx);
+  assert.equal(activeUploads.size, 2);
+  assert.equal(uploads.length, 1);
+});
+
+test('both views share controls and retry only live failed files from this session', async () => {
+  const source = readFileSync(new URL('../src/file-queue-panel.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  class Element {
+    children: any[] = [];
+    add() {} setAttribute() {}
+    append(...nodes: unknown[]) { this.children.push(...nodes); }
+    prepend(bar: Element) { this.children = bar.children; }
+  }
+  const api: any = {};
+  let timer: (() => void) | undefined;
+  let beats = 0;
+  const win = {setInterval(fn) { timer = fn; return 1; }, clearInterval() { timer = undefined; }};
+  new Function('exports','require','document','Option','requestAnimationFrame','window', compiled)(
+    api, () => ({getLanguage: () => 'en'}), {createElement: () => new Element()}, Element, fn => fn(), win);
+  const rows = ['failed','cancelled','completed','failed'].map((status,i) =>
+    ({type:'download', path:'/dir/'+i, status, size:1}));
+  const retries: any[] = [];
+  let drains = 0;
+  const queue = new api.SessionQueue({
+    heartbeat: () => beats++,
+    records: () => rows,
+    counts: () => ({ uploads: 0, downloads: 1, waiting: 4 }),
+    drain: () => drains++,
+    retry: async files => { retries.push(files); return retries.length > 1; },
+  });
+  rows.slice(0,3).forEach(r => queue.track(r));
+  const drawer = new Element(), sidebar = new Element();
+  queue.mount(drawer, 'drawer');
+  queue.mount(sidebar, 'sidebar');
+  drawer.children[2].onclick();
+  assert.equal(queue.slots, 0);
+  timer!();
+  assert.equal(beats, 1);
+  sidebar.children[1].value = '2';
+  sidebar.children[1].onchange();
+  assert.equal(drains, 0);
+  sidebar.children[2].onclick();
+  assert.equal(queue.slots, 2);
+  assert.equal(timer, undefined);
+  assert.equal(drains, 1);
+  assert.equal(drawer.children[1].value, '2');
+  const retry = drawer.children[3];
+  retry.onclick();
+  sidebar.children[3].onclick();
+  await Promise.resolve();
+  assert.deepEqual(retries, [[file('/dir/0')]]);
+  assert.equal(retry.hidden, false);
+  retry.onclick();
+  await Promise.resolve();
+  assert.equal(retry.hidden, true);
+  assert.equal(sidebar.children[3].hidden, true);
+});
+
+test('cancelling a pending row in another session does not change shared history', async () => {
+  const h = harness();
+  h.history.push({type:'download',status:'pending'});
+  assert.equal(await h.api.cancelTransfer(h.ctx, '1'), false);
+  assert.equal(h.history[0].status, 'pending');
+});

@@ -81,7 +81,7 @@ export class TransferHistoryManager {
   private lastVirtualRange: { start: number; end: number } | null = null;
   private transferDelegationBound = new WeakSet<HTMLElement>();
 
-  constructor(sessionId: string) {
+  constructor(sessionId: string, private readonly queueChanged?: () => void) {
     this.sessionId = sessionId;
   }
 
@@ -143,11 +143,19 @@ export class TransferHistoryManager {
     transferStore().save();
   }
 
+  refreshHeartbeat(): void {
+    if (Date.now() - this.lastHeartbeatSave >= HEARTBEAT_MS) {
+      this.lastHeartbeatSave = Date.now();
+      this.saveTransferHistory();
+    }
+  }
+
   clearTransferHistory(): void {
     // 有筛选时只清空当前筛选结果；任何时候都保留活跃记录
     const hasFilter = this.filterType || this.filterStatus || this.searchQuery;
     const scope = hasFilter ? this.getFilteredHistory() : this.transferHistory;
     transferStore().remove(scope.filter(r => !isActiveTransfer(r)).map(r => r.id));
+    this.queueChanged?.();
     this.lastVirtualRange = null;
     this.renderTransferHistory();
   }
@@ -169,6 +177,9 @@ export class TransferHistoryManager {
     // Register the whole batch before repainting either transfer panel.
     const ids = records.map(r => r.id);
     if (records.length) {
+      this.queueChanged?.();
+      const container = document.getElementById(`transfer-history-${this.sessionId}`);
+      if (container && container.style.display !== 'none') this.renderTransferHistory();
       document.dispatchEvent(new CustomEvent('status-bar-transfer', {
         detail: { sessionId: this.sessionId, id: ids[0], type: records[0].type, progress: 0, status: 'pending', pending: records.map(({ id, type }) => ({ id, type })) },
       }));
@@ -182,6 +193,7 @@ export class TransferHistoryManager {
     const record = transferStore().find(id);
     if (record) {
       const statusChanged = record.status !== status;
+      if (statusChanged) this.queueChanged?.();
       record.progress = progress;
       record.status = status;
       if (error) {
@@ -299,6 +311,7 @@ export class TransferHistoryManager {
     if (!record || isActiveTransfer(record)) return;
     this.speedTracker.delete(id);
     transferStore().remove([id]);
+    this.queueChanged?.();
     this.lastVirtualRange = null;
     this.renderTransferHistory();
   }

@@ -789,10 +789,12 @@ class SidebarManagerClass {
       const treeContainer = instance.element.querySelector('.sidebar-tree-container') as HTMLElement;
       const transferPanel = instance.element.querySelector('.sidebar-transfer-panel') as HTMLElement;
       const statusBar = instance.element.querySelector('.sidebar-status') as HTMLElement;
+      fm.queuePolicy?.mount(transferPanel, 'sidebar');
       let transferPanelOpen = false;
 
       const showTransferPanel = () => {
         transferPanelOpen = true;
+        fm.queuePolicy?.refresh();
         treeContainer.style.display = 'none';
         transferPanel.style.display = '';
         if (statusBar) statusBar.style.display = 'none';

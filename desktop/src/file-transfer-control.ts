@@ -59,6 +59,7 @@ export interface ActiveUpload {
 }
 
 export interface TransferContext {
+  queuePolicy?: Pick<import('./file-queue-panel').SessionQueue, 'slots' | 'track'>;
   sessionId: string;
   isConnected: boolean;
   send: (data: Uint8Array) => void;
@@ -552,7 +553,7 @@ export async function processNextUpload(ctx: TransferContext): Promise<void> {
   }
 
   // 启动多个并发上传直到达到上限
-  while (ctx.activeUploads.size < MAX_CONCURRENT_UPLOADS && ctx.uploadQueue.length > 0) {
+  while (ctx.activeUploads.size < (ctx.queuePolicy?.slots ?? MAX_CONCURRENT_UPLOADS) && ctx.uploadQueue.length > 0) {
     if (!ctx.isConnected) {
       for (const item of ctx.uploadQueue) {
         ctx.updateTransferProgress(item.transferId, 0, 'failed', '连接已断开');
@@ -696,18 +697,22 @@ function queueDownloads(ctx: TransferContext, files: Omit<DownloadQueueItem, 'tr
     type: 'download', filename: file.filename, path: file.remotePath, size: file.fileSize, savePath: file.savePath,
   })));
   files.forEach((file, index) => {
+    if (ctx.queuePolicy && !file.isDir) {
+      const record = ctx.findRecord(ids[index]);
+      if (record) ctx.queuePolicy.track(record);
+    }
     ctx.downloadQueue.push({ ...file, transferId: ids[index], numTransferId: nextNumTransferId() });
   });
 }
 
-export async function downloadSelection(ctx: TransferContext, selection: DownloadSelection[]): Promise<void> {
+export async function downloadSelection(ctx: TransferContext, selection: DownloadSelection[]): Promise<boolean> {
   const zh = getLanguage() === 'zh';
   const title = zh ? '批量下载' : 'Batch download';
   const disconnected = zh ? '连接已断开' : 'Disconnected';
   const { files, skipped } = planDownloads(selection, isWindowsPlatform);
   if (!files.length) {
     showToast({ title, body: zh ? '没有可下载的文件，已跳过文件夹和无效文件名。' : 'No files to download. Folders and invalid names were skipped.' });
-    return;
+    return false;
   }
   try {
     if (!ctx.isConnected) throw new Error(disconnected);
@@ -716,7 +721,7 @@ export async function downloadSelection(ctx: TransferContext, selection: Downloa
       directory: true, multiple: false,
       title: zh ? `下载 ${files.length} 个文件到新文件夹 ${folder}` : `Download ${files.length} files into new folder ${folder}`,
     });
-    if (!parent) return;
+    if (!parent) return false;
     const destination = await join(parent, folder);
     if (!ctx.isConnected) throw new Error(disconnected);
     // Exclusive creation avoids merging into an existing folder or silently
@@ -729,8 +734,10 @@ export async function downloadSelection(ctx: TransferContext, selection: Downloa
     const omitted = !skipped ? '' : zh ? `，跳过 ${skipped} 个文件夹或无效文件名` : ` · skipped ${skipped} folders or invalid names`;
     showToast({ title: summary + omitted, body: destination });
     await processNextDownload(ctx);
+    return true;
   } catch (err) {
     showToast({ title: zh ? '批量下载失败' : 'Batch download failed', body: String(err) });
+    return false;
   }
 }
 
@@ -778,7 +785,7 @@ export async function downloadFile(ctx: TransferContext, filename: string, isDir
 }
 
 export async function processNextDownload(ctx: TransferContext): Promise<void> {
-  while (ctx.activeDownloads.size < MAX_CONCURRENT_DOWNLOADS && ctx.downloadQueue.length > 0) {
+  while (ctx.activeDownloads.size < (ctx.queuePolicy?.slots ?? MAX_CONCURRENT_DOWNLOADS) && ctx.downloadQueue.length > 0) {
     if (!ctx.isConnected) {
       for (const item of ctx.downloadQueue) {
         ctx.updateTransferProgress(item.transferId, 0, 'failed', '连接已断开');
@@ -1019,9 +1026,8 @@ export async function cancelTransfer(ctx: TransferContext, id: string): Promise<
       processNextUpload(ctx);
     } else {
       const queueIdx = ctx.uploadQueue.findIndex(item => item.transferId === id);
-      if (queueIdx !== -1) {
-        ctx.uploadQueue.splice(queueIdx, 1);
-      }
+      if (queueIdx === -1) return false; // shared history may belong to another session
+      ctx.uploadQueue.splice(queueIdx, 1);
       ctx.updateTransferProgress(id, 0, 'cancelled', '用户取消');
     }
     return true;
@@ -1048,9 +1054,8 @@ export async function cancelTransfer(ctx: TransferContext, id: string): Promise<
       processNextDownload(ctx);
     } else {
       const queueIdx = ctx.downloadQueue.findIndex(item => item.transferId === id);
-      if (queueIdx !== -1) {
-        ctx.downloadQueue.splice(queueIdx, 1);
-      }
+      if (queueIdx === -1) return false; // shared history may belong to another session
+      ctx.downloadQueue.splice(queueIdx, 1);
       ctx.updateTransferProgress(id, 0, 'cancelled', '用户取消');
     }
     return true;
