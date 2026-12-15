@@ -230,6 +230,7 @@ export interface Translations {
   ctxMenuBuiltinEditor: string;
   ctxMenuSystemDefault: string;
   ctxMenuDownloadN: string;
+  ctxMenuDownloadArchive: string;
   ctxMenuDownloadFolder: string;
   ctxMenuDownload: string;
   ctxMenuUpload: string;
@@ -1111,6 +1112,7 @@ const translations: Record<Language, Translations> = {
     ctxMenuBuiltinEditor: 'Built-in Editor',
     ctxMenuSystemDefault: 'System Default',
     ctxMenuDownloadN: 'Download {count} Items',
+    ctxMenuDownloadArchive: 'Download as archive (.tar.gz)',
     ctxMenuDownloadFolder: 'Download Folder',
     ctxMenuDownload: 'Download',
     ctxMenuUpload: 'Upload',
@@ -1987,7 +1989,8 @@ const translations: Record<Language, Translations> = {
     ctxMenuOpenWith: '打开方式',
     ctxMenuBuiltinEditor: '内置编辑器',
     ctxMenuSystemDefault: '系统默认',
-    ctxMenuDownloadN: '下载 {count} 个文件',
+    ctxMenuDownloadN: '下载 {count} 项',
+    ctxMenuDownloadArchive: '下载为压缩包 (.tar.gz)',
     ctxMenuDownloadFolder: '下载文件夹',
     ctxMenuDownload: '下载',
     ctxMenuUpload: '上传',

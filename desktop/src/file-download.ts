@@ -38,6 +38,7 @@ export interface DownloadState {
 
 /** 下载队列项 */
 export interface DownloadQueueItem {
+  bundle?: { paths: string[]; archive: boolean };
   filename: string;
   remotePath: string;
   savePath: string;

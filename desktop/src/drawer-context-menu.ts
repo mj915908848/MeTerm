@@ -235,11 +235,15 @@ export function setupContextMenu(
 
       if (batch) {
         const files = treeSelection ?? drawerDownloads(fm.getCurrentPath(), selected, fm.getFiles());
-        const count = files.filter(file => !file.isDir).length;
+        const count = files.length;
         items.push({
           label: t('ctxMenuDownloadN').replace('{count}', String(count)),
           disabled: count === 0,
           action: () => fm.downloadSelectedFiles(files),
+        }, {
+          label: t('ctxMenuDownloadArchive'),
+          disabled: count === 0,
+          action: () => fm.downloadSelectedFiles(files, true),
         });
       } else {
         items.push({
@@ -400,11 +404,14 @@ export function setupContextMenu(
       }
 
       // 下载 / 上传
+      const one = [{ path: fullPath, isDir, size: 0 }];
       items.push({
         label: isDir ? t('ctxMenuDownloadFolder') : t('ctxMenuDownload'),
-        action: isLocal ? undefined : () => (fm as any).downloadFile(fullPath, isDir),
+        action: isLocal ? undefined : () => batch && isDir
+          ? fm.downloadSelectedFiles(one) : fm.downloadFilePublic(fullPath, isDir),
         disabled: isLocal,
       });
+      if (batch) items.push({ label: t('ctxMenuDownloadArchive'), action: () => fm.downloadSelectedFiles(one, true) });
       if (isDir) {
         items.push({
           label: t('ctxMenuUpload'),

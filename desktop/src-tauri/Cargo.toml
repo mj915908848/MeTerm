@@ -96,6 +96,9 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 
 # Filesystem search (powering ai-tools-search.ts)
 walkdir = "2"
+tar = "0.4.46"
+flate2 = "1"
+tempfile = "3"
 globset = "0.4"
 regex = "1"
 
