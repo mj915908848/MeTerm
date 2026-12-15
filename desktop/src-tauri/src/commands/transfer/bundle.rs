@@ -209,7 +209,10 @@ impl Job {
             let attrs = self
                 .wait(sftp.symlink_metadata(src.clone()))?
                 .map_err(io::Error::other)?;
-            if attrs.is_dir() {
+            // is_regular() tests flag containment. A symlink (0xa000)
+            // also contains the regular-file bit (0x8000).
+            let kind = attrs.file_type();
+            if kind.is_dir() {
                 fs::create_dir_all(local.parent().unwrap())?;
                 fs::create_dir(local)?;
                 for child in self.wait(sftp.read_dir(src))?.map_err(io::Error::other)? {
@@ -223,7 +226,7 @@ impl Job {
                     }
                     queue.push(format!("{remote}/{name}"));
                 }
-            } else if attrs.is_regular() {
+            } else if kind.is_file() {
                 fs::create_dir_all(local.parent().unwrap())?;
                 let mut dst = File::create_new(local)?;
                 let mut file = self.wait(sftp.open(src))?.map_err(io::Error::other)?;
@@ -418,10 +421,10 @@ pub(super) async fn run(
     cancel: CancellationToken,
 ) -> Result<(), String> {
     let plan = Plan::new(bundle.paths)?;
-    let channel = tokio::time::timeout(Duration::from_secs(15), open_channel(&session))
-        .await
-        .ok()
-        .flatten();
+    let channel = tokio::select! {
+        _ = cancel.cancelled() => return send_event(&events, SessionDownloadEvent::Cancelled { transfer_id }),
+        result = tokio::time::timeout(Duration::from_secs(15), open_channel(&session)) => result.ok().flatten(),
+    };
     let mut job = Job {
         runtime: tokio::runtime::Handle::current(),
         ctrl,
