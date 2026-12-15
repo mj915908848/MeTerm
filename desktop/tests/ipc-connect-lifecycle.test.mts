@@ -9,7 +9,9 @@ const connectIpcNode = file.statements.find((node): node is ts.FunctionDeclarati
   ts.isFunctionDeclaration(node) && node.name?.text === 'connectIpc');
 assert.ok(connectIpcNode?.body);
 
-function harness() {
+function harness(errors: string[] = []) {
+  const retries: { run: () => void, delay: number }[] = [];
+  const owners: (string | null)[] = [];
   let finishConnect!: () => void;
   const pending = new Promise<void>((resolve) => { finishConnect = resolve; });
   const transports: Array<{ closed: boolean; clientId: string; onmessage: unknown; onclose: unknown; connect: () => Promise<void>; close: () => void }> = [];
@@ -20,11 +22,11 @@ function harness() {
     closed = false;
     onmessage: unknown = null;
     onclose: unknown = null;
-    constructor(_sessionId: string) { transports.push(this); }
-    async connect() { await pending; }
+    constructor(_sessionId: string, owner: string | null) { transports.push(this); owners.push(owner); }
+    async connect() { await pending; if (errors.length) throw new Error(errors.shift()); }
     close() { this.closed = true; }
   }
-  const js = ts.transpile(`${connectIpcNode.getText(file)}; return connectIpc;`, {
+  const js = ts.transpile(`${source.slice(connectIpcNode.getStart(file), source.indexOf('export function connectTerminal'))}; return connectIpc;`, {
     module: ts.ModuleKind.None,
     target: ts.ScriptTarget.ES2022,
   });
@@ -34,13 +36,15 @@ function harness() {
     options: unknown;
     constructor(type: string, options: unknown) { this.type = type; this.options = options; }
   }
-  const connectIpc = new Function('IpcTransport', 'DrawerManager', 'document', 'CustomEvent', 'handleIncomingMessage', js)(
+  const connectIpc = new Function('IpcTransport', 'DrawerManager', 'document', 'CustomEvent', 'handleIncomingMessage', 'setTimeout', 'console', js)(
     FakeTransport,
     { setTransport() {}, notifyDisconnect() {} },
     document,
     CustomEvent,
     () => {},
-  ) as (mt: Record<string, unknown>, callbacks: Record<string, unknown>) => Promise<void>;
+    (run, delay) => retries.push({ run, delay }),
+    { error() {} },
+  ) as (mt: Record<string, unknown>, callbacks: Record<string, unknown>, recovering?: boolean) => Promise<void>;
   const mt: Record<string, unknown> = {
     id: 'session-1', ended: false, transport: null, clientId: null,
     reconnectAttempt: 0, onStatus: (status: string) => statuses.push(status),
@@ -49,7 +53,7 @@ function harness() {
     scheduleSettleResize() {}, getSettings: () => null,
     sendEncoding() {}, onReconnectNeeded() {},
   };
-  return { connectIpc, mt, callbacks, transports, statuses, events, finishConnect };
+  return { connectIpc, mt, callbacks, transports, statuses, events, finishConnect, retries, owners };
 }
 
 test('late IPC connect after teardown closes its native client without reviving terminal', async () => {
@@ -64,4 +68,62 @@ test('late IPC connect after teardown closes its native client without reviving 
   assert.equal(h.mt.clientId, null);
   assert.deepEqual(h.statuses, ['connecting']);
   assert.deepEqual(h.events, []);
+});
+
+test('overlapping wake and stale-channel recovery attach only one native client', async () => {
+  const h = harness();
+  const first = h.connectIpc(h.mt, h.callbacks, true);
+  await h.connectIpc(h.mt, h.callbacks, true);
+  assert.equal(h.transports.length, 1);
+  h.finishConnect();
+  await first;
+  assert.deepEqual(h.statuses, ['connecting', 'connected']);
+  assert.equal(h.mt.ipcConnecting, false);
+});
+
+test('wake retries with the original owner until the backend reports it expired', async () => {
+  const h = harness(['temporarily unavailable', 'client not found']);
+  h.mt.clientId = 'original';
+  h.finishConnect();
+  await h.connectIpc(h.mt, h.callbacks, true);
+  for (const delay of [250, 500]) {
+    const retry = h.retries.shift()!;
+    assert.equal(retry.delay, delay);
+    retry.run();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(h.owners, ['original', 'original', null]);
+  assert.equal(h.mt.reconnectAttempt, 0);
+  assert.deepEqual(h.events, ['meterm-terminal-connected']);
+  assert.equal(h.transports[0].onmessage, null);
+});
+
+test('missing session, first launch failure and closed panes do not retry', async () => {
+  for (const [reason, wake] of [['session not found', true], ['unavailable', false]] as const) {
+    const h = harness([reason]);
+    h.finishConnect();
+    await h.connectIpc(h.mt, h.callbacks, wake);
+    assert.equal(h.retries.length, 0);
+    assert.equal(h.statuses.at(-1), 'disconnected');
+  }
+  const h = harness(['unavailable']);
+  h.finishConnect();
+  await h.connectIpc(h.mt, h.callbacks, true);
+  h.mt.ended = true;
+  h.retries.shift()!.run();
+  assert.equal(h.transports.length, 1);
+});
+
+test('persistent wake failures stop after five retries', async () => {
+  const h = harness(Array(6).fill('unavailable'));
+  h.finishConnect();
+  await h.connectIpc(h.mt, h.callbacks, true);
+  for (const delay of [250, 500, 1000, 2000, 4000]) {
+    const retry = h.retries.shift()!;
+    assert.equal(retry.delay, delay);
+    retry.run();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(h.retries.length, 0);
+  assert.equal(h.statuses.at(-1), 'disconnected');
 });

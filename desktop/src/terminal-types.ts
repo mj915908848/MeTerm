@@ -48,6 +48,7 @@ export interface ManagedTerminal {
   transport: TerminalTransport | null;
   clientId: string | null;
   ended: boolean;
+  ipcConnecting?: boolean;
   reconnectAttempt: number;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   /** Port used for local WebSocket connection (updated on sidecar restart) */

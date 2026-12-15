@@ -1448,7 +1448,7 @@ class TerminalRegistryClass {
     const mouseSnapshots = new Map<string, { protocol: string; encoding: string }>();
 
     for (const mt of this.terminals.values()) {
-      if (mt.ended) continue;
+      if (mt.ended || mt.ipcConnecting) continue;
 
       // Save mouse mode state from xterm.js internals
       try {
@@ -1491,7 +1491,7 @@ class TerminalRegistryClass {
       setTimeout(() => { mt._transferGrace = false; }, 3000);
 
       // Reconnect
-      this.connect(mt);
+      connectTerminal(mt, this.wsCallbacks, isMacPlatform || isWindowsPlatform);
     }
 
     // After ring-buffer replay completes:

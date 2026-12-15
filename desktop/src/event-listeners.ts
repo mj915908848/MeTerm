@@ -6,6 +6,7 @@
  */
 
 import { TabManager } from './tabs';
+import { watchTerminalWake } from './terminal-wake';
 import { TerminalRegistry } from './terminal';
 import { enterMirror, exitMirror } from './viewer-mirror';
 import { ServerInfoPanel } from './server-info-panel';
@@ -55,7 +56,7 @@ import { showShellContextMenu, showCustomContextMenu } from './context-menu';
 import { handleSSHConnect } from './ssh-handler';
 import { checkUpdateNow } from './updater';
 import {
-  showReconnectOverlay,
+  showReconnectOverlay, removeReconnectOverlay,
   showKickedOverlay,
   showMasterApprovalDialog,
   reclaimSessionIds, hideReclaimButton, syncReclaimOverlayForActiveTab,
@@ -424,34 +425,19 @@ export function setupDomEventListeners(): void {
     renderTabs();
   }) as EventListener);
 
-  // Detect system wake from sleep/lock-screen and restore terminal rendering.
-  //
-  // Long sleep (>30s): IPC/WebSocket dead → reconnectAll() rebuilds them.
-  //   The server sends RIS + ring-buffer replay.  reconnectAll() handles
-  //   everything: mouse-mode restore + SIGWINCH after replay finishes.
-  //   Here we only fix IntersectionObserver (no SIGWINCH, no duplicate work).
-  //
-  // Short sleep: no reconnect, just restore rendering + SIGWINCH.
-  let lastVisibleAt = Date.now();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      const elapsed = Date.now() - lastVisibleAt;
-      const longSleep = elapsed > 30_000;
+  const supportsWakeRecovery = isMacPlatform || isWindowsPlatform;
+  if (supportsWakeRecovery) {
+    document.addEventListener('meterm-terminal-connected', ((event: CustomEvent<{ sessionId: string }>) => {
+      const id = event.detail.sessionId;
+      if (sshConfigMap.has(id)) removeReconnectOverlay(id);
+    }) as EventListener);
+  }
 
-      if (longSleep && metermReady) {
-        console.log(`[meterm] system wake detected (gap=${Math.round(elapsed / 1000)}s), reconnecting sessions`);
-        TerminalRegistry.reconnectAll(port, authToken);
-        // Only fix IntersectionObserver rendering; reconnectAll handles SIGWINCH.
-        setTimeout(() => { void TerminalRegistry.refreshAfterWake(true); }, 200);
-      } else if (metermReady) {
-        // Brief lock-screen — just restore rendering + SIGWINCH.
-        setTimeout(() => { void TerminalRegistry.refreshAfterWake(); }, 200);
-      }
-
-      lastVisibleAt = Date.now();
-    } else {
-      lastVisibleAt = Date.now();
-    }
+  watchTerminalWake(document, supportsWakeRecovery, longSleep => {
+    if (!metermReady) return;
+    if (longSleep) TerminalRegistry.reconnectAll(port, authToken);
+    // Long sleeps replay the ring buffer. reconnectAll handles SIGWINCH.
+    setTimeout(() => { void TerminalRegistry.refreshAfterWake(longSleep); }, 200);
   });
 }
 

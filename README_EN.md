@@ -151,7 +151,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 
 **Networking:**
 
-- Auto-reconnection — Ring buffer for missed data
+- Auto-reconnection — Ring buffer for missed data. On wake, macOS and Windows reattach to running terminal sessions with up to five retries for temporary failures. Ended SSH sessions require a manual login.
 
 **Other:**
 
