@@ -25,7 +25,8 @@ import {
   handleFileReadResponse,
   handleSaveResponse,
 } from './file-editor-bridge';
-import { isMacPlatform } from './app-state';
+import { SessionQueue } from './file-queue-panel';
+import { isMacPlatform, isWindowsPlatform } from './app-state';
 import { refreshJumpServerSftp } from './jumpserver-sftp-refresh';
 import { encodeMessage, validateFileName, formatSize } from './file-utils';
 import { PathAutocomplete } from './file-autocomplete';
@@ -125,6 +126,7 @@ export class FileManager {
   private totalFiles: number = 0;
   private sortColumn: string | null = null;
   private sortDirection: 'asc' | 'desc' | null = null;
+  readonly queuePolicy?: SessionQueue;
   private _transferHistory: TransferHistoryManager | null = null;
   private pendingStatCallback: ((response: any) => void) | null = null;
   private pendingMkdirResolve: (() => void) | null = null;
@@ -184,7 +186,23 @@ export class FileManager {
     this.loadingProgressBar = loadingProgressBar;
     this.disconnectOverlay = loadingOverlay?.parentElement?.querySelector(`#file-disconnect-${sessionId}`) || null;
 
-    this._transferHistory = new TransferHistoryManager(sessionId);
+    if (isMacPlatform || isWindowsPlatform) {
+      this.queuePolicy = new SessionQueue({
+        counts: () => ({
+          uploads: this.activeUploads.size, downloads: this.activeDownloads.size,
+          waiting: this.uploadQueue.length + this.downloadQueue.length,
+        }),
+        heartbeat: () => this._transferHistory?.refreshHeartbeat(),
+        records: () => this.getTransferRecords('download', 'failed'),
+        drain: () => {
+          if (!this._isConnected) return;
+          if (this.uploadQueue.length) void _processNextUpload(this._transferCtx());
+          if (this.downloadQueue.length) void _processNextDownload(this._transferCtx());
+        },
+        retry: files => downloadSelection(this._transferCtx(), files),
+      });
+    }
+    this._transferHistory = new TransferHistoryManager(sessionId, () => this.queuePolicy?.refresh());
     this._transferHistory.setDelegate({
       pauseUpload: (id) => this.pauseTransfer(id),
       resumeUpload: (id) => this.resumeTransfer(id),
@@ -230,6 +248,7 @@ export class FileManager {
       get files() { return self.files; },
       get useBackendDownload() { return true; },
       get useBackendUpload() { return true; },
+      queuePolicy: this.queuePolicy,
       get activeUploads() { return self.activeUploads; },
       get uploadQueue() { return self.uploadQueue; },
       get activeDownloads() { return self.activeDownloads; },

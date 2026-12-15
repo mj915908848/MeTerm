@@ -457,6 +457,8 @@ class DrawerManagerClass {
     // 本地会话隐藏传输历史按钮
     if (instance.executorType === 'local') {
       historyBtn.style.display = 'none';
+    } else {
+      instance.fileManager?.queuePolicy?.mount(historyContainer, 'drawer');
     }
 
     // 历史视图状态和切换函数（提前声明，供其他按钮使用）
@@ -492,6 +494,7 @@ class DrawerManagerClass {
         verticalIcon.style.display = 'inline';
       }
       if (instance.fileManager) {
+        instance.fileManager.queuePolicy?.refresh();
         instance.fileManager.renderTransferHistory();
       }
     };
@@ -840,6 +843,7 @@ class DrawerManagerClass {
   destroy(sessionId: string): void {
     const instance = this.drawers.get(sessionId);
     if (!instance) return;
+    instance.fileManager?.queuePolicy?.dispose();
     instance.element.remove();
     this.drawers.delete(sessionId);
     this.pendingTransports.delete(sessionId);

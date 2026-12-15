@@ -1619,3 +1619,30 @@ html.vibrancy-active .speed-limit-popup {
 
 
 
+
+.session-queue {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.session-queue span { margin-right: auto; }
+.session-queue :is(button, select) {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--fill-subtle);
+  border: 1px solid var(--border-subtle);
+  padding: 3px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.session-queue button:hover { background: var(--fill-hover); }
+.session-queue button[aria-pressed="true"] { background: var(--accent); color: white; }
+.session-queue option { background: rgb(var(--bg-settings)); }
+.session-queue button:disabled { opacity: .6; cursor: wait; }
