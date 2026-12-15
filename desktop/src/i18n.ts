@@ -848,6 +848,7 @@ export interface Translations {
   wsMissing: string;
   wsInvalid: string;
   wsFailed: string;
+  wsRetryFailed: string;
   snippetManage: string;
   snippetEmpty: string;
   snippetNoMatch: string;
@@ -1727,6 +1728,7 @@ const translations: Record<Language, Translations> = {
     wsMissing: 'Connection or asset missing or changed',
     wsInvalid: 'Invalid workspace or too many panes (maximum 64).',
     wsFailed: 'Could not restore these tabs',
+    wsRetryFailed: 'Retry failed tabs ({count})',
     snippetManage: 'Manage…',
     snippetEmpty: 'No snippets yet. Add them under Settings › Terminal › Snippets.',
     snippetNoMatch: 'No matching snippet',
@@ -2604,6 +2606,7 @@ const translations: Record<Language, Translations> = {
     wsMissing: '连接、资产或账号不存在或已变更',
     wsInvalid: '工作区数据无效或窗格过多（最多 64 个）。',
     wsFailed: '以下标签未能恢复',
+    wsRetryFailed: '仅重试失败标签（{count}）',
     snippetManage: '管理…',
     snippetEmpty: '还没有命令片段，可以在 设置 › 终端 › 命令片段 里添加。',
     snippetNoMatch: '没有匹配的命令片段',
