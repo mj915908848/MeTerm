@@ -4,7 +4,9 @@ import { isImageFile } from './file-editor-md';
 import { escapeHtml } from './status-bar';
 import { formatSize } from './file-utils';
 import { openFileInEditor } from './file-editor-bridge';
-import { sshConfigMap } from './app-state';
+import { sshConfigMap, isMacPlatform, isWindowsPlatform, settings } from './app-state';
+
+const desktopFilter = isMacPlatform || isWindowsPlatform;
 
 export interface FileListUIContext {
   files: FileInfo[];
@@ -243,12 +245,14 @@ export function scrollVirtualListToIndex(listElement: HTMLElement, idx: number):
   } else if (targetBottom > viewportBottom) {
     scroller.scrollTop = targetBottom - scroller.clientHeight;
   }
-  renderVirtualSlice(listElement);
+  refreshVirtualList(listElement);
 }
 
 /** 强制重渲虚拟切片(选中状态变化后调用) */
 export function refreshVirtualList(listElement: HTMLElement): void {
   renderVirtualSlice(listElement);
+  const state = virtualStates.get(listElement);
+  if (state && desktopFilter) updateStatusBar(state.ctx);
 }
 
 /**
@@ -259,13 +263,21 @@ export function applyFileListFilter(listElement: HTMLElement, query: string): vo
   const state = virtualStates.get(listElement);
   if (!state) return;
   const trimmed = query.trim().toLowerCase();
+  if (desktopFilter && trimmed === state.filterQuery) return;
+  // Extending a substring cannot bring a previously excluded file back.
+  const source = desktopFilter && trimmed.startsWith(state.filterQuery)
+    ? state.sortedFiles : state.unfilteredFiles;
   state.filterQuery = trimmed;
-  if (!trimmed) {
-    state.sortedFiles = state.unfilteredFiles;
-  } else {
-    state.sortedFiles = state.unfilteredFiles.filter((f) =>
-      f.name.toLowerCase().includes(trimmed),
-    );
+  state.sortedFiles = trimmed ? source.filter(f => f.name.toLowerCase().includes(trimmed)) : state.unfilteredFiles;
+  if (desktopFilter && trimmed) {
+    // Hidden selections must never be targets of a subsequent batch action.
+    const ctx = state.ctx;
+    const anchor = ctx.getLastClickedFile();
+    if (ctx.selectedFiles.size || anchor) {
+      const visible = new Set(state.sortedFiles.map(file => file.name));
+      for (const name of ctx.selectedFiles) if (!visible.has(name)) ctx.selectedFiles.delete(name);
+      if (anchor && !visible.has(anchor)) ctx.setLastClickedFile(null);
+    }
   }
   const scroller = listElement.closest('.file-list') as HTMLElement | null;
   if (scroller) scroller.scrollTop = 0;
@@ -309,6 +321,12 @@ export function renderFileList(ctx: FileListUIContext): void {
   }
 
   let state = virtualStates.get(body);
+  const search = desktopFilter ? scroller.querySelector<HTMLInputElement>('.file-search-input') : null;
+  if (desktopFilter && state && state.ctx.currentPath !== ctx.currentPath) {
+    if (search) search.value = '';
+    ctx.setLastClickedFile(null);
+  }
+  const query = search?.value.trim().toLowerCase() ?? '';
   if (!state) {
     // 首次:测量行高,绑定 scroll / resize / 委托事件
     const rowHeight = measureRowHeight(body);
@@ -343,12 +361,16 @@ export function renderFileList(ctx: FileListUIContext): void {
   } else {
     state.ctx = ctx;
     state.unfilteredFiles = sortedFiles;
-    // 切换目录时清空搜索过滤,重置滚动位置
+    // Sorting or refreshing replaces the source array. Reapply the query below.
     state.filterQuery = '';
     state.sortedFiles = sortedFiles;
     scroller.scrollTop = 0;
   }
 
+  if (query) {
+    applyFileListFilter(body, query);
+    return;
+  }
   // 3. 渲染当前可视切片
   renderVirtualSlice(body);
   updateStatusBar(ctx);
@@ -474,19 +496,30 @@ export function initializeSorting(ctx: SortingContext): void {
   });
 }
 
-export function updateStatusBar(ctx: { files: FileInfo[]; selectedFiles: Set<string>; statusBarElement?: HTMLElement }): void {
+export function updateStatusBar(ctx: { listElement?: HTMLElement; files: FileInfo[]; selectedFiles: Set<string>; statusBarElement?: HTMLElement }): void {
   if (!ctx.statusBarElement) return;
+  const state = desktopFilter && ctx.listElement ? virtualStates.get(ctx.listElement) : undefined;
+  const files = state?.sortedFiles ?? ctx.files;
+  const zh = !desktopFilter || settings?.language === 'zh';
   if (ctx.selectedFiles.size > 0) {
     let totalSize = 0;
-    for (const name of ctx.selectedFiles) {
-      const file = ctx.files.find(f => f.name === name);
-      if (file && !file.is_dir) totalSize += file.size;
+    // One pass instead of scanning the entire directory for each selection.
+    for (const file of files) {
+      if (!file.is_dir && ctx.selectedFiles.has(file.name)) totalSize += file.size;
     }
-    ctx.statusBarElement.textContent = `已选 ${ctx.selectedFiles.size} 个, 共 ${formatSize(totalSize)}`;
+    ctx.statusBarElement.textContent = zh
+      ? `已选 ${ctx.selectedFiles.size} 个, 共 ${formatSize(totalSize)}`
+      : `${ctx.selectedFiles.size} selected · ${formatSize(totalSize)}`;
+  } else if (state?.filterQuery) {
+    ctx.statusBarElement.textContent = zh
+      ? `匹配 ${files.length} / ${ctx.files.length} 项`
+      : `${files.length} of ${ctx.files.length} items`;
   } else {
-    const dirCount = ctx.files.filter(f => f.is_dir).length;
-    const fileCount = ctx.files.length - dirCount;
-    ctx.statusBarElement.textContent = `${fileCount} 个文件, ${dirCount} 个文件夹`;
+    let dirs = 0;
+    for (const file of files) if (file.is_dir) dirs++;
+    ctx.statusBarElement.textContent = zh
+      ? `${files.length - dirs} 个文件, ${dirs} 个文件夹`
+      : `${files.length - dirs} files, ${dirs} folders`;
   }
 }
 

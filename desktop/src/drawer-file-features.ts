@@ -110,7 +110,6 @@ export function setupKeyboardNav(
       fm.selectedFiles.add(name);
       fm.lastClickedFile = name;
       scrollVirtualListToIndex(listElement, nextIdx);
-      refreshVirtualList(listElement);
     } else if (e.key === 'Enter' && selectedIdx >= 0) {
       e.preventDefault();
       // 滚动到目标行让其进入 DOM,然后派发 dblclick

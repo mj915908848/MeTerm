@@ -7,7 +7,7 @@
 
 import type { FileManager } from './file-manager';
 import type { FileSearchResponse, FileSearchHit } from './protocol';
-import { settings } from './app-state';
+import { settings, isMacPlatform, isWindowsPlatform } from './app-state';
 import { escapeHtml } from './status-bar';
 
 const FOLDER_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.5 4.5a1 1 0 0 1 1-1h3l1.2 1.4H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2.5a1 1 0 0 1-1-1z"/></svg>`;
@@ -26,6 +26,7 @@ export interface SidebarSearchDeps {
   revealPath: (path: string) => void | Promise<void>;
 }
 
+const desktopSearch = isMacPlatform || isWindowsPlatform;
 const zh = (): boolean => settings?.language === 'zh';
 
 function relativeOf(path: string, root: string): string {
@@ -50,9 +51,20 @@ export class SidebarSearchController {
   private renderedCount = 0;
 
   constructor(private deps: SidebarSearchDeps) {
-    deps.input.placeholder = zh() ? '搜索文件…' : 'Search files…';
+    deps.input.placeholder = desktopSearch
+      ? (zh() ? '搜索文件，回车定位首项' : 'Search files · Enter to reveal first')
+      : (zh() ? '搜索文件…' : 'Search files…');
     deps.input.addEventListener('input', () => this.onInput());
     deps.input.addEventListener('keydown', (e) => {
+      if (desktopSearch && e.key === 'Enter' && !e.isComposing && !e.altKey && !e.metaKey
+          && !e.ctrlKey && !e.shiftKey && this.hits.length && this.listEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const path = this.hits[0].path;
+        this.clear();
+        void deps.revealPath(path);
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         this.clear();
@@ -68,32 +80,40 @@ export class SidebarSearchController {
   private onInput(): void {
     const q = this.deps.input.value;
     this.deps.clearBtn.style.display = q ? '' : 'none';
-    if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    if (!desktopSearch && this.debounceTimer) clearTimeout(this.debounceTimer);
     if (!q.trim()) {
       this.clear();
       return;
+    }
+    if (desktopSearch) {
+      // Stop accepting stale results immediately, not after the debounce.
+      this.cancelPending();
+      this.showResultsMode();
+      this.renderStatus(zh() ? '搜索中…' : 'Searching…');
     }
     this.debounceTimer = setTimeout(() => this.runSearch(q.trim()), 250);
   }
 
   private runSearch(query: string): void {
+    this.debounceTimer = null;
+    if (!desktopSearch) this.cancelPending();
     const fm = this.deps.getFileManager();
-    if (!fm) return;
+    if (!fm) {
+      if (desktopSearch) this.renderStatus(zh() ? '文件管理器不可用' : 'File manager unavailable');
+      return;
+    }
     const root = this.deps.getRootPath();
-    if (this.currentReqId) fm.cancelSearch(this.currentReqId);
-    this.gen += 1;
     const myGen = this.gen;
     const reqId = `sidebar-search-${myGen}`;
     this.currentReqId = reqId;
-    this.hits = [];
-    this.listEl = null;
-    this.countEl = null;
-    this.renderedCount = 0;
-    this.showResultsMode();
-    this.renderStatus(zh() ? '搜索中…' : 'Searching…');
+    if (!desktopSearch) {
+      this.showResultsMode();
+      this.renderStatus(zh() ? '搜索中…' : 'Searching…');
+    }
 
     fm.searchFiles(root, query, reqId, (resp: FileSearchResponse) => {
       if (myGen !== this.gen) return; // stale stream — dropped
+      if (resp.done) this.currentReqId = null;
       if (resp.error) {
         this.renderStatus(`${zh() ? '搜索失败' : 'Search failed'}: ${escapeHtml(resp.error)}`);
         return;
@@ -167,8 +187,7 @@ export class SidebarSearchController {
     }
   }
 
-  /** Clear the query and restore the tree view. */
-  clear(): void {
+  private cancelPending(): void {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
@@ -181,6 +200,11 @@ export class SidebarSearchController {
     this.listEl = null;
     this.countEl = null;
     this.renderedCount = 0;
+  }
+
+  /** Clear the query and restore the tree view. */
+  clear(): void {
+    this.cancelPending();
     this.deps.input.value = '';
     this.deps.clearBtn.style.display = 'none';
     this.showTreeMode();
@@ -214,8 +238,6 @@ export class SidebarSearchController {
   }
 
   destroy(): void {
-    if (this.debounceTimer) clearTimeout(this.debounceTimer);
-    const fm = this.deps.getFileManager();
-    if (fm && this.currentReqId) fm.cancelSearch(this.currentReqId);
+    this.cancelPending();
   }
 }
