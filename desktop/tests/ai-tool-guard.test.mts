@@ -77,3 +77,18 @@ test('only a confirmed exit zero verifies a change, terminal headers stay intact
   assert.equal(toolOutcome('read_screen', { text: '[read_screen: failed to capture terminal]' }).status, 'failed');
   assert.equal(modelToolText('Error: missing', true), 'Error: missing');
 });
+
+test('unrelated reads and the same relative path in another directory do not unlock a write', async () => {
+  const guard = new ToolRunGuard();
+  const { handler, calls } = fixture();
+  const write = (round: number) => guard.execute(handler('write_file'), { path: 'app.conf', content: 'x' },
+    { cwd: '/first' } as any, 'a', round);
+  const read = (cwd: string, path: string) => guard.execute(handler('read_file'), { path }, { cwd } as any, 'a', 2);
+  await write(1);
+  await read('/second', 'app.conf');
+  await Promise.all(Array.from({ length: 20 }, (_, i) => read('/first', 'other-' + i)));
+  assert.equal((await write(3)).isError, true);
+  await guard.execute(handler('read_file'), { path: 'app.conf' }, { cwd: '/first' } as any, 'a', 4);
+  assert.equal((await write(5)).status, 'success');
+  assert.equal(calls.filter(name => name === 'write_file').length, 2);
+});

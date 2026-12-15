@@ -8,6 +8,7 @@ export interface Fact {
   category: Category;
   origin: Origin;
   pinned: boolean;
+  paused?: boolean;
   updatedAt: number;
 }
 
@@ -24,7 +25,7 @@ export function factsFromText(notes: string, updatedAt: number, metadata?: unkno
           && ['legacy', 'user', 'agent'].includes(item.origin) && typeof item.pinned === 'boolean'
           && Number.isFinite(item.updatedAt)) {
         const { text, category, origin, pinned, updatedAt } = item;
-        known.set(text, { text, category, origin, pinned, updatedAt });
+        known.set(text, { text, category, origin, pinned, updatedAt, ...(item.paused === true ? { paused: true } : {}) });
       }
     }
   }
@@ -42,13 +43,16 @@ export function factsFromText(notes: string, updatedAt: number, metadata?: unkno
 export type Change =
   | { kind: 'add'; text: string; category: Category }
   | { kind: 'edit'; index: number; text: string; category: Category }
-  | { kind: 'pin' | 'delete'; index: number }
+  | { kind: 'pin' | 'pause' | 'delete'; index: number }
   | { kind: 'append' | 'replace' | 'experience'; text: string };
 
 export function changeFacts(current: Fact[], change: Change, now: number): Fact[] {
   const next = current.slice();
   if ('index' in change && !current[change.index]) throw new Error('stale');
   switch (change.kind) {
+    case 'pause':
+      next[change.index] = { ...current[change.index], paused: !current[change.index].paused, updatedAt: now };
+      break;
     case 'pin':
       next[change.index] = { ...current[change.index], pinned: !current[change.index].pinned, updatedAt: now };
       break;
@@ -69,8 +73,8 @@ export function changeFacts(current: Fact[], change: Change, now: number): Fact[
     case 'append':
     case 'replace': {
       const existing = new Map(current.map(f => [identity(f.text), f]));
-      // An Agent rewrite can condense ordinary entries but cannot discard pins.
-      if (change.kind === 'replace') next.splice(0, next.length, ...current.filter(f => f.pinned));
+      // An Agent rewrite can condense ordinary entries but cannot discard pinned or paused facts.
+      if (change.kind === 'replace') next.splice(0, next.length, ...current.filter(f => f.pinned || f.paused));
       const seen = new Set(next.map(f => identity(f.text)));
       for (const fact of factsFromText(change.text, now)) {
         const id = identity(fact.text);
