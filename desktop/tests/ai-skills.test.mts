@@ -61,7 +61,7 @@ class El {
 }
 
 const compile = (source: string) => ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
-function dialogFor(windows: boolean, mac: boolean, send?: (text: string) => boolean, read?: () => string) {
+function dialogFor(windows: boolean, mac: boolean, send?: (text: string) => boolean, read?: () => string, health = false) {
   const body = new El();
   const mod: any = {};
   const deps: Record<string, unknown> = {
@@ -71,7 +71,7 @@ function dialogFor(windows: boolean, mac: boolean, send?: (text: string) => bool
   const code = readFileSync(new URL('../src/ai-skills-dialog.ts', import.meta.url), 'utf8');
   new Function('exports', 'require', 'document', compile(code))(mod, (name: string) => deps[name],
     { body, createElement: () => new El(), querySelector: () => null });
-  mod.openSkills(send ? { label: 'host', send, diagnosis: read } : undefined);
+  mod.openSkills(send ? { label: 'host', send, diagnosis: read, health } : undefined);
   return body.children[0];
 }
 
@@ -165,4 +165,21 @@ test('diagnosis only reads on demand and sends the exact reviewed preview', t =>
   footer.children[2].onclick!();
   assert.deepEqual(sent, [preview.textContent]);
   assert.ok(sent[0].startsWith(diagnosis.DIAGNOSIS));
+});
+
+test('server health starts in review mode and sends only the edited diagnosis', t => {
+  local(t);
+  const sent: string[] = [];
+  const dialog = dialogFor(false, true, text => { sent.push(text); return true; }, () => 'CPU 10', true);
+  const [, evidence, , preview, footer] = dialog.children[2].children;
+  assert.equal(evidence.value, 'CPU 10');
+  evidence.value = 'CPU 20';
+  evidence.oninput!();
+  assert.deepEqual(sent, []);
+  footer.children.at(-1)!.onclick!();
+  assert.deepEqual(sent, [preview.textContent]);
+  assert.ok(sent[0].startsWith(diagnosis.DIAGNOSIS));
+  assert.match(sent[0], /server snapshot/);
+  assert.match(sent[0], /CPU 20/);
+  assert.doesNotMatch(sent[0], /CPU 10/);
 });
