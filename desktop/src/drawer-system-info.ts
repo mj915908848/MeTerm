@@ -5,6 +5,7 @@
  */
 
 import type { SysInfoResponse, ProcessInfo, ProcessListResponse, ServerInfoResponse, NetIfaceInfo } from './protocol';
+import { updateProcesses } from './server-processes';
 import { supportsServerMonitor } from './app-state';
 import { appendPoint, monitorFor, trend } from './server-monitor';
 import { getLanguage, t } from './i18n';
@@ -312,11 +313,7 @@ function updateSections(root: HTMLElement, instance: SysInfoFields, conn: string
   }
   const box = root.querySelector<HTMLElement>('[data-section="processes"]')!;
   if (lastProcesses.get(box) !== instance.processes) {
-    const list = box.lastElementChild!;
-    const scroll = list.querySelector('.si-proc-list')?.scrollTop ?? 0;
-    patch('processes', t('serverInfoProcesses'), processRows(instance));
-    const rows = list.querySelector('.si-proc-list');
-    if (rows) rows.scrollTop = scroll;
+    updateProcesses(box, instance.processes, monitorFor(instance).processesAt, processMetric);
     lastProcesses.set(box, instance.processes);
   }
 }
