@@ -138,6 +138,7 @@ export class IpcTransport implements TerminalTransport {
   }
 
   close(): void {
+    this.onmessage = null;
     if (this._connected && this._clientId && this._connGen !== null) {
       void invoke('ipc_disconnect_session', {
         sessionId: this._sessionId,

@@ -213,7 +213,8 @@ export function handleIncomingMessage(
   }
 }
 
-async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks): Promise<void> {
+async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks, recovering = false): Promise<void> {
+  if (mt.ended || mt.ipcConnecting) return;
   mt.commandTracker = undefined;
   mt.onStatus('connecting');
   const transport = new IpcTransport(mt.id, mt.clientId);
@@ -223,6 +224,7 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks): Promise<
     handleIncomingMessage(mt, data, callbacks, () => transport.close());
   };
   transport.onclose = () => {
+    transport.onmessage = null;
     if (mt.transport === transport) {
       mt.transport = null;
       DrawerManager.notifyDisconnect(mt.id);
@@ -233,31 +235,14 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks): Promise<
     }
   };
 
+  mt.ipcConnecting = true;
   try {
     await transport.connect();
-    mt.reconnectAttempt = 0;
-    // detach/destroy can run while the native invoke is still completing. In
-    // that case no registry entry remains to close the newly created client.
-    if (mt.ended) {
-      transport.close();
-      return;
-    }
-    mt.transport = transport;
-    mt.clientId = transport.clientId;
-    mt.onStatus('connected');
-    document.dispatchEvent(new CustomEvent('meterm-terminal-connected', { detail: { sessionId: mt.id } }));
-    callbacks.scheduleSettleResize(mt);
-
-    const settings = callbacks.getSettings();
-    if (settings && settings.encoding !== 'utf-8') {
-      callbacks.sendEncoding(mt, settings.encoding);
-    }
-
-    DrawerManager.setTransport(mt.id, transport);
   } catch (e) {
+    transport.onmessage = null;
     if (mt.ended) return;
     console.error(`[terminal] IPC connect failed for session ${mt.id}:`, e);
-    if (mt.reconnectAttempt > 0 && !String(e).includes('session not found')) {
+    if ((recovering || mt.reconnectAttempt > 0) && !String(e).includes('session not found')) {
       // Reconnecting: the old client may already have been expired after the
       // grace period. Fall back to joining as a new client.
       if (String(e).includes('client not found')) mt.clientId = null;
@@ -265,7 +250,30 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks): Promise<
       return;
     }
     mt.onStatus('disconnected');
+    return;
+  } finally {
+    mt.ipcConnecting = false;
   }
+
+  mt.reconnectAttempt = 0;
+  // detach/destroy can run while the native invoke is still completing. In
+  // that case no registry entry remains to close the newly created client.
+  if (mt.ended) {
+    transport.close();
+    return;
+  }
+  mt.transport = transport;
+  mt.clientId = transport.clientId;
+  mt.onStatus('connected');
+  document.dispatchEvent(new CustomEvent('meterm-terminal-connected', { detail: { sessionId: mt.id } }));
+  callbacks.scheduleSettleResize(mt);
+
+  const settings = callbacks.getSettings();
+  if (settings && settings.encoding !== 'utf-8') {
+    callbacks.sendEncoding(mt, settings.encoding);
+  }
+
+  DrawerManager.setTransport(mt.id, transport);
 }
 
 const IPC_MAX_RECONNECT_ATTEMPTS = 5;
@@ -286,6 +294,6 @@ function scheduleIpcReconnect(mt: ManagedTerminal, callbacks: WsCallbacks): void
   }, delay);
 }
 
-export function connectTerminal(mt: ManagedTerminal, callbacks: WsCallbacks): void {
-  void connectIpc(mt, callbacks);
+export function connectTerminal(mt: ManagedTerminal, callbacks: WsCallbacks, recovering = false): void {
+  void connectIpc(mt, callbacks, recovering);
 }
