@@ -79,6 +79,14 @@ export function getHostNotesEntry(key: string): HostNotesEntry | null {
   return readAll()[key] ?? null;
 }
 
+// Keep the full snapshot for edits and revision checks, but omit paused
+// facts from new prompts, including diagnostics and the loaded-notes count.
+export function agentNotes(entry: HostNotesEntry | null): string {
+  if (!entry) return '';
+  const facts = factsFromText(entry.notes, entry.updatedAt, entry.facts);
+  return facts.filter(f => !f.paused).map(f => f.text).join('\n').slice(0, HOST_NOTES_MAX_CHARS);
+}
+
 export const HOST_NOTES_STORAGE_KEY = STORAGE_KEY;
 /** Fired on window after a save in this window (other windows get `storage`). */
 export const HOST_NOTES_CHANGED_EVENT = 'meterm-host-notes-changed';

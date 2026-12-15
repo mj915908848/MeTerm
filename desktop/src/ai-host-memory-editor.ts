@@ -7,12 +7,14 @@ export function createMemoryEditor(key: string, opts: {
 }) {
   const zh = getLanguage() === 'zh';
   const labels = zh
-    ? { general: '常规', service: '服务', path: '路径', caution: '注意事项', experience: '经验',
+    ? { pause: '暂停 AI 使用', resume: '恢复 AI 使用', paused: 'AI 已暂停',
+        general: '常规', service: '服务', path: '路径', caution: '注意事项', experience: '经验',
         user: '手动', agent: 'AI', legacy: '旧版导入', edit: '编辑', pin: '置顶', unpin: '取消置顶',
         add: '添加', save: '保存', cancel: '取消', category: '分类', reload: '重新加载',
         single: '编辑时请输入一条非空备忘。', limit: '超出 4000 字符上限，请精简。', duplicate: '这条备忘已存在。',
         stale: '备忘已变化，请复制草稿后重新加载。', failed: '保存失败，请检查本地存储。' }
-    : { general: 'General', service: 'Service', path: 'Path', caution: 'Caution', experience: 'Experience',
+    : { pause: 'Pause for AI', resume: 'Resume for AI', paused: 'Paused for AI',
+        general: 'General', service: 'Service', path: 'Path', caution: 'Caution', experience: 'Experience',
         user: 'Manual', agent: 'AI', legacy: 'Imported', edit: 'Edit', pin: 'Pin', unpin: 'Unpin',
         add: 'Add', save: 'Save', cancel: 'Cancel', category: 'Category', reload: 'Reload',
         single: 'Enter a single nonempty line.', limit: 'Shorten the notes to 4000 characters.', duplicate: 'Already saved.',
@@ -105,7 +107,7 @@ export function createMemoryEditor(key: string, opts: {
       const meta = document.createElement('div');
       meta.className = 'ai-memory-meta';
       const time = fact.updatedAt ? new Date(fact.updatedAt).toLocaleString() : '';
-      meta.textContent = [labels[fact.category], labels[fact.origin], time].filter(Boolean).join(' · ');
+      meta.textContent = [fact.paused && labels.paused, labels[fact.category], labels[fact.origin], time].filter(Boolean).join(' · ');
       const body = document.createElement('div');
       body.textContent = fact.text;
       const actions = document.createElement('div');
@@ -125,7 +127,10 @@ export function createMemoryEditor(key: string, opts: {
         del.textContent = t('aiHostNotesDeleteConfirm');
         window.setTimeout(() => { armed = false; del.textContent = t('aiHostNotesDelete'); }, 3000);
       });
-      actions.append(pin, edit, del);
+      const pause = button(fact.paused ? labels.resume : labels.pause, () => commit({ kind: 'pause', index }));
+      pause.title = zh ? '仅影响后续发送的主机备忘，不会删除已有对话内容。'
+        : 'Affects future host notes sent to AI. Existing conversation content stays unchanged.';
+      actions.append(pin, pause, edit, del);
       row.append(meta, body, actions);
       list.append(row);
     });

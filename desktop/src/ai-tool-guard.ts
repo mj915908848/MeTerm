@@ -20,11 +20,12 @@ export class ToolRunGuard {
   constructor(stats?: RunStats) { this.stats = stats; }
 
   private reads = new Map<string, Promise<Outcome>>();
-  private recent: { key: string; session: string; failed: boolean; mutation: boolean; round: number; path?: unknown; checkedAt?: number }[] = [];
+  private recent: { key: string; session: string; cwd: string; failed: boolean; mutation: boolean; round: number; path?: unknown; checkedAt?: number }[] = [];
 
   async execute(handler: ToolHandler, args: Record<string, unknown>, ctx: ToolContext, session: string, round: number): Promise<Outcome> {
     const name = handler.definition.name;
-    const key = identity(name, args, session, ctx.cwd ?? '');
+    const cwd = ctx.cwd ?? '';
+    const key = identity(name, args, session, cwd);
     const same = this.recent.filter(entry => entry.key === key &&
       (entry.checkedAt == null || entry.checkedAt >= round));
     const mutation = writes.has(name) || (name === 'run_command' &&
@@ -56,13 +57,17 @@ export class ToolRunGuard {
         const liveCheck = name === 'read_terminal' || name === 'read_screen' || (name === 'run_command' && !mutation);
         for (const entry of this.recent) {
           if (entry.session !== session || entry.round >= round || entry.checkedAt != null) continue;
-          const relevant = entry.path != null ? name === 'read_file' && args.path === entry.path : liveCheck;
+          const relevant = entry.path != null ? name === 'read_file' && args.path === entry.path && cwd === entry.cwd : liveCheck;
           if (relevant) entry.checkedAt = round;
         }
       }
       const path = name === 'write_file' || name === 'edit_file' ? args.path : undefined;
-      this.recent.push({ key, session, failed: out.isError, mutation, round, path });
-      if (this.recent.length > 12) this.recent.shift();
+      // Successful reads can verify a write, but a large unrelated read
+      // batch must not evict it from the bounded repeat guard.
+      if (mutation || interactive.has(name) || out.isError) {
+        this.recent.push({ key, session, cwd, failed: out.isError, mutation, round, path });
+        if (this.recent.length > 12) this.recent.shift();
+      }
       return out;
     } finally {
       if (share) this.reads.delete(key);

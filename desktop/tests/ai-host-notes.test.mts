@@ -96,3 +96,23 @@ test('agent replacement respects the version seen before approval and repeats do
   assert.throws(() => notes.updateMemory('local', { kind: 'replace', text: 'rewrite' }, revision), /stale/);
   assert.equal(notes.getHostNotes('local'), 'first\nnew');
 });
+
+test('paused facts survive rewrites and edits without entering the next prompt', () => {
+  memory.clear();
+  const key = 'example:22';
+  const visible = () => notes.agentNotes(notes.getHostNotesEntry(key));
+  notes.setHostNotes(key, 'old path\nactive', 1);
+  const before = notes.memorySnapshot(key);
+  notes.updateMemory(key, { kind: 'pause', index: 0 }, before.revision, 2);
+  assert.equal(visible(), 'active');
+  assert.throws(() => notes.updateMemory(key, { kind: 'replace', text: 'new' }, before.revision), /stale/);
+  notes.updateMemory(key, { kind: 'replace', text: '- old path\nnew' }, notes.memorySnapshot(key).revision, 3);
+  assert.equal(visible(), 'new');
+  assert.equal(notes.getHostNotes(key), 'old path\nnew');
+  notes.updateMemory(key, { kind: 'edit', index: 0, category: 'path', text: 'edited' });
+  notes.updateMemory(key, { kind: 'pause', index: 1 });
+  assert.equal(visible(), '');
+  notes.updateMemory(key, { kind: 'pause', index: 0 });
+  assert.equal(visible(), 'edited');
+  assert.equal(notes.memorySnapshot(key).facts[0].category, 'path');
+});

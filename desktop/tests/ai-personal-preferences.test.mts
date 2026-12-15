@@ -1,3 +1,4 @@
+import { agentNotes } from '../src/ai-host-notes.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadPreferences, savePreferences, preferenceContext, PREFERENCES_KEY } from '../src/ai-personal-preferences.ts';
@@ -70,7 +71,10 @@ test('chat and Agent prompts refresh per request, keeping preferences outside th
   let reads = 0;
   const notes = {
     targetNotesKey: () => 'local', HOST_NOTES_MAX_CHARS: 4000, LOCAL_HOST_KEY: 'local',
-    getHostNotesEntry: () => ({ notes: 'saved fact', updatedAt: ++reads, facts: [{ internal: 'private-metadata' }] }),
+    agentNotes,
+    getHostNotesEntry: () => ({ notes: 'saved fact\npaused fact', updatedAt: ++reads, facts: [
+      { text: 'paused fact', origin: 'user', category: 'general', updatedAt: 1, pinned: true, paused: true, internal: 'private-metadata' },
+    ] }),
   };
   const deps = new Map<string, unknown>([
     ['./app-state', platform], ['./ai-personal-preferences', { preferenceContext }],
@@ -96,11 +100,13 @@ test('chat and Agent prompts refresh per request, keeping preferences outside th
   assert.equal(reads, 1);
   assert.equal(JSON.parse(matching.memoryRevision!).updatedAt, 1);
   assert.match(matching.text, /saved fact/);
-  assert.doesNotMatch(matching.text, /private-metadata/);
+  assert.doesNotMatch(matching.text, /private-metadata|paused fact/);
+  assert.match(matching.memoryRevision!, /paused fact/);
   const raw = { ...ctx, recentOutput: 'raw-secret', panes: [{ recentOutput: 'raw-secret', lastCommand: { output: 'hidden' } }] };
   const diagnostic = mod.buildSystemPrompt(raw as any, true, {
     memoryKey: 'local', diagnosis: true, attachmentsBlock: 'queued-file', todoBlock: 'previous-plan',
   });
+  assert.doesNotMatch(diagnostic.text, /paused fact/);
   assert.match(diagnostic.text, /saved fact/);
   assert.match(diagnostic.text, /search_history/);
   assert.doesNotMatch(diagnostic.text, /raw-secret|hidden|queued-file|previous-plan|private-metadata/);

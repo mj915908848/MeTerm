@@ -18,7 +18,7 @@ import { DrawerManager } from './drawer';
 import { stripAnsi, TOKEN_BUDGET, knownShellType } from './ai-tools-core';
 import { remoteOsFor } from './ai-host-facts';
 import { localDateStamp, localOsFromUserAgent } from './ai-env-facts';
-import { getHostNotesEntry, HOST_NOTES_MAX_CHARS, targetNotesKey, LOCAL_HOST_KEY } from './ai-host-notes';
+import { getHostNotesEntry, agentNotes, targetNotesKey, LOCAL_HOST_KEY } from './ai-host-notes';
 import { COMMAND_BLOCK_MAX_LINES, excerptCommandOutput, excerptForPane } from './ai-context-budget';
 import { lastCommandBlock } from './terminal-command-block';
 import { getLanguage } from './i18n';
@@ -329,7 +329,7 @@ function renderHostNotesSection(ctx: TerminalContext, memoryKey?: string): { tex
   // Use exactly one read for both the model context and the write guard.
   const entry = getHostNotesEntry(key);
   const revision = JSON.stringify(entry);
-  const notes = entry?.notes.slice(0, HOST_NOTES_MAX_CHARS);
+  const notes = agentNotes(entry);
   if (!notes) return { text: '', revision };
   const host = key === LOCAL_HOST_KEY ? 'this computer' : key;
   const safe = notes.replace(/<<<\s*HOST_NOTES|HOST_NOTES\s*>>>/gi, '[marker removed]');

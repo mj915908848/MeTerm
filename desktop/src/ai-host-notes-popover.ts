@@ -6,7 +6,7 @@
 import { t, tf } from './i18n';
 import { sessionConversationHost } from './ai-conversation-host-ui';
 import {
-  getHostNotes,
+  getHostNotes, getHostNotesEntry, agentNotes,
   HOST_NOTES_CHANGED_EVENT,
   HOST_NOTES_STORAGE_KEY,
   conversationNotesKey,
@@ -29,7 +29,7 @@ export function hostNotesKeyForSession(sessionId: string): string | null {
  */
 export function hostNotesLoadedNotice(key: string | null): string | null {
   if (!key) return null;
-  const count = getHostNotes(key).split('\n').filter((l) => l.trim()).length;
+  const count = agentNotes(getHostNotesEntry(key)).split('\n').filter((l) => l.trim()).length;
   if (count === 0) return null;
   return tf('aiHostNotesLoaded', { count, host: hostNotesTitle(key).title });
 }
