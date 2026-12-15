@@ -5,6 +5,7 @@
  * Works alongside the existing bottom drawer — user can switch between modes.
  */
 
+import { isMacPlatform, isWindowsPlatform } from './app-state';
 import type { DrawerInstance } from './drawer';
 import { DrawerManager } from './drawer';
 import { FileTreeRenderer } from './file-tree';
@@ -483,9 +484,10 @@ class SidebarManagerClass {
   // ── Breadcrumb ──
 
   private updateBreadcrumb(instance: SidebarInstance, path: string): void {
+    if ((isMacPlatform || isWindowsPlatform) && instance.currentRootPath !== path) instance.search?.clear();
+    instance.currentRootPath = path;
     const bc = instance.element.querySelector('.sidebar-breadcrumb') as HTMLElement;
     if (!bc) return;
-    instance.currentRootPath = path;
     bc.title = path;
 
     const parts = path.split('/').filter(Boolean);
@@ -574,7 +576,6 @@ class SidebarManagerClass {
         // actually there right now (cache could be up to 30s stale).
         drawerInst.fileManager.loadDirectoryRaw(newPath, { bypassCache: true }).then((result) => {
           instance.tree.setRoot(result.path, result.files);
-          instance.currentRootPath = result.path;
           this.updateBreadcrumb(instance, result.path);
           this.updateStatusCount(instance, result.files.length);
         }).catch(() => {
@@ -637,7 +638,6 @@ class SidebarManagerClass {
         bypassCache: opts?.bypassCache ?? false,
       });
       instance.tree.setRoot(result.path, result.files);
-      instance.currentRootPath = result.path;
       this.updateBreadcrumb(instance, result.path);
       this.updateStatusCount(instance, result.files.length);
     } catch (err) {
@@ -1101,7 +1101,6 @@ class SidebarManagerClass {
       instance.tree.setRoot(path, files);
       instance.rootLoaded = true;
       instance.lastCwd = path;
-      instance.currentRootPath = path;
       this.updateBreadcrumb(instance, path);
       this.updateStatusCount(instance, files.length);
     } catch (err) {
