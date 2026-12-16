@@ -71,7 +71,7 @@ function select(tab: Tab, id: string, tool?: Tool) {
     else selected.delete(tab);
     if (tool !== 'notes') hideNotes();
     if (tool !== 'monitor' && ServerInfoPanel.isOpen()) ServerInfoPanel.close();
-    if (tool !== 'files' && isFileManagerOpen(id)) toggleFileManager(id);
+    if (tool !== 'files' && isFileManagerOpen(id)) toggleFileManager(id, 'rail');
     if (tool !== 'ai' && AICapsuleManager.isChatSidebarOpen(id)) AICapsuleManager.toggleChatSidebar(id);
   } finally {
     switching = false;

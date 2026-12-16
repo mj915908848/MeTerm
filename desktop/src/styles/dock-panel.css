@@ -103,13 +103,11 @@ html.vibrancy-active .dock-panel {
   transition: background var(--dur-fast);
 }
 .dock-resizer:hover::after,
-.dock-resizer.dragging::after {
+.dock-resizer.dragging::after,
+.file-sidebar.resizing > .dock-resizer::after {
   background: rgba(var(--accent-rgb, 106, 164, 255), 0.55);
 }
 
-/* The terminal stays first. Keep the file tree's separate resize handle
-   between it and the tree without changing their DOM sibling relationship. */
-:is(.platform-windows, .platform-macos) #main-content > .sidebar-resize-handle { order: 1; }
 :is(.platform-windows, .platform-macos) #main-content > :is(.file-sidebar, .dock-panel) {
   order: 2;
   max-width: 50vw;

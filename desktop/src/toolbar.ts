@@ -340,7 +340,7 @@ export function renderToolbarActions(): void {
       fmBtn.title = t('fileManager');
       fmBtn.innerHTML = `<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="12.2" y1="9" x2="17.8" y2="9"/><line x1="12.2" y1="12.5" x2="17.8" y2="12.5"/><line x1="12.2" y1="16" x2="17.8" y2="16"/></svg></span>`;
       fmBtn.onclick = () => {
-        toggleFileManager(activeSessionId);
+        toggleFileManager(activeSessionId, supportsConnectionWorkflow ? 'rail' : 'external');
       };
       if (supportsConnectionWorkflow) tools.files = fmBtn;
       else toolbarLeftEl.appendChild(fmBtn);
