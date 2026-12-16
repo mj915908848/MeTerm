@@ -119,6 +119,8 @@ export interface Translations {
   statusTooltipSessions: string;
   statusStartFailed: string;
   reconnect: string;
+  retryWhenOnline: string;
+  cancelOnlineRetry: string;
   active: string;
   language: string;
   contextMenuNewTerminal: string;
@@ -991,6 +993,8 @@ const translations: Record<Language, Translations> = {
     statusTooltipSessions: 'Tabs: {count}',
     statusStartFailed: 'Failed to start meterm',
     reconnect: 'Reconnect',
+    retryWhenOnline: 'Reconnect once when online',
+    cancelOnlineRetry: 'Cancel scheduled reconnect',
     active: 'Active',
     language: 'Language',
     contextMenuNewTerminal: 'New Terminal',
@@ -1869,6 +1873,8 @@ const translations: Record<Language, Translations> = {
     statusTooltipSessions: '标签：{count}',
     statusStartFailed: '启动 meterm 失败',
     reconnect: '重新连接',
+    retryWhenOnline: '联网后重连一次',
+    cancelOnlineRetry: '取消联网重连',
     active: '当前',
     language: '语言',
     contextMenuNewTerminal: '新建终端',

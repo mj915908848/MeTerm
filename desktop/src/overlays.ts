@@ -7,13 +7,15 @@ import { escapeHtml, StatusBar } from './status-bar';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
-import { attachRemoteSession, isVisibleTab } from './session-manager';
+import { onTerminalSessionDisposed } from './terminal-session-lifecycle';
+import { watchOnlineRetry } from './ssh-online-retry';
+import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
 import { getAllLeaves } from './split-pane';
 import type { SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
 import { notifyUser } from './notify';
 import {
-  port, authToken,
+  port, authToken, isMacPlatform, isWindowsPlatform,
   isHomeView, isGalleryView,
   sshConfigMap, jumpServerConfigMap,
   activeJumpServers,
@@ -85,11 +87,21 @@ export function removeSSHConnectingPlaceholder(): void {
 
 // ── Reconnect Overlay ──
 
+const onlineRetries = new Map<string, ReturnType<typeof watchOnlineRetry>>();
+
+onTerminalSessionDisposed(id => {
+  if (onlineRetries.has(id)) removeReconnectOverlay(id);
+});
+
 export function removeReconnectOverlay(sessionId: string): void {
-  document.querySelector(`.ssh-reconnect-overlay[data-session-id="${sessionId}"]`)?.remove();
+  onlineRetries.get(sessionId)?.stop();
+  onlineRetries.delete(sessionId);
+  const selector = `.ssh-reconnect-overlay[data-session-id="${sessionId}"]`;
+  (TerminalRegistry.get(sessionId)?.container.querySelector(selector) ?? document.querySelector(selector))?.remove();
 }
 
 export function removeAllReconnectOverlays(): void {
+  for (const id of onlineRetries.keys()) removeReconnectOverlay(id);
   document.querySelectorAll('.ssh-reconnect-overlay').forEach((el) => el.remove());
 }
 
@@ -142,8 +154,27 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   const focused = () => !isHomeView && !isGalleryView && TabManager.getActiveSessionId() === sessionId;
   let reconnecting = false;
   let retriedAuth = false;
+  const ordinarySSH = (isMacPlatform || isWindowsPlatform) && !jumpServerConfigMap.has(sessionId);
+  const current = () => overlay.parentElement === parent && TerminalRegistry.get(sessionId) === mt
+    && sshConfigMap.get(sessionId) === config && !!TabManager.findTabBySessionId(sessionId);
+  if (mt && ordinarySSH) {
+    const wait = document.createElement('button');
+    wait.type = 'button';
+    wait.className = 'ssh-reconnect-btn ssh-online-retry';
+    overlay.insertBefore(wait, errorEl);
+    const watcher = watchOnlineRetry(window, document, (offline, armed) => {
+      wait.hidden = !offline && !armed;
+      wait.textContent = t(armed ? 'cancelOnlineRetry' : 'retryWhenOnline');
+    }, () => {
+      if (current() && !jumpServerConfigMap.has(sessionId)) btn.click();
+    });
+    wait.onclick = () => { if (!reconnecting) watcher.toggle(); };
+    onlineRetries.get(sessionId)?.stop();
+    onlineRetries.set(sessionId, watcher);
+  }
   btn.onclick = async () => {
     if (reconnecting || !TabManager.findTabBySessionId(sessionId)) return;
+    onlineRetries.get(sessionId)?.cancel();
     reconnecting = true;
     btn.classList.add('is-reconnecting');
     btn.querySelector('span')!.textContent = t('connecting') || 'Connecting...';
@@ -186,6 +217,12 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
           jsConfig.account,
         )
         : await createSSHSessionForConfig(reconnectConfig, port, authToken);
+      // Wake recovery can reattach the original terminal during an SSH login.
+      // In that case the reconnect overlay has already been dismissed.
+      if (ordinarySSH && !current()) {
+        releaseSession(newSessionId);
+        return;
+      }
       const owner = TabManager.findTabBySessionId(sessionId);
       if (!attachRemoteSession(owner?.id ?? tabId, sessionId, newSessionId, reconnectConfig, jsConfig)) return;
       if (owner && isVisibleTab(owner.id)) {
@@ -199,7 +236,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
       btn.classList.remove('is-reconnecting');
       overlay.classList.remove('reconnecting');
 
-      if (!TabManager.findTabBySessionId(sessionId)) return;
+      if (!TabManager.findTabBySessionId(sessionId) || (ordinarySSH && !current())) return;
       // JumpServer 会话过期（Rust fixed broker 在所有候选 body 均返回
       // 401/403 时给出 SESSION_EXPIRED）→ 自动重认证 + 重试一次。
       const jsConfig = jumpServerConfigMap.get(sessionId);
