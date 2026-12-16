@@ -154,9 +154,11 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   const focused = () => !isHomeView && !isGalleryView && TabManager.getActiveSessionId() === sessionId;
   let reconnecting = false;
   let retriedAuth = false;
-  const ordinarySSH = (isMacPlatform || isWindowsPlatform) && !jumpServerConfigMap.has(sessionId);
+  const jsConfig = jumpServerConfigMap.get(sessionId);
+  const ordinarySSH = (isMacPlatform || isWindowsPlatform) && !jsConfig;
   const current = () => overlay.parentElement === parent && TerminalRegistry.get(sessionId) === mt
-    && sshConfigMap.get(sessionId) === config && !!TabManager.findTabBySessionId(sessionId);
+    && sshConfigMap.get(sessionId) === config && jumpServerConfigMap.get(sessionId) === jsConfig
+    && !!TabManager.findTabBySessionId(sessionId);
   if (mt && ordinarySSH) {
     const wait = document.createElement('button');
     wait.type = 'button';
@@ -166,14 +168,14 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
       wait.hidden = !offline && !armed;
       wait.textContent = t(armed ? 'cancelOnlineRetry' : 'retryWhenOnline');
     }, () => {
-      if (current() && !jumpServerConfigMap.has(sessionId)) btn.click();
+      btn.click();
     });
     wait.onclick = () => { if (!reconnecting) watcher.toggle(); };
     onlineRetries.get(sessionId)?.stop();
     onlineRetries.set(sessionId, watcher);
   }
   btn.onclick = async () => {
-    if (reconnecting || !TabManager.findTabBySessionId(sessionId)) return;
+    if (reconnecting || !current()) return;
     onlineRetries.get(sessionId)?.cancel();
     reconnecting = true;
     btn.classList.add('is-reconnecting');
@@ -183,9 +185,6 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     if (focused()) StatusBar.setConnection('connecting', `${config.username}@${config.host}`);
 
     try {
-      // For JumpServer sessions, re-create connection token before reconnecting
-      const jsConfig = jumpServerConfigMap.get(sessionId);
-
       // JumpServer session expired or logged out → can't create a new connection token.
       // Prompt re-login before asking the fixed broker to reconnect.
       if (jsConfig) {
@@ -198,6 +197,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
           if (focused()) StatusBar.setConnection('disconnected', '');
 
           const ok = await ensureJSAuthenticated(jsConfig.config, true);
+          if (!current()) return;
           if (ok) {
             errorEl.textContent = '';
             btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
@@ -219,7 +219,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
         : await createSSHSessionForConfig(reconnectConfig, port, authToken);
       // Wake recovery can reattach the original terminal during an SSH login.
       // In that case the reconnect overlay has already been dismissed.
-      if (ordinarySSH && !current()) {
+      if (!current()) {
         releaseSession(newSessionId);
         return;
       }
@@ -236,10 +236,9 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
       btn.classList.remove('is-reconnecting');
       overlay.classList.remove('reconnecting');
 
-      if (!TabManager.findTabBySessionId(sessionId) || (ordinarySSH && !current())) return;
+      if (!current()) return;
       // JumpServer 会话过期（Rust fixed broker 在所有候选 body 均返回
       // 401/403 时给出 SESSION_EXPIRED）→ 自动重认证 + 重试一次。
-      const jsConfig = jumpServerConfigMap.get(sessionId);
       if (jsConfig && !retriedAuth && isJumpServerSessionExpired(err)) {
         markSessionExpired(jsConfig.config.name);
         errorEl.textContent = '';
@@ -247,6 +246,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
         if (focused()) StatusBar.setConnection('connecting', `JumpServer: ${jsConfig.config.name}`);
 
         const ok = await ensureJSAuthenticated(jsConfig.config, true);
+        if (!current()) return;
         if (!ok) {
           btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
           errorEl.textContent = t('jsLoginRequired');
