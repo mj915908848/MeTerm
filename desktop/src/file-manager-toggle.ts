@@ -24,7 +24,7 @@ export function isFileManagerOpen(sessionId: string): boolean {
  * Toggle file manager visibility for a session (show/hide).
  * Uses the current mode (drawer/sidebar) from settings.
  */
-export function toggleFileManager(sessionId: string): void {
+export function toggleFileManager(sessionId: string, source: 'rail' | 'external' = 'external'): void {
   const mode = loadSettings().fileManagerMode;
   // The left dock holds a single panel: opening the file sidebar closes the
   // server-info panel, and vice versa.
@@ -49,7 +49,8 @@ export function toggleFileManager(sessionId: string): void {
     if (terminalPanel) DrawerManager.mountTo(sessionId, terminalPanel);
     DrawerManager.toggle(sessionId);
   }
-  // Re-render toolbar to update active state
+  // The tool rail already refreshes synchronously after selection.
+  if (source === 'rail') return;
   requestAnimationFrame(() => {
     import('./toolbar').then(({ renderToolbarActions }) => renderToolbarActions());
   });

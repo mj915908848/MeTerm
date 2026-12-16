@@ -198,10 +198,10 @@ class SidebarManagerClass {
       },
     });
 
-    // Create independent resize handle (between sidebar and terminal, like AI panel)
+    // Keep the resize edge inside the card, like server info, so only one flex item changes.
     const resizeHandle = document.createElement('div');
-    resizeHandle.className = 'sidebar-resize-handle';
-    resizeHandle.style.display = 'none';
+    resizeHandle.className = 'dock-resizer';
+    element.appendChild(resizeHandle);
 
     const instance: SidebarInstance = {
       sessionId,
@@ -293,13 +293,7 @@ class SidebarManagerClass {
     if (!instance) return;
     const terminalPanel = container.querySelector('#terminal-panel');
     if (instance.element.parentElement !== container) {
-      if (terminalPanel) {
-        container.insertBefore(instance.resizeHandle, terminalPanel);
-        container.insertBefore(instance.element, instance.resizeHandle);
-      } else {
-        container.appendChild(instance.element);
-        container.appendChild(instance.resizeHandle);
-      }
+      container.insertBefore(instance.element, terminalPanel);
     }
   }
 
@@ -307,11 +301,7 @@ class SidebarManagerClass {
     const instance = this.sidebars.get(sessionId);
     if (!instance) return;
     instance.element.style.display = '';
-    instance.resizeHandle.style.display = '';
-    // Trigger open animation next frame
-    requestAnimationFrame(() => {
-      instance.element.classList.add('open');
-    });
+    instance.element.classList.add('open');
     instance.isOpen = true;
 
     if (!instance.rootLoaded && !instance.rootLoading) {
@@ -332,7 +322,6 @@ class SidebarManagerClass {
     this.sidebars.forEach(inst => {
       inst.element.classList.remove('open');
       inst.element.style.display = 'none';
-      inst.resizeHandle.style.display = 'none';
     });
   }
 
@@ -349,13 +338,11 @@ class SidebarManagerClass {
         instance.element.style.setProperty('--sidebar-width', `${instance.width}px`);
       }
       instance.element.style.display = '';
-      instance.resizeHandle.style.display = '';
       instance.element.classList.add('open');
       if (!instance.rootLoaded) this.loadTreeRoot(instance);
     } else {
       instance.element.classList.remove('open');
       instance.element.style.display = 'none';
-      instance.resizeHandle.style.display = 'none';
     }
     TerminalRegistry.resizeAll();
   }
@@ -366,7 +353,6 @@ class SidebarManagerClass {
     if (!instance) return;
     instance.element.classList.remove('open');
     instance.element.style.display = 'none';
-    instance.resizeHandle.style.display = 'none';
     instance.isOpen = false;
     TerminalRegistry.resizeAll();
   }
@@ -398,7 +384,6 @@ class SidebarManagerClass {
     instance.fmPathUnsub = null;
     instance.search?.destroy();
     instance.tree.destroy();
-    instance.resizeHandle.remove();
     instance.element.remove();
     this.sidebars.delete(sessionId);
   }

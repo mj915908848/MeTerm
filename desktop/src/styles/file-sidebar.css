@@ -48,37 +48,6 @@ html.vibrancy-active .file-sidebar {
   transition: none !important;
 }
 
-/* ── Resize handle (independent flex element between sidebar and terminal) ── */
-
-.sidebar-resize-handle {
-  width: 8px;
-  min-width: 8px;
-  margin: 0 -8px;            /* fill the 8px #main-content gap exactly, like the connection sidebar */
-  cursor: col-resize;
-  background: transparent;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 1;
-}
-
-.sidebar-resize-handle::after {
-  content: '';
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 50%;
-  width: 3px;
-  border-radius: 3px;
-  transform: translateX(-50%);
-  background: transparent;     /* no resting line — accent bar only on hover (like the connection sidebar) */
-  transition: background 0.12s;
-}
-
-.sidebar-resize-handle:hover::after,
-.file-sidebar.resizing + .sidebar-resize-handle::after {
-  background: rgba(var(--accent-rgb, 106, 164, 255), 0.55);
-}
-
 /* ── Header ── */
 
 .sidebar-header {
