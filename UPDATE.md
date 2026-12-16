@@ -1,10 +1,46 @@
 # MeTerm 更新记录
 
-## 未发布
+## v0.8.0
 
-- macOS 和 Windows 离线时，普通 SSH 断线窗格支持「联网后重连一次」。可随时取消等待，JumpServer 保留原有登录流程。
+### SFTP 下载与传输
 
-- macOS 和 Windows 恢复工作区时，可按原标签编号查看错误并仅重试失败的标签。重试分屏标签会重新连接该标签中的所有窗格。
+- 文件和文件夹可以混选。选择「下载」会在本地新建目录并保留目录结构和空文件夹，也可以选择「下载为压缩包 (.tar.gz)」。普通 SSH 优先流式打包，无需在服务器上保存临时压缩包。远端缺少 tar 或使用 JumpServer 时，普通下载会回退到逐项 SFTP 传输。
+- 只选多个文件时，选一次保存位置即可，同名文件自动编号。每个会话可分别设置上传和下载并发数（1–3），暂停启动新任务，或为失败的普通文件选择新目录重试。
+- 刷新目录时保留筛选条件，隐藏的条目会从选区移除。
+
+### 连接与终端
+
+- 离线时，普通 SSH 断线窗格可选择「联网后重连一次」，等待期间可以取消。JumpServer 保留原有登录流程。
+- 恢复工作区时可按原标签编号查看错误，仅重试失败的标签。重试分屏标签会重新连接该标签内的所有窗格。
+- SSH 主机密钥变更时，可在应用内确认并替换已保存的指纹。请先通过可信渠道核对新指纹。此操作不会修改系统的 known_hosts。
+- 终端智能补全会结合当前主机和工作目录提供建议。
+
+### 服务器信息与 AI
+
+- 查看最近五分钟的 CPU、内存和网络趋势，可调整刷新间隔、暂停或手动刷新。支持搜索、排序进程和复制进程详情。
+- 可预览并编辑服务器指标，再发送到当前 AI 会话进行分析。支持按主机暂停备忘，改进了 Agent 连续调用只读工具时的重试控制。
+
+---
+
+## Changelog (English)
+
+### SFTP downloads and transfers
+
+- Select files and folders together. Download preserves the directory tree and empty folders in a new local folder. You can also save a .tar.gz archive. Direct SSH streams the archive without leaving a temporary copy on the server. Regular downloads fall back to recursive SFTP on JumpServer or when tar is unavailable.
+- For multiple files, pick a destination once. Duplicate names are numbered. Set independent upload and download limits of 1–3 per session, hold new tasks, or retry failed individual files in a new folder.
+- Refreshing a directory keeps the filter and removes hidden items from the selection.
+
+### Connections and terminal
+
+- While offline, opt in to one SSH reconnect when the network returns. You can cancel while waiting. JumpServer keeps its existing login flow.
+- Identify failed workspace tabs by their original numbers and retry only those tabs. Retrying a split tab reconnects all its panes.
+- Replace a saved SSH host key in MeTerm after verifying the new fingerprint through a trusted channel. This leaves the system known_hosts file unchanged.
+- Terminal suggestions take the current host and working directory into account.
+
+### Server information and AI
+
+- See five-minute CPU, memory and network trends. Change the refresh interval, pause or refresh manually. Search and sort processes and copy process details.
+- Preview and edit server metrics before sending them to the current AI chat for analysis. Pause notes per host. Agent retries now account for consecutive batches of read-only tool calls.
 
 ## v0.7.0
 
