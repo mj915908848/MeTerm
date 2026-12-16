@@ -92,7 +92,7 @@ export interface TransferContext {
   addTransferRecord: (type: 'upload' | 'download', filename: string, path: string, size: number, savePath?: string) => string;
   updateTransferProgress: (id: string, progress: number, status: 'pending' | 'inprogress' | 'completed' | 'failed' | 'paused' | 'cancelled', error?: string) => void;
   updateTransferSize: (id: string, size: number) => void;
-  findRecord: (id: string) => { type: 'upload' | 'download'; status: string; progress: number; path: string; size: number } | undefined;
+  findRecord: (id: string) => { type: 'upload' | 'download'; status: string; progress: number; path: string; size: number; bundleBytes?: number } | undefined;
   resetSpeedTracker: (id: string, currentBytes: number) => void;
 
   speedLimit: number; // 0 = unlimited, bytes/s
@@ -195,6 +195,13 @@ function handleBackendDownloadEvent(ctx: TransferContext, numTid: number, event:
       const written = event.written ?? ds.pendingDownload.receivedSize;
       ds.pendingDownload.totalSize = totalSize;
       ds.pendingDownload.receivedSize = written;
+      if (recordId && !ds.isDownloadPaused && !totalSize) {
+        const record = ctx.findRecord(recordId);
+        if (record?.bundleBytes !== undefined) {
+          record.bundleBytes = written;
+          ctx.updateTransferProgress(recordId, 0, 'inprogress');
+        }
+      }
       if (recordId && !ds.isDownloadPaused && totalSize > 0) {
         const progress = Math.min((written / totalSize) * 100, 99.9);
         ctx.updateTransferProgress(recordId, progress, 'inprogress');
@@ -205,6 +212,7 @@ function handleBackendDownloadEvent(ctx: TransferContext, numTid: number, event:
       const totalSize = event.total_size ?? ds.pendingDownload.totalSize;
       ds.pendingDownload.totalSize = totalSize;
       ds.pendingDownload.receivedSize = totalSize;
+      if (recordId && totalSize > 0) ctx.updateTransferSize(recordId, totalSize);
       finalizeBackendDownload(ctx, numTid, 'completed');
       break;
     }
@@ -697,7 +705,10 @@ function queueDownloads(ctx: TransferContext, files: Omit<DownloadQueueItem, 'tr
     type: 'download', filename: file.filename, path: file.remotePath, size: file.fileSize, savePath: file.savePath,
   })));
   files.forEach((file, index) => {
-    if (ctx.queuePolicy && !file.isDir) {
+    if (file.bundle) {
+      const record = ctx.findRecord(ids[index]);
+      if (record) record.bundleBytes = 0;
+    } else if (ctx.queuePolicy && !file.isDir) {
       const record = ctx.findRecord(ids[index]);
       if (record) ctx.queuePolicy.track(record);
     }
@@ -705,7 +716,34 @@ function queueDownloads(ctx: TransferContext, files: Omit<DownloadQueueItem, 'tr
   });
 }
 
-export async function downloadSelection(ctx: TransferContext, selection: DownloadSelection[]): Promise<boolean> {
+async function downloadBundle(ctx: TransferContext, paths: string[], archive: boolean): Promise<boolean> {
+  const zh = getLanguage() === 'zh';
+  const title = archive ? (zh ? '下载为压缩包' : 'Download as archive') : (zh ? '下载并解压' : 'Download and extract');
+  const filename = 'MeTerm-' + new Date().toISOString().replace(/[:.]/g, '-') + (archive ? '.tar.gz' : '');
+  const disconnected = zh ? '连接已断开' : 'Disconnected';
+  try {
+    if (!ctx.isConnected) throw new Error(disconnected);
+    const parent = await chooseDirectory({ directory: true, multiple: false, title: `${title} · ${paths.length} → ${filename}` });
+    if (!parent) return false;
+    const savePath = await join(parent, filename);
+    if (!ctx.isConnected) throw new Error(disconnected);
+    queueDownloads(ctx, [{
+      filename, remotePath: paths.length === 1 ? paths[0] : `${paths[0]} (+${paths.length - 1})`,
+      savePath, fileSize: 0, isDir: true, bundle: { paths, archive },
+    }]);
+    showToast({ title: zh ? '已加入下载队列' : 'Download queued', body: savePath });
+    await processNextDownload(ctx);
+    return true;
+  } catch (error) {
+    showToast({ title, body: String(error) });
+    return false;
+  }
+}
+
+export async function downloadSelection(ctx: TransferContext, selection: DownloadSelection[], archive = false): Promise<boolean> {
+  if (ctx.queuePolicy && selection.length && (archive || selection.some(item => item.isDir))) {
+    return downloadBundle(ctx, selection.map(item => item.path), archive);
+  }
   const zh = getLanguage() === 'zh';
   const title = zh ? '批量下载' : 'Batch download';
   const disconnected = zh ? '连接已断开' : 'Disconnected';
@@ -811,6 +849,7 @@ export async function processNextDownload(ctx: TransferContext): Promise<void> {
         await invoke('start_session_file_download', {
           sessionId: ctx.sessionId,
           remotePath: item.remotePath,
+          ...(item.bundle && { bundle: item.bundle }),
           savePath: item.savePath,
           transferId: numTid,
           offset: 0,

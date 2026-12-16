@@ -192,3 +192,37 @@ test('cancelling a pending row in another session does not change shared history
   assert.equal(await h.api.cancelTransfer(h.ctx, '1'), false);
   assert.equal(h.history[0].status, 'pending');
 });
+
+test('mixed selections and folder-only selections go through one backend task', async () => {
+  for (const files of [[file('/logs',0,true)], [file('/logs',0,true),file('/q "x".txt')]]) {
+    const h = harness();
+    Object.assign(h.ctx, {queuePolicy: {slots: 1, track: () => assert.fail('not a plain file')}});
+    assert.ok(await h.api.downloadSelection(h.ctx, files));
+    assert.equal(h.dialogs.length, 1);
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.folders.length, 0);
+    assert.deepEqual(h.calls[0].bundle, {paths:files.map(f=>f.path), archive:false});
+    h.calls[0].onEvent.onmessage({kind:'progress',written:500,total_size:0});
+    assert.equal(h.history[0].bundleBytes,500);
+  }
+});
+
+test('archive option snapshots paths, respects hold and does not start after picker cancellation', async () => {
+  for (const parent of [null, '/Downloads']) {
+    const h=harness(parent);
+    const policy={slots:0};
+    Object.assign(h.ctx,{queuePolicy:policy});
+    const files=[file('/a'),file('/b')];
+    const task=h.api.downloadSelection(h.ctx,files,true);
+    files[0].path='/changed';
+    assert.equal(await task,!!parent);
+    assert.equal(h.calls.length,0);
+    policy.slots=1;
+    await h.api.processNextDownload(h.ctx);
+    if (!parent) assert.equal(h.calls.length,0);
+    else {
+      assert.match(h.calls[0].savePath,/\.tar\.gz$/);
+      assert.deepEqual(h.calls[0].bundle,{paths:['/a','/b'],archive:true});
+    }
+  }
+});

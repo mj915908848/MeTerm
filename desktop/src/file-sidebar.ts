@@ -871,6 +871,7 @@ class SidebarManagerClass {
           // Update elapsed time
           const elapsedEl = item.querySelector('.st-elapsed') as HTMLElement | null;
           const record = fm.getTransferRecords(null, null).find((r: any) => r.id === id);
+          if (pctEl && record?.bundleBytes !== undefined) pctEl.textContent = formatSize(record.bundleBytes);
           if (elapsedEl && record?.startTime) elapsedEl.textContent = formatElapsed(Date.now() - record.startTime);
           // Update size (may have been 0 initially, now known from first chunk)
           const sizeEl = item.querySelector('.st-size') as HTMLElement | null;
@@ -992,7 +993,7 @@ class SidebarManagerClass {
 
     const isActive = r.status === 'inprogress' || r.status === 'paused';
     let progressHtml = '';
-    if (isActive) {
+    if (isActive && r.bundleBytes === undefined) {
       progressHtml = `<div class="st-progress${r.status === 'paused' ? ' paused' : ''}"><div class="st-progress-fill${r.status === 'paused' ? ' paused' : ''}" style="width:${r.progress}%"></div></div>`;
     }
 
@@ -1018,13 +1019,13 @@ class SidebarManagerClass {
       <div class="st-row">
         <span class="st-icon">${icon}</span>
         <span class="st-name" title="${escapeHtml(r.path)}">${escapeHtml(r.filename)}</span>
-        <span class="st-size">${formatSize(r.size)}</span>
+        <span class="st-size">${r.bundleBytes !== undefined && !r.size ? '—' : formatSize(r.size)}</span>
         <span class="st-actions">${revealHtml}${actions}</span>
       </div>
       ${progressHtml}
       <div class="st-row st-footer">
         <span class="st-status ${r.status}">${transferStatusText(r.status)}</span>
-        ${isActive ? `<span class="st-pct">${Math.round(r.progress)}%</span>` : ''}
+        ${isActive ? `<span class="st-pct">${r.bundleBytes !== undefined ? formatSize(r.bundleBytes) : Math.round(r.progress) + '%'}</span>` : ''}
         ${meta}
         ${r.serverLabel && r.serverLabel !== 'local' ? `<span class="st-server" title="${escapeHtml(r.serverLabel)}">${escapeHtml(r.serverLabel.replace(/^[^@]*@/, '').replace(/:\d+$/, ''))}</span>` : ''}
         <span class="st-date">${date}</span>

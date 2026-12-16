@@ -1164,8 +1164,8 @@ export class FileManager {
     await _downloadFile(this._transferCtx(), filename, isDir);
   }
 
-  async downloadSelectedFiles(files: import('./file-download-batch').DownloadSelection[]): Promise<void> {
-    await downloadSelection(this._transferCtx(), files);
+  async downloadSelectedFiles(files: import('./file-download-batch').DownloadSelection[], archive = false): Promise<void> {
+    await downloadSelection(this._transferCtx(), files, archive);
   }
 
   /** Public download entry for sidebar tree */

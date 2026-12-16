@@ -17,6 +17,8 @@ export interface TransferRecord {
   timestamp: number;
   error?: string;
   savePath?: string;
+  /** Bytes received for an archive with no known total. */
+  bundleBytes?: number;
   startTime?: number;
   endTime?: number;
   /** Server label (e.g. "user@host" or "local") for display and search */
@@ -324,7 +326,8 @@ export class TransferHistoryManager {
     const fill = item.querySelector('.progress-fill') as HTMLElement | null;
     if (fill) fill.style.width = `${progress}%`;
     const text = item.querySelector('.progress-text');
-    if (text) text.textContent = `${Math.round(progress)}%`;
+    const record = this.transferHistory.find(r => r.id === id);
+    if (text) text.textContent = record?.bundleBytes !== undefined ? formatSize(record.bundleBytes) : `${Math.round(progress)}%`;
 
     const tracker = this.speedTracker.get(id);
     let speedEl = item.querySelector('.transfer-speed') as HTMLElement | null;
@@ -342,7 +345,6 @@ export class TransferHistoryManager {
       speedEl.textContent = '';
     }
 
-    const record = this.transferHistory.find(r => r.id === id);
     if (record?.startTime) {
       let elapsedEl = item.querySelector('.transfer-elapsed') as HTMLElement | null;
       if (!elapsedEl) {
@@ -366,7 +368,9 @@ export class TransferHistoryManager {
       minute: '2-digit'
     });
 
-    const progressBar = (record.status === 'inprogress' || record.status === 'paused')
+    const progressBar = record.bundleBytes !== undefined && (record.status === 'inprogress' || record.status === 'paused')
+      ? `<span class="progress-text">${formatSize(record.bundleBytes)}</span>`
+      : (record.status === 'inprogress' || record.status === 'paused')
       ? `<div class="progress-bar${record.status === 'paused' ? ' paused' : ''}">
            <div class="progress-fill${record.status === 'paused' ? ' paused' : ''}" style="width:${record.progress}%"></div>
          </div>
@@ -428,7 +432,7 @@ export class TransferHistoryManager {
         <div class="history-header">
           <span class="type-icon">${typeIcon}</span>
           <span class="filename">${escapeHtml(record.filename)}</span>
-          <span class="file-size">${formatSize(record.size)}</span>
+          <span class="file-size">${record.bundleBytes !== undefined && !record.size ? '—' : formatSize(record.size)}</span>
           ${actionButtons}
         </div>
         <div class="history-details">

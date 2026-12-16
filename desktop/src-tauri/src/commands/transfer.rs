@@ -848,7 +848,10 @@ async fn run_session_download_to_stage(
     }
 }
 
+mod bundle;
+
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn start_session_file_download(
     state: State<'_, Arc<ServerState>>,
     session_id: String,
@@ -856,6 +859,7 @@ pub async fn start_session_file_download(
     save_path: String,
     transfer_id: u32,
     offset: Option<u64>,
+    bundle: Option<bundle::Bundle>,
     on_event: tauri::ipc::Channel<SessionDownloadEvent>,
 ) -> Result<(), String> {
     if transfer_id == 0 {
@@ -880,18 +884,31 @@ pub async fn start_session_file_download(
     let save_path_clone = save_path.clone();
     tokio::spawn(async move {
         let _download_guard = session_clone.download_registry.task_guard(registration);
-        let result = run_session_download(
-            session_clone.clone(),
-            path_clone,
-            save_path_clone.clone(),
-            start_offset,
-            ctrl_rx,
-            transfer_id,
-            &on_event,
-            cancellation,
-        )
-        .await;
-
+        let result = if let Some(bundle) = bundle {
+            bundle::run(
+                session_clone,
+                bundle,
+                save_path_clone,
+                ctrl_rx,
+                transfer_id,
+                on_event.clone(),
+                cancellation,
+            )
+            .await
+        } else {
+            run_session_download(
+                session_clone.clone(),
+                path_clone,
+                save_path_clone.clone(),
+                start_offset,
+                ctrl_rx,
+                transfer_id,
+                &on_event,
+                cancellation,
+            )
+            .await
+            .map(|_| ())
+        };
         if let Err(err) = result {
             let _ = send_event(
                 &on_event,
