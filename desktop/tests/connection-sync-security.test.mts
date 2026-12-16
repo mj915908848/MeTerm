@@ -226,16 +226,18 @@ test('JumpServer startup migration is main-window-only and never probes metadata
   assert.match(jumpServer, /addJumpServerConfig[\s\S]*jumpserver_migrate_credentials/);
 });
 
-test('saved-session Broker is used for connect, reconnect, split, and test routes', async () => {
-  const [handler, overlays, tabs, server] = await Promise.all([
+test('saved-session Broker is used for connect, reconnect, duplicate, and test routes', async () => {
+  const [handler, overlays, actions, listeners, server] = await Promise.all([
     readFile(new URL('../src/ssh-handler.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/overlays.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../src/tabs.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/session-actions.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/event-listeners.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src-tauri/src/server/mod.rs', import.meta.url), 'utf8'),
   ]);
 
   assert.match(handler, /createSSHSessionForConfig/);
   assert.match(overlays, /createSSHSessionForConfig/);
-  assert.match(tabs, /createSSHSessionForConfig/);
+  assert.match(actions, /new CustomEvent\('ssh-clone-session', \{ detail: config \}/);
+  assert.match(listeners, /'ssh-clone-session'[\s\S]*?handleSSHConnect\(e.detail\)/);
   assert.match(server, /\/api\/sessions\/ssh\/saved\/test/);
 });

@@ -1,26 +1,25 @@
 /**
  * keyboard-shortcuts.ts — Keyboard shortcut handler
  *
- * Extracted from main.ts. Handles Cmd/Ctrl+T, W, K, comma, D, Shift+D, Alt+Arrow.
+ * Extracted from main.ts. Handles Cmd/Ctrl+T, W, K, comma, D.
  */
 
 import { resolveShortcut } from './shortcuts';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { SplitPaneManager, countLeaves, getAdjacentLeaf } from './split-pane';
+import { countLeaves } from './split-pane';
 import { StatusBar } from './status-bar';
 import { activateTab, showHomeView, openSettings, connectionLabelFor } from './view-manager';
-import { createNewSession, doSplitPane } from './session-actions';
+import { createNewSession, duplicateSession } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
-  settings, setSettings, isHomeView, supportsConnectionWorkflow,
+  settings, setSettings, isHomeView, isGalleryView, supportsConnectionWorkflow,
 } from './app-state';
 import { showQuickHelp } from './tldr-card';
 import { toggleQuickSwitcher } from './quick-switcher';
 import { loadSettings, updateSettings } from './themes';
 import { openTerminalSearch } from './terminal-search';
 import { openSnippetPalette } from './snippets';
-import { toggleInputBroadcast } from './terminal-broadcast';
 
 export function setupKeyboardShortcuts(): void {
   document.addEventListener('keydown', async (event) => {
@@ -114,14 +113,10 @@ export function setupKeyboardShortcuts(): void {
       }
     }
 
-    // ── Snippet palette (Cmd/Ctrl+Shift+S) and broadcast input to all panes
-    // (Cmd/Ctrl+Shift+I). Shifted, so they never collide with TUI keys.
-    if ((action === 'snippets' || action === 'broadcast') && !isHomeView && TabManager.activeTabId) {
+    if (action === 'snippets' && !isHomeView && TabManager.activeTabId) {
       event.preventDefault();
-      event.stopPropagation();
       event.stopImmediatePropagation();
-      if (action === 'snippets') openSnippetPalette();
-      else toggleInputBroadcast();
+      openSnippetPalette();
       return;
     }
 
@@ -206,36 +201,12 @@ export function setupKeyboardShortcuts(): void {
       return;
     }
 
-    // Split pane shortcuts
-    if (action === 'horizontal') {
-      // ⌘D: horizontal split
+    if (action === 'duplicate' && !isHomeView && !isGalleryView && supportsConnectionWorkflow) {
+      const id = TabManager.getActiveSessionId();
+      if (!id) return;
       event.preventDefault();
-      event.stopPropagation();
       event.stopImmediatePropagation();
-      const splitTab = TabManager.getActiveTab();
-      if (splitTab) {
-        void (async () => {
-          await doSplitPane(splitTab.id, splitTab.focusedPaneId, 'horizontal');
-          await activateTab(splitTab.id);
-          renderTabs();
-        })();
-      }
-      return;
-    }
-
-    if (action === 'vertical') {
-      // ⌘⇧D: vertical split
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      const splitTab = TabManager.getActiveTab();
-      if (splitTab) {
-        void (async () => {
-          await doSplitPane(splitTab.id, splitTab.focusedPaneId, 'vertical');
-          await activateTab(splitTab.id);
-          renderTabs();
-        })();
-      }
+      if (!event.repeat) await duplicateSession(id);
       return;
     }
 
@@ -268,25 +239,5 @@ export function setupKeyboardShortcuts(): void {
       return;
     }
 
-    // ⌘⌥ Arrow keys: navigate between panes
-    if (event.altKey && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      const navTab = TabManager.getActiveTab();
-      if (navTab && countLeaves(navTab.splitRoot) > 1) {
-        const directionMap: Record<string, 'left' | 'right' | 'up' | 'down'> = {
-          ArrowLeft: 'left',
-          ArrowRight: 'right',
-          ArrowUp: 'up',
-          ArrowDown: 'down',
-        };
-        const adjacent = getAdjacentLeaf(navTab.splitRoot, navTab.focusedPaneId, directionMap[event.key]);
-        if (adjacent) {
-          SplitPaneManager.focusPane(adjacent.id);
-        }
-      }
-      return;
-    }
   }, true);
 }

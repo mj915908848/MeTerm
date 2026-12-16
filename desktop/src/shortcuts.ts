@@ -2,14 +2,12 @@
 export const actions = {
   search: ['全局搜索', 'Global search'],
   workspaces: ['工作区', 'Workspaces'],
-  find: ['搜索当前窗格', 'Find in current pane'],
+  find: ['搜索当前终端', 'Find in terminal'],
   snippets: ['快捷命令', 'Command snippets'],
-  broadcast: ['同步输入', 'Broadcast input'],
+  duplicate: ['在新标签中重新连接', 'Duplicate session in new tab'],
   help: ['命令帮助', 'Quick help'],
-  horizontal: ['水平分屏', 'Split horizontally'],
-  vertical: ['垂直分屏', 'Split vertically'],
   clear: ['清空终端', 'Clear terminal'],
-  close: ['关闭窗格或标签', 'Close pane or tab'],
+  close: ['关闭标签', 'Close tab'],
 } as const;
 export type Action = keyof typeof actions;
 export type Bindings = Record<Action, string>;
@@ -18,8 +16,8 @@ export const actionIds = Object.keys(actions) as Action[];
 export function defaults(mac: boolean): Bindings {
   return {
     search: 'Shift+P', workspaces: 'Shift+O', find: mac ? 'F' : 'Shift+F',
-    snippets: 'Shift+S', broadcast: 'Shift+I', help: 'Shift+H',
-    horizontal: 'D', vertical: 'Shift+D', clear: 'K', close: 'W',
+    snippets: 'Shift+S', help: 'Shift+H',
+    duplicate: mac ? 'D' : 'Shift+D', clear: 'K', close: 'W',
   };
 }
 

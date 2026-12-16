@@ -20,7 +20,7 @@ const GITEE_URL = 'https://gitee.com/paidaxingy666/me-term';
 /** Short labels for the pills beside the search box; the tooltip has the full one. */
 const QUICK_LABELS: Record<'local' | 'ssh' | 'jumpserver', () => string> = {
   local: () => (settings?.language === 'zh' ? '本地终端' : 'Local'),
-  ssh: () => 'SSH',
+  ssh: () => settings.language === 'zh' ? '新建连接' : 'New connection',
   jumpserver: () => 'JumpServer',
 };
 
@@ -75,6 +75,11 @@ export function createDashboardHomeView(): HTMLDivElement {
     searchRow.appendChild(searchWrap);
   }
 
+  if (supportsConnectionWorkflow) {
+    const title = document.createElement('h1');
+    title.textContent = t('connectionLibrary');
+    searchRow.append(title);
+  }
   for (const action of NEW_ACTIONS) {
     const btn = document.createElement('button');
     btn.className = `home-dash-quick-btn home-dash-quick-${action.cls}`;

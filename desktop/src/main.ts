@@ -28,6 +28,7 @@ import './styles/toast.css';
 import './styles/misc.css';
 import './styles/fullscreen-mac.css';
 import '@xterm/xterm/css/xterm.css';
+import './styles/fusion.css';
 
 import { TabManager } from './tabs';
 import { releaseSession } from './session-manager';
@@ -81,8 +82,8 @@ import {
 } from './toolbar';
 import { showTabContextMenu, showShellContextMenu, preloadShells } from './context-menu';
 import { handleSSHConnect } from './ssh-handler';
+import { setupSelectionActions } from './terminal-selection-actions';
 import { setupKeyboardShortcuts } from './keyboard-shortcuts';
-import { initInputBroadcast } from './terminal-broadcast';
 import { initTerminalMouseBehavior } from './terminal-mouse';
 import {
   setOverlayCallbacks,
@@ -230,7 +231,7 @@ async function init(): Promise<void> {
   // edits made in the others.
   setupQuickSwitcherSync();
   setupKeyboardShortcuts();
-  initInputBroadcast();
+  setupSelectionActions();
   initTerminalMouseBehavior();
   setupToolbarDrag();
   initMacFullscreen();

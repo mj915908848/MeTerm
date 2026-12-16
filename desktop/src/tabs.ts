@@ -1,8 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { TerminalRegistry, type SessionStatus } from './terminal';
 import { t } from './i18n';
-import type { SSHConnectionConfig } from './ssh';
-import { createSSHSessionForConfig } from './ssh-saved-session';
 import { DrawerManager } from './drawer';
 import {
   type SplitNode,
@@ -10,7 +8,6 @@ import {
   type LeafNode,
   generatePaneId,
   countLeaves,
-  splitLeaf,
   removeLeaf,
   getAllLeaves,
   getFirstLeaf,
@@ -47,8 +44,6 @@ export interface Tab {
    * order changes in the binary tree.
    */
   paneNumbers: Map<string, number>;
-  /** Keyboard input typed into any pane goes to every pane of this tab. */
-  broadcastInput?: boolean;
 }
 
 let tabIdCounter = 0;
@@ -282,79 +277,6 @@ class TabManagerClass {
   getActiveTab(): Tab | null {
     if (!this.activeTabId) return null;
     return this.tabs.find((t) => t.id === this.activeTabId) || null;
-  }
-
-  /**
-   * Split a pane in the active tab. Returns the new pane ID, or null if split failed.
-   */
-  async splitPane(
-    tabId: string,
-    paneId: string,
-    direction: SplitDirection,
-    port: number,
-    authToken: string,
-    remote?: {
-      config: SSHConnectionConfig;
-      connect?: () => Promise<string>;
-      attach: (id: string) => void;
-    },
-    shell?: string,
-  ): Promise<{ paneId: string; sessionId: string } | null> {
-    const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab) return null;
-
-    const source = findLeafById(tab.splitRoot, paneId)?.sessionId;
-    if (!source || source.startsWith('pending-')) return null;
-
-    // Create new session — SSH or local
-    let newSessionId: string;
-    if (remote) {
-      newSessionId = remote.connect ? await remote.connect()
-        : await createSSHSessionForConfig(remote.config, port, authToken);
-    } else {
-      const raw = await invoke<string>('create_session', { shell: shell || null });
-      const parsed = JSON.parse(raw) as SessionCreateResponse;
-      newSessionId = parsed.id;
-    }
-
-    // The tab, pane or source connection can disappear while awaiting the broker.
-    if (!this.tabs.includes(tab) || findLeafById(tab.splitRoot, paneId)?.sessionId !== source) {
-      this.releaseSession(newSessionId);
-      return null;
-    }
-    const oldRoot = tab.splitRoot;
-    const newRoot = splitLeaf(tab.splitRoot, paneId, direction, newSessionId);
-
-    // Find the new leaf (it will be the second child of the new branch)
-    const allLeaves = getAllLeaves(newRoot);
-    const newLeaf = allLeaves.find((l) => l.sessionId === newSessionId);
-    if (!newLeaf) {
-      this.releaseSession(newSessionId);
-      return null;
-    }
-    tab.splitRoot = newRoot;
-
-    // Allocate a fresh pane number for the newly-split pane.
-    // Numbers are monotonic per-tab and never recycled.
-    tab.paneNumbers.set(newLeaf.id, tab.paneCounterNext);
-    tab.paneCounterNext += 1;
-
-    try {
-      if (remote) remote.attach(newSessionId);
-      else TerminalRegistry.create(
-        newSessionId, port, authToken,
-        status => this.updateStatus(tabId, newSessionId, status),
-        title => this.updateTitle(tabId, newSessionId, title),
-      );
-    } catch (error) {
-      tab.splitRoot = oldRoot;
-      tab.paneNumbers.delete(newLeaf.id);
-      this.releaseSession(newSessionId);
-      throw error;
-    }
-
-    this.notify();
-    return { paneId: newLeaf.id, sessionId: newSessionId };
   }
 
   /**

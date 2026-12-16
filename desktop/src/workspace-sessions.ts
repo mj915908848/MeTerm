@@ -17,7 +17,7 @@ import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { activateTab, connectionLabelFor } from './view-manager';
 import {
-  captureLayout, decodeWorkspace, directoryCommand, prepareTab, validDirectory,
+  asTabs, captureLayout, decodeWorkspace, directoryCommand, prepareTab, validDirectory,
   type Target, type Workspace,
 } from './workspace-model';
 
@@ -133,6 +133,7 @@ export async function restoreWorkspace(workspace: Workspace, directories: boolea
   try {
     // Keep the original tab numbers across retries. Once mounted, a tab is
     // never recreated, even if the user closes it while another host connects.
+    workspace = asTabs(workspace);
     const pending = new Map(workspace.tabs.entries());
     const restored = new Map<number, Tab>();
     while (pending.size) {

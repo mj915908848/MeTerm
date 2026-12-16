@@ -35,6 +35,11 @@ export const connTypeIcon = (type: ConnectionItem['type']): 'ssh' | 'jumpserver'
   type === 'jumpserver' ? 'jumpserver' : 'ssh';
 
 export interface SidebarListDeps {
+  isCurrent?: (item: ConnectionItem) => boolean;
+  library?: {
+    matches: (item: ConnectionItem, group: string) => boolean;
+    details: (item: ConnectionItem) => void;
+  };
   onSelect: (item: ConnectionItem) => void;
   refresh: () => void;
   getSelectedKey: () => string | null;
@@ -83,9 +88,12 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
   listEl.innerHTML = '';
   listEl.classList.remove('is-faded', 'at-top', 'at-bottom');
   if (headerSlot) headerSlot.innerHTML = '';
-  const all = filterConnections(collectAllConnections(), query);
+  const library = deps.library;
+  const matches = filterConnections(collectAllConnections(), query);
 
   const groupMap = loadGroupMap();
+  const all = library ? matches.filter(item =>
+    library.matches(item, visibleGroupName(groupMap[item.key]) || UNGROUPED)) : matches;
   const order = loadGroupOrder();
   const collapsed = loadGroupCollapsed();
   const colors = loadGroupColors();
@@ -110,10 +118,10 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
   for (const g of buckets.keys()) if (g !== UNGROUPED && !groupNames.includes(g)) groupNames.push(g);
   // The ungrouped bucket is the list's root: it is always there, so there is
   // always somewhere to drag a row out of a group.
-  if (!query) groupNames.push(UNGROUPED);
+  if (!query || buckets.has(UNGROUPED)) groupNames.push(UNGROUPED);
 
   // Only the ungrouped bucket and no connections at all → the plain empty state.
-  if (all.length === 0 && (query || groupNames.length <= 1)) {
+  if (all.length === 0 && (library || query || groupNames.length <= 1)) {
     const empty = document.createElement('div');
     empty.className = 'home-side-empty';
     empty.textContent = query ? L('无匹配连接', 'No matching connections') : L('暂无连接，点上方按钮新建', 'No connections yet — add one above');
@@ -131,7 +139,7 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
   const plan = groupNames.map(g => ({
     name: g,
     items: sortGroupConnections(buckets.get(g) ?? [], g, settings.language),
-    collapsed: !query && collapsed.has(g),
+    collapsed: !library && !query && collapsed.has(g),
   }));
 
   // The rows actually on screen, in render order. A shift-click ranges over this
@@ -167,7 +175,8 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
       if (deps.onGroupContextMenu) deps.onGroupContextMenu(event, isUngrouped ? null : g);
       else showGroupSortMenu({ x: event.clientX, y: event.clientY }, g, deps.refresh);
     };
-    (singleGroup ? headerSlot! : listEl).appendChild(header);
+    if (!library) (singleGroup ? headerSlot! : listEl).appendChild(header);
+    if (library && !items.length) continue;
 
     if (isCollapsed) continue;
 
@@ -182,6 +191,7 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
     for (const item of items) {
       const row = document.createElement('div');
       row.className = `home-side-row home-side-row-${item.type}` + (item.key === selectedKey ? ' selected' : '');
+      if (deps.isCurrent?.(item)) row.setAttribute('aria-current', 'true');
       row.dataset.key = item.key;
       row.dataset.group = g;
       if (deps.isRowSelected?.(item.key)) row.classList.add('hsr-picked');
@@ -195,6 +205,29 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
           : name)
         + (status && label ? `<span class="hcm-live hcm-live-${status}">${escapeHtml(label)}</span>` : '')
         + `<button class="hsr-pin${pinned ? ' pinned' : ''}" type="button" tabindex="-1" title="${L('收藏', 'Pin')}">${STAR_SVG}</button>`;
+      if (library) {
+        const group = document.createElement('span');
+        group.className = 'library-group';
+        group.textContent = isUngrouped ? t('homeGroupUngrouped') : g;
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'library-connect';
+        action.textContent = item.sessions?.length ? L('切换到终端', 'Switch to tab') : L('连接', 'Connect');
+        action.onclick = e => { e.stopPropagation(); deps.onRowActivate?.(item, e.shiftKey); };
+        const details = document.createElement('button');
+        details.type = 'button';
+        details.className = 'library-details';
+        details.textContent = '···';
+        details.title = L('连接详情', 'Connection details');
+        details.onclick = e => { e.stopPropagation(); library.details(item); };
+        if (!status || !label) {
+          const idle = document.createElement('span');
+          idle.className = 'hcm-live library-idle';
+          idle.textContent = '—';
+          row.append(idle);
+        }
+        row.append(group, action, details);
+      }
       const onRowClick = deps.onRowClick;
       row.onclick = (event) => {
         if (!onRowClick) { deps.onSelect(item); return; }
@@ -207,7 +240,7 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
       if (deps.onRowActivate) {
         const activate = deps.onRowActivate;
         row.ondblclick = (event) => {
-          if ((event.target as HTMLElement).closest('.hsr-pin')) return;
+          if ((event.target as HTMLElement).closest('button')) return;
           activate(item, event.shiftKey);
         };
       }

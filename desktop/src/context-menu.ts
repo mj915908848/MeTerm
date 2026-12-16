@@ -11,7 +11,7 @@
 
 import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { getAllLeaves, countLeaves } from './split-pane';
+import { findLeafById } from './split-pane';
 import { StatusBar } from './status-bar';
 import { t } from './i18n';
 import { buildFieldMenu, isFieldInputType } from './editable-menu-model';
@@ -24,15 +24,12 @@ import {
 import { getSelection, performCopy, performPaste } from './clipboard-actions';
 import { openTerminalSearch } from './terminal-search';
 import { openSnippetPalette } from './snippets';
-import { isBroadcasting, toggleInputBroadcast } from './terminal-broadcast';
 import { activateTab, showHomeView, openSettings, connectionLabelFor } from './view-manager';
-import { doSplitPane, createNewSession, closeAllSessions } from './session-actions';
+import { duplicateSession, createNewSession, closeAllSessions } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
   settings,
-  sshConfigMap,
 } from './app-state';
-import type { SSHConnectionConfig } from './ssh';
 
 // ── Shell info cache ──
 
@@ -163,41 +160,10 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
     void clipboardWriteText(tab.title);
   });
 
+  const session = findLeafById(tab.splitRoot, tab.focusedPaneId)?.sessionId;
   addItem(t('tabMenuCloneTab'), () => {
-    // Check if any session in the tab is SSH
-    const cloneLeaves = getAllLeaves(tab.splitRoot);
-    let sshConfig: SSHConnectionConfig | undefined;
-    for (const leaf of cloneLeaves) {
-      const cfg = sshConfigMap.get(leaf.sessionId);
-      if (cfg) { sshConfig = cfg; break; }
-    }
-    if (sshConfig) {
-      document.dispatchEvent(new CustomEvent('ssh-clone-session', { detail: sshConfig }));
-    } else {
-      void createNewSession();
-    }
-  });
-
-  addDivider();
-
-  const splitDisabled = false; // split limit removed
-  addItem(t('splitHorizontal'), () => {
-    void (async () => {
-      TabManager.activate(tab.id);
-      await doSplitPane(tab.id, tab.focusedPaneId, 'horizontal');
-      await activateTab(tab.id);
-      renderTabs();
-    })();
-  }, splitDisabled);
-
-  addItem(t('splitVertical'), () => {
-    void (async () => {
-      TabManager.activate(tab.id);
-      await doSplitPane(tab.id, tab.focusedPaneId, 'vertical');
-      await activateTab(tab.id);
-      renderTabs();
-    })();
-  }, splitDisabled);
+    if (session) void duplicateSession(session);
+  }, !session || session.startsWith('pending-'));
 
   document.body.appendChild(menu);
 
@@ -604,49 +570,8 @@ export function showCustomContextMenu(event: MouseEvent): void {
     openSnippetPalette();
   }, !focusedSession);
 
-  // Split pane items
-  const activeTabForCtx = TabManager.getActiveTab();
-  if (activeTabForCtx) {
-    menu.appendChild(document.createElement('div')).className = 'custom-context-menu-divider';
-    const splitCtxDisabled = false; // split limit removed
-    addItem(t('splitHorizontal'), () => {
-      void (async () => {
-        await doSplitPane(activeTabForCtx.id, activeTabForCtx.focusedPaneId, 'horizontal');
-        await activateTab(activeTabForCtx.id);
-        renderTabs();
-      })();
-    }, splitCtxDisabled);
-    addItem(t('splitVertical'), () => {
-      void (async () => {
-        await doSplitPane(activeTabForCtx.id, activeTabForCtx.focusedPaneId, 'vertical');
-        await activateTab(activeTabForCtx.id);
-        renderTabs();
-      })();
-    }, splitCtxDisabled);
-
-    if (countLeaves(activeTabForCtx.splitRoot) > 1) {
-      addItem((isBroadcasting(activeTabForCtx) ? '✓ ' : '') + t('broadcastInput'), () => {
-        toggleInputBroadcast(activeTabForCtx);
-      });
-      addItem(settings?.language === 'zh' ? '抽取为独立标签' : 'Extract pane to new tab', () => {
-        const newTabId = TabManager.extractPaneToNewTab(activeTabForCtx.id, activeTabForCtx.focusedPaneId);
-        if (newTabId) {
-          void (async () => {
-            // Re-render the source tab (pane removed) then activate the new tab.
-            await activateTab(newTabId);
-            renderTabs();
-          })();
-        }
-      });
-      addItem(t('closePane'), () => {
-        void TabManager.closePane(activeTabForCtx.id, activeTabForCtx.focusedPaneId).then(async () => {
-          if (TabManager.activeTabId) {
-            await activateTab(TabManager.activeTabId);
-          }
-          renderTabs();
-        });
-      });
-    }
+  if (focusedSession && !focusedSession.startsWith('pending-')) {
+    addItem(t('tabMenuCloneTab'), () => { void duplicateSession(focusedSession); });
   }
 
   document.body.appendChild(menu);

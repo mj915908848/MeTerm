@@ -62,39 +62,6 @@ export function getFirstLeaf(node: SplitNode): LeafNode {
 }
 
 /**
- * Split a leaf node into a branch with the original leaf and a new leaf.
- * Returns a new tree (immutable).
- */
-export function splitLeaf(
-  root: SplitNode,
-  targetPaneId: string,
-  direction: SplitDirection,
-  newSessionId: string,
-): SplitNode {
-  function recurse(node: SplitNode): SplitNode {
-    if (node.type === 'leaf') {
-      if (node.id !== targetPaneId) return node;
-      const newBranch: BranchNode = {
-        type: 'branch',
-        id: generatePaneId(),
-        direction,
-        ratio: 0.5,
-        children: [
-          { ...node },
-          { type: 'leaf', id: generatePaneId(), sessionId: newSessionId },
-        ],
-      };
-      return newBranch;
-    }
-    return {
-      ...node,
-      children: [recurse(node.children[0]), recurse(node.children[1])],
-    };
-  }
-  return recurse(root);
-}
-
-/**
  * Remove a leaf node from the tree. Returns the new tree root, or null if tree is empty.
  * When a branch has only one child left, it collapses to that child.
  */
@@ -186,25 +153,6 @@ export function updateRatio(root: SplitNode, branchId: string, newRatio: number)
       updateRatio(root.children[1], branchId, newRatio),
     ],
   };
-}
-
-/**
- * Get the adjacent leaf in a given direction for keyboard navigation.
- */
-export function getAdjacentLeaf(
-  root: SplitNode,
-  currentPaneId: string,
-  direction: 'left' | 'right' | 'up' | 'down',
-): LeafNode | null {
-  const leaves = getAllLeaves(root);
-  const currentIdx = leaves.findIndex((l) => l.id === currentPaneId);
-  if (currentIdx < 0) return null;
-
-  // Simple linear navigation: left/up = previous, right/down = next
-  if (direction === 'left' || direction === 'up') {
-    return currentIdx > 0 ? leaves[currentIdx - 1] : null;
-  }
-  return currentIdx < leaves.length - 1 ? leaves[currentIdx + 1] : null;
 }
 
 // ============================================================================

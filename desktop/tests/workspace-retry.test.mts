@@ -59,7 +59,7 @@ function boot(failures: Record<string, number>, answers: boolean[], mac = true) 
 
 test('each retry keeps original numbers, excludes successes and recovers saved focus', async () => {
   const h = boot({ B: 1, C: 2 }, [true, true]);
-  const ws = model.workspaceFromHosts('work', hosts, 'tabs')!;
+  const ws = model.workspaceFromHosts('work', hosts)!;
   ws.active = 2;
   await h.restore(ws, false);
   assert.deepEqual(h.attempts, ['A','B','C','B','C','C']);
@@ -70,21 +70,26 @@ test('each retry keeps original numbers, excludes successes and recovers saved f
   assert.equal(ws.tabs.length, 3);
 });
 
-test('split tab releases partial sessions and retries together on Windows', async () => {
+test('legacy split retries only the failed host on Windows', async () => {
   const h = boot({ B: 1 }, [true], false);
-  await h.restore(model.workspaceFromHosts('work', hosts, 'pairs'), false);
-  assert.deepEqual(h.released, ['A-1']);
-  assert.deepEqual(h.attempts, ['A','B','C','A','B']);
-  assert.equal(h.tabs.length, 2);
-  assert.equal(h.tabs[1].paneNumbers.size, 2);
+  const ws = model.workspaceFromHosts('work', hosts)!;
+  const [a, b, c] = ws.tabs;
+  const old = { ...ws, tabs: [{ type: 'branch', direction: 'horizontal', ratio: 0.5,
+    children: [a, { ...b, focused: false }] }, c] };
+  await h.restore(old, false);
+  assert.deepEqual(h.released, []);
+  assert.deepEqual(h.attempts, ['A', 'B', 'C', 'B']);
+  assert.equal(h.tabs.length, 3);
+  assert.ok(h.tabs.every(tab => tab.paneNumbers.size === 1));
+  assert.equal(old.tabs.length, 2);
 });
 
 test('closing the dialog stops retries and releases the restore guard', async () => {
   const h = boot({ B: 1 }, [false]);
-  const ws = model.workspaceFromHosts('work', hosts, 'tabs');
+  const ws = model.workspaceFromHosts('work', hosts);
   await Promise.all([h.restore(ws, false), h.restore(ws, false)]);
   assert.deepEqual(h.attempts, ['A','B','C']);
   assert.equal(h.tabs.length, 2);
-  await h.restore(model.workspaceFromHosts('next', hosts.slice(1, 2), 'tabs'), false);
+  await h.restore(model.workspaceFromHosts('next', hosts.slice(1, 2)), false);
   assert.deepEqual(h.attempts, ['A','B','C','B']);
 });

@@ -3,7 +3,7 @@ import { isMacPlatform, isWindowsPlatform, settings } from './app-state';
 import { t } from './i18n';
 import { showToast } from './notify';
 import { TabManager } from './tabs';
-import { decodeWorkspace, targets, workspaceFromHosts, type WorkspaceHost, type HostLayout, type Layout, type Workspace } from './workspace-model';
+import { decodeWorkspace, targets, workspaceFromHosts, type WorkspaceHost, type Layout, type Workspace } from './workspace-model';
 import { restoreWorkspace, snapshot } from './workspace-sessions';
 import './styles/workspaces.css';
 
@@ -93,7 +93,7 @@ export function openWorkspaces(): void {
         thumb.className = 'ws-thumb';
         thumb.append(preview(item.tabs[item.active]));
         const hosts = [...new Set(paneList.map(p => p.kind === 'local' ? t('statusLocal') : p.name))];
-        details.textContent = item.tabs.length + ' ' + t('wsTabs') + ' · ' + paneList.length + ' ' + t('wsPanes') + ' · ' + hosts.join(', ');
+        details.textContent = item.tabs.length + ' ' + t('wsTabs') + ' · ' + hosts.join(', ');
         desc.title = paneList.map(p => p.kind === 'jump' ? p.account + '@' + p.address :
           (p.kind === 'local' ? t('statusLocal') : p.username + '@' + p.host) + ' ' + p.cwd).join('\n');
         row.append(thumb, desc, button(t('wsOpen'), () => {
@@ -151,10 +151,6 @@ export function openHostWorkspace(hosts: WorkspaceHost[]): void {
   header.append(title, close);
   const hint = document.createElement('p');
   hint.textContent = t('wsHostsHint');
-  const choices = document.createElement('div');
-  choices.className = 'ws-choices';
-  choices.setAttribute('role', 'group');
-  choices.setAttribute('aria-label', t('wsLayout'));
   const list = document.createElement('section');
   const form = document.createElement('form');
   const input = document.createElement('input');
@@ -164,8 +160,7 @@ export function openHostWorkspace(hosts: WorkspaceHost[]): void {
   input.required = true;
   const notice = document.createElement('div');
   notice.setAttribute('role', 'status');
-  let mode: HostLayout = hosts.length > 2 ? 'grid' : 'pairs';
-  const draft = () => workspaceFromHosts(input.value.trim() || t('wsFromHosts'), hosts, mode);
+  const draft = () => workspaceFromHosts(input.value.trim() || t('wsFromHosts'), hosts);
   const open = button(t('wsOpenNow'), () => {
     const item = draft();
     if (!item) { notice.textContent = t('wsInvalid'); return; }
@@ -187,11 +182,7 @@ export function openHostWorkspace(hosts: WorkspaceHost[]): void {
     } catch (error) { notice.textContent = String(error); }
     finally { save.disabled = false; }
   };
-  const options = [['tabs', t('wsSeparate')], ['pairs', t('wsPairs')], ['grid', t('wsGrid')]] as const;
-  const buttons = options.map(([value, label]) => button(label, () => { mode = value; render(); }));
-  choices.append(...buttons);
   function render() {
-    buttons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(options[i][0] === mode)));
     notice.textContent = '';
     list.replaceChildren();
     const item = draft();
@@ -217,7 +208,7 @@ export function openHostWorkspace(hosts: WorkspaceHost[]): void {
     }
   }
   input.oninput = () => { notice.textContent = ''; };
-  dialog.append(header, hint, choices, list, form, notice);
+  dialog.append(header, hint, list, form, notice);
   dialog.onclose = () => dialog.remove();
   dialog.addEventListener('keydown', event => event.stopPropagation());
   document.body.append(dialog);

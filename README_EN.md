@@ -20,9 +20,7 @@
 
 ## Screenshots
 
-| Terminal | Split Pane |
-|:---:|:---:|
-| ![terminal](docs/images/terminal.png) | ![split-pane](docs/images/split-pane.png) |
+![MeTerm](docs/images/terminal.png)
 
 | SFTP File Manager | Home Search |
 |:---:|:---:|
@@ -47,21 +45,23 @@
 | Save or open a workspace | `⌘⇧O` | `Ctrl+Shift+O` |
 | Find in the current pane | `⌘F` | `Ctrl+Shift+F` |
 | Insert or run a snippet | `⌘⇧S` | `Ctrl+Shift+S` |
-| Toggle synchronized input | `⌘⇧I` | `Ctrl+Shift+I` |
+| Open the current connection in a new tab | `⌘D` | `Ctrl+Shift+D` |
 
 ### Home dashboard
 
-Home counts saved connections, live panes in this window and valid workspaces. Select a live session to focus its pane. SSH status in favorites and recent connections uses existing sessions without probing hosts. Select a workspace to restore its layout without changing directories. Each section remembers whether it was collapsed.
+Filter saved connections by group, favorites or recent use. Select **…** for details. Double-click to connect, or hold Shift while clicking **Connect** to force a new session. In an SSH tab, **+** opens another connection to the same host. Select terminal text to copy it or draft an AI question (up to 4,000 characters). Review the draft before sending. Choose a theme and accent in Settings → Appearance.
+
+Home counts saved connections, live sessions in this window and valid workspaces. Select a live session to focus its tab. SSH status in favorites and recent connections uses existing sessions without probing hosts. Select a workspace to restore its layout without changing directories. Each section remembers whether it was collapsed.
 
 ### Global search
 
 Select **Search all** above the home connection list or the magnifier in the terminal toolbar. Search hosts, addresses, groups, workspaces and settings. Use ↑↓ to select, Enter to open and Esc to clear or close. For hosts, Shift+Enter starts another session and ⌘E or Ctrl+E edits the connection. Choose **Filter connection list** on the home page to keep matching hosts for multi-selection. Click × to clear the filter.
 
-In a terminal, toggle the AI panel or available file manager, or find a snippet by name. Command bodies are excluded from search. Review the full command and its destination before sending, especially with broadcast input enabled.
+In a terminal, toggle the AI panel or available file manager, or find a snippet by name. Command bodies are excluded from search. Review the full command and its destination before sending.
 
 ### Terminal tools
 
-On Windows and macOS, use the right rail to switch between AI, files, server info and host notes. Select the active tool again to collapse it. Switching tools keeps AI conversations and running tasks alive. Server info is available for direct SSH sessions. Notes follow the focused pane and use the remote address and port. Drag the left edge to resize. New installations default to the file tree and existing bottom drawer preferences are preserved.
+On Windows and macOS, use the right rail to switch between AI, files, server info and host notes. Select the active tool again to collapse it. Switching tools keeps AI conversations and running tasks alive. Server info is available for direct SSH sessions. Notes follow the active tab and use the remote address and port. Drag the left edge to resize. New installations default to the file tree and existing bottom drawer preferences are preserved.
 
 ### Customize shortcuts
 
@@ -75,12 +75,12 @@ In Settings on Windows or macOS, press Ctrl+F or ⌘F to search. Combine English
 
 ### Save and reopen a workspace
 
-On Windows and macOS, Ctrl-click (⌘-click on Mac) saved SSH hosts on the home page, or Shift-click a range. Select at least two and choose **SSH workspace** below the list. Preview separate tabs, side-by-side pairs or a four-pane grid. Choose **Open now** to start sessions, or enter a name and save the layout without connecting.
+On Windows and macOS, Ctrl-click (⌘-click on Mac) saved SSH hosts on the home page, or Shift-click a range. Select at least two and choose **SSH workspace** below the list. Preview one tab per connection. Choose **Open now** to start sessions, or enter a name and save the layout without connecting.
 
-1. Arrange your tabs and panes. Click the layout icon in the toolbar, enter a name and select **Save current window**. MeTerm asks before replacing an existing workspace.
-2. Select **Open** in the workspace list. MeTerm adds tabs to the current window and restores split directions, proportions and focus. If one tab fails to connect, the others can still open. Choose **Retry failed tabs** to try again without duplicating successful sessions. A split tab retries all its panes together.
+1. Arrange your tabs. Click the layout icon in the toolbar, enter a name and select **Save current window**. MeTerm asks before replacing an existing workspace.
+2. Select **Open** in the workspace list. MeTerm adds tabs to the current window and opens legacy panes as separate tabs in order, preserving focus. If one tab fails to connect, the others can still open. Choose **Retry failed tabs** to try again without duplicating successful sessions.
 
-Each workspace supports up to 64 panes. Layouts, directories and connection identifiers stay on this device. Reopening creates new sessions. Workspaces do not store passwords, terminal output or running processes.
+Each workspace supports up to 64 tabs. Layouts, directories and connection identifiers stay on this device. Reopening creates new sessions. Workspaces do not store passwords, terminal output or running processes.
 
 - **Local** sessions open the recorded directory in the default shell.
 - **SSH** uses saved connections. Directory restore is off by default. Enable the shell hook and select the directory option in the workspace panel to let MeTerm try `cd` at the first Bash or Zsh prompt.
@@ -119,7 +119,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 **Tab management:**
 
 - Multi-tab with drag-to-reorder, drag tab out to create new window
-- Split pane layout (horizontal/vertical, independent sessions per pane)
+- Independent SSH tabs with a collapsible connection list
 - Global search (Cmd+Shift+P on macOS, Ctrl+Shift+P on Windows)
 - On Windows and macOS, click a saved SSH connection in the home list to see details and host memory. Double-click or press Enter to return to the most recently used matching pane in this window. Hold Shift for a new session. The quick switcher also accepts Shift+Enter.
 - The host list shows the name, account and address together. Select password or public key authentication in the SSH editor. Testing and saving check the host, username and port, plus the proxy address and port when enabled.
@@ -146,7 +146,6 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 - Command completion & tldr help cards. On macOS and Windows, enable inline completion in Settings → Terminal → Command Assist. Type at least two characters to see suggestions from this host’s history, with the current directory first. Press → to insert, Esc to dismiss, and Enter to run.
 - **Find in terminal** — Search the active pane's output with Cmd+F on macOS or Ctrl+Shift+F on Windows. Supports regex and case-sensitive matching.
 - **Command snippets** — Manage reusable commands in Settings › Terminal › Snippets. Open the palette with Cmd/Ctrl+Shift+S to insert or run a snippet.
-- **Synced input across panes** — Toggle with Cmd/Ctrl+Shift+I to send typing and pastes to all panes in the current tab. Highlighted borders show when it is active.
 - Global search — Local commands + web search (requires self-hosted [SearXNG](https://github.com/searxng/searxng))
 - Themes & Backgrounds — 8 terminal color themes and customizable background images
 - Terminal font enhancements — Font weight control, text sharpening, font size shortcuts (Ctrl/Cmd +/-)
@@ -376,7 +375,7 @@ MeTerm/
 │   │   ├── file-*        #     SFTP file manager & built-in editor
 │   │   ├── session*      #     Session management (Tauri IPC)
 │   │   ├── terminal-*    #     Terminal instances & IPC transport
-│   │   ├── split-pane*   #     Split pane layout
+│   │   ├── split-pane*   #     Terminal mounting and legacy layout support
 │   │   └── ...
 │   ├── tests/            #   Frontend unit & regression tests (.test.mts)
 │   └── src-tauri/        #   Rust backend

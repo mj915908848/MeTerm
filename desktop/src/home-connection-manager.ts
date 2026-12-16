@@ -2,8 +2,9 @@ import { shortcutLabel } from './shortcuts';
 /**
  * home-connection-manager.ts — the home page's saved-connection manager.
  *
- * Two panes: the grouped connection list on the left, the selected connection
- * on the right. A selected SSH connection is shown read-only first (its facts
+ * Desktop starts with group filters and a table. Opening details returns
+ * the same list to the left, with the selected connection on the right.
+ * A selected SSH connection is shown read-only first (its facts
  * and connect / edit / duplicate / delete); "edit" swaps in the SSH form,
  * embedded in the pane instead of a modal, and saving returns to the view.
  *
@@ -21,7 +22,7 @@ import { shortcutLabel } from './shortcuts';
 import { t } from './i18n';
 import { settings, isMacPlatform, supportsConnectionWorkflow } from './app-state';
 import { createOverlayScrollbar } from './overlay-scrollbar';
-import { renderSidebarList } from './home-side';
+import { loadPinned, renderSidebarList } from './home-side';
 import {
   collectAllConnections,
   createAssetHistoryRow,
@@ -134,6 +135,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     searchInput.addEventListener('filter-connections', event => {
       const query = (event as CustomEvent<string>).detail;
       searchInput.dataset.filter = query;
+      if (library) { category = 'all'; groupFilter = ''; picked = []; anchor = null; }
       searchInput.value = query || L('全局搜索…', 'Search all…');
       clear.hidden = !query;
       renderList();
@@ -181,6 +183,15 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   homeNav.innerHTML = `<span class="hsr-icon">${icon('home')}</span><span class="hsr-name">${escapeHtml(L('首页', 'Home'))}</span>`;
   left.appendChild(homeNav);
 
+  const filters = document.createElement('nav');
+  filters.className = 'library-filters';
+  let category: 'all' | 'pins' | 'recent' | 'group' = 'all';
+  let groupFilter = '';
+  const library = supportsConnectionWorkflow && !!refreshOverview;
+  if (library) {
+    homeNav.querySelector('.hsr-name')!.textContent = L('全部连接', 'All connections');
+    left.appendChild(filters);
+  }
   const groupHeader = document.createElement('div');
   groupHeader.className = 'home-side-grouphdr';
   left.appendChild(groupHeader);
@@ -266,7 +277,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       row.classList.toggle('selected', selected && keys.length === 1);
       row.classList.toggle('hsr-picked', selected && keys.length > 1);
     }
-    if (!form && !draft && !editing && keys.length === 1 && shown !== keys[0]) {
+    if (!browsing() && !form && !draft && !editing && keys.length === 1 && shown !== keys[0]) {
       shown = keys[0];
       renderDetail();
     }
@@ -311,9 +322,66 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     document.dispatchEvent(new CustomEvent('ssh-connections-changed'));
   };
 
+  const browsing = () => library && !shown && !draft;
+  function choose(next: typeof category, group = '') {
+    category = next;
+    groupFilter = group;
+    picked = [];
+    anchor = null;
+    renderList();
+  }
+  function renderFilters() {
+    filters.replaceChildren();
+    const add = (name: string, value: typeof category, group = '') => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = name;
+      btn.className = 'library-filter';
+      btn.setAttribute('aria-pressed', String(category === value && group === groupFilter));
+      btn.onclick = () => choose(value, group);
+      filters.append(btn);
+      return btn;
+    };
+    add(L('☆　收藏', '☆  Favorites'), 'pins');
+    add(L('◷　最近访问', '◷  Recent'), 'recent');
+    const label = document.createElement('small');
+    label.textContent = L('分组', 'Groups');
+    filters.append(label);
+    const groups = new Set([...loadGroupOrder(), ...Object.values(loadGroupMap()).map(visibleGroupName)]);
+    if (category === 'group' && !groups.has(groupFilter) && groupFilter !== UNGROUPED_GROUP) category = 'all';
+    groups.add(UNGROUPED_GROUP);
+    for (const g of groups) {
+      if (!g) continue;
+      const btn = add(g === UNGROUPED_GROUP ? t('homeGroupUngrouped') : g, 'group', g);
+      btn.classList.add('home-side-group');
+      btn.dataset.group = g;
+      btn.oncontextmenu = e => {
+        e.preventDefault();
+        if (g === UNGROUPED_GROUP) showGroupSortMenu(btn, g, announce);
+        else showGroupContextMenu(e, g, announce);
+      };
+    }
+    homeNav.classList.toggle('active', category === 'all');
+  }
+
   const renderList = (): void => {
+    const table = browsing();
+    if (library) {
+      root.classList.toggle('library-open', table);
+      if (table) {
+        renderFilters();
+        if (list.parentElement !== startContent) startContent.appendChild(list);
+      } else if (list.parentElement !== left) left.insertBefore(list, workspaceBtn);
+    }
+    const pins = table && category === 'pins' ? loadPinned() : null;
+    const recent = table && category === 'recent' ? new Set(loadRecentConnections().map(c => sshKey(c.name))) : null;
     const scrollTop = list.scrollTop;
-    renderSidebarList(list, groupHeader, supportsConnectionWorkflow ? searchInput.dataset.filter ?? '' : searchInput.value.trim(), {
+    renderSidebarList(list, table ? null : groupHeader, supportsConnectionWorkflow ? searchInput.dataset.filter ?? '' : searchInput.value.trim(), {
+      library: table ? {
+        matches: (item, group) => category === 'group' ? groupFilter === group
+          : pins ? pins.has(item.key) : recent ? recent.has(item.key) : true,
+        details: item => { void open(item.key); },
+      } : undefined,
       onSelect: connect,
       refresh: announce,
       getSelectedKey: () => (picked.length === 1 ? picked[0] : null),
@@ -337,6 +405,18 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
         else showGroupContextMenu(event, group, announce);
       },
     });
+    if (table) {
+      const visible = new Set(Array.from(list.querySelectorAll<HTMLElement>('[data-key]'), row => row.dataset.key));
+      picked = picked.filter(key => visible.has(key));
+      const columns = document.createElement('div');
+      columns.className = 'library-head';
+      for (const text of [L('名称', 'Name'), L('地址', 'Address'), L('分组', 'Group'), L('状态', 'Status')]) {
+        const cell = document.createElement('span');
+        cell.textContent = text;
+        columns.append(cell);
+      }
+      list.prepend(columns);
+    }
     list.scrollTop = scrollTop;
     updateWorkspaceButton();
   };
@@ -531,6 +611,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   };
 
   const renderDetail = (): void => {
+    if (library && browsing() !== root.classList.contains('library-open')) renderList();
     const key = draft ? `draft:${draft.prefill?.name ?? ''}` : `${editing ? 'edit:' : ''}${shown ?? ''}`;
     // Re-rendering the same form would throw away what is being typed.
     if (key === shownKey && form) return;
@@ -590,18 +671,18 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     if (e.key === 'Escape') { searchInput.value = ''; renderList(); }
     if (e.key === 'ArrowDown') { e.preventDefault(); list.focus(); moveCursor(1); }
   });
-  homeNav.onclick = () => { void open(null); };
+  homeNav.onclick = () => { if (browsing()) choose('all'); else void open(null); };
 
   /** Arrow keys walk the visible rows; Enter connects the selected one. */
   const visibleRowKeys = (): string[] =>
-    Array.from(root.querySelectorAll<HTMLElement>('.hcm-list-pane .home-side-row[data-key]')).map((r) => r.dataset.key!);
+    Array.from(root.querySelectorAll<HTMLElement>('.hcm-list .home-side-row[data-key]')).map((r) => r.dataset.key!);
   const moveCursor = (step: number): void => {
     const keys = visibleRowKeys();
     if (keys.length === 0) return;
     const current = picked.length === 1 ? keys.indexOf(picked[0]) : -1;
     const next = keys[Math.max(0, Math.min(keys.length - 1, current < 0 ? (step > 0 ? 0 : keys.length - 1) : current + step))];
     select([next], next);
-    root.querySelector<HTMLElement>(`.hcm-list-pane .home-side-row[data-key="${CSS.escape(next)}"]`)?.scrollIntoView({ block: 'nearest' });
+    root.querySelector<HTMLElement>(`.hcm-list .home-side-row[data-key="${CSS.escape(next)}"]`)?.scrollIntoView({ block: 'nearest' });
   };
   list.addEventListener('keydown', (e) => {
     if (e.isComposing || e.target !== list) return;
@@ -617,6 +698,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   });
 
   attachConnectionDrag(list, {
+    ignoreSelector: 'button',
     getSelection: () => [...picked],
     dragLabel: (count) => L(`${count} 个连接`, `${count} connection${count === 1 ? '' : 's'}`),
     onDrop: (group, keys) => moveKeys(keys, group),

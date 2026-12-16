@@ -420,6 +420,7 @@ class SidebarManagerClass {
 
     el.innerHTML = `
       <div class="sidebar-header">
+        <strong class="sidebar-title">${escapeHtml(t('fileManager'))}</strong>
         <div class="sidebar-breadcrumb"></div>
         <div class="sidebar-actions">
           <button class="btn-sidebar-switch-mode" title="${t('sidebarSwitchView')}">

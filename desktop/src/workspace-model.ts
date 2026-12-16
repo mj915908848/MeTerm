@@ -71,7 +71,7 @@ export function decodeWorkspace(raw: string): Workspace | null {
       }
       if (!check(root, 0) || focused !== 1) return null;
     }
-    return w;
+    return asTabs(w);
   } catch { return null; }
 }
 
@@ -114,22 +114,28 @@ export async function prepareTab(
 }
 
 export type WorkspaceHost = Pick<Extract<Target, { kind: 'ssh' }>, 'name' | 'host' | 'port' | 'username'>;
-export type HostLayout = 'tabs' | 'pairs' | 'grid';
 
-/** Keep selection order, with the first pane of each new tab focused. */
-export function workspaceFromHosts(name: string, hosts: readonly WorkspaceHost[], mode: HostLayout): Workspace | null {
-  if (!hosts.length || hosts.length > 64) return null;
-  const perTab = mode === 'tabs' ? 1 : mode === 'pairs' ? 2 : 4;
+/** Read legacy trees without rewriting storage or losing the selected host. */
+export function asTabs(workspace: Workspace): Workspace {
+  if (workspace.tabs.every(tab => tab.type === 'leaf')) return workspace;
   const tabs: Layout[] = [];
-  const split = (direction: 'horizontal' | 'vertical', a: Layout, b: Layout): Layout =>
-    ({ type: 'branch', direction, ratio: 0.5, children: [a, b] });
-  for (let i = 0; i < hosts.length; i += perTab) {
-    const panes = hosts.slice(i, i + perTab).map(({ name, host, port, username }, index): Layout => ({
-      type: 'leaf', focused: index === 0, target: { kind: 'ssh', name, host, port, username, cwd: '' },
-    }));
-    const top = panes.length === 1 ? panes[0] : split('horizontal', panes[0], panes[1]);
-    const bottom = panes.length === 4 ? split('horizontal', panes[2], panes[3]) : panes[2];
-    tabs.push(bottom ? split('vertical', top, bottom) : top);
+  let active = 0;
+  function visit(node: Layout, index: number) {
+    if (node.type === 'branch') {
+      for (const child of node.children) visit(child, index);
+      return;
+    }
+    if (index === workspace.active && node.focused) active = tabs.length;
+    tabs.push({ ...node, focused: true });
   }
+  workspace.tabs.forEach(visit);
+  return { ...workspace, tabs, active };
+}
+
+export function workspaceFromHosts(name: string, hosts: readonly WorkspaceHost[]): Workspace | null {
+  if (!hosts.length || hosts.length > 64) return null;
+  const tabs = hosts.map(({ name, host, port, username }): Layout => ({
+    type: 'leaf', focused: true, target: { kind: 'ssh', name, host, port, username, cwd: '' },
+  }));
   return decodeWorkspace(JSON.stringify({ version: 1, name: name.trim(), active: 0, tabs }));
 }

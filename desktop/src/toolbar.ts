@@ -1,3 +1,4 @@
+import { renderHostNavigator } from './terminal-hosts';
 import { shortcutLabel } from './shortcuts';
 /**
  * toolbar.ts — Toolbar rendering and Windows app menu
@@ -21,9 +22,9 @@ import { readTextFile } from '@tauri-apps/plugin-fs';
 import { confirmSystem, showInfoSystem, requestQuitWithConfirm } from './window-lifecycle';
 import { updateSSHHomeView, exportConnectionsToFile, formatSSHExportResult, importConnectionsFromJSON } from './ssh';
 import { showHomeView, showGalleryView, openSettings } from './view-manager';
-import { createNewSession, closeAllSessions, createNewWindowNearCurrent } from './session-actions';
+import { createNewSession, duplicateSession, closeAllSessions, createNewWindowNearCurrent } from './session-actions';
 import { renderTabs } from './tab-renderer';
-import { settings, isHomeView, isGalleryView, isWindowsPlatform, isMacPlatform, supportsConnectionWorkflow, activeJumpServers } from './app-state';
+import { sshConfigMap, jumpServerConfigMap, settings, isHomeView, isGalleryView, isWindowsPlatform, isMacPlatform, supportsConnectionWorkflow, activeJumpServers } from './app-state';
 import { toggleJumpServerPanel, isJumpServerPanelOpen, showJsConnectionContextMenu } from './jumpserver-panel';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
@@ -298,7 +299,8 @@ export function renderToolbarActions(): void {
   if (isMacPlatform || isWindowsPlatform) {
     connBtn.title = t('globalSearch') + ' (' + shortcutLabel('search', settings?.shortcuts, isMacPlatform) + ')';
     connBtn.setAttribute('aria-label', connBtn.title);
-    if (!isHomeView) toolbarLeftEl.appendChild(connBtn);
+    connBtn.dataset.key = shortcutLabel('search', settings?.shortcuts, isMacPlatform);
+    if (!isHomeView) toolbarRightEl.appendChild(connBtn);
   } else toolbarLeftEl.appendChild(connBtn);
 
   if (isMacPlatform || isWindowsPlatform) {
@@ -307,7 +309,7 @@ export function renderToolbarActions(): void {
     spaces.className = 'toolbar-action-btn';
     spaces.title = t('wsTitle') + ' (' + shortcutLabel('workspaces', settings?.shortcuts, isMacPlatform) + ')';
     spaces.setAttribute('aria-label', spaces.title);
-    spaces.innerHTML = '<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16M10 12h11"/></svg></span>';
+    spaces.innerHTML = '<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 8h12M6 12h12M6 16h8"/></svg></span>';
     spaces.onclick = () => { void import('./workspaces').then(m => m.openWorkspaces()); };
     toolbarLeftEl.appendChild(spaces);
   }
@@ -317,6 +319,7 @@ export function renderToolbarActions(): void {
   const hasActiveSession = TabManager.tabs.length > 0 && !isHomeView && !isGalleryView;
 
   const tools: ToolButtons = {};
+  if (supportsConnectionWorkflow) renderHostNavigator(toolbarLeftEl, hasActiveSession);
   const siSessionId = TabManager.getActiveSessionId() ?? null;
   if (hasActiveSession && hasRemoteServerInfo(siSessionId)) {
     const siBtn = document.createElement('button');
@@ -363,10 +366,15 @@ export function renderToolbarActions(): void {
   const newBtn = document.createElement('button');
   newBtn.className = 'toolbar-action-btn';
   newBtn.type = 'button';
-  newBtn.title = t('newTerminal');
+  const duplicateId = supportsConnectionWorkflow && hasActiveSession && siSessionId
+    && (sshConfigMap.has(siSessionId) || jumpServerConfigMap.has(siSessionId)) ? siSessionId : null;
+  newBtn.title = duplicateId
+    ? t('openAnotherSession') + ' (' + shortcutLabel('duplicate', settings.shortcuts, isMacPlatform) + ')'
+    : t('newTerminal');
   newBtn.innerHTML = `<span class="tab-icon">${icon('plus')}</span>`;
   newBtn.onclick = async () => {
-    await createNewSession();
+    if (duplicateId) await duplicateSession(duplicateId);
+    else await createNewSession();
   };
   newBtn.addEventListener('contextmenu', (e) => {
     _showShellContextMenu(e, newBtn);
@@ -397,7 +405,9 @@ export function renderToolbarActions(): void {
       agentBtn.className = `toolbar-icon-btn ai-agent-btn${chatOpen ? ' active' : ''}`;
       agentBtn.type = 'button';
       agentBtn.title = t('toolbarAiAgent');
-      agentBtn.innerHTML = `<span class="ai-agent-text">AI</span>`;
+      agentBtn.innerHTML = supportsConnectionWorkflow
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m10 4 2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4zM19 1v7m-3.5-3.5h7"/></svg>'
+        : '<span class="ai-agent-text">AI</span>';
       agentBtn.onclick = () => {
         // Every open/minimize/close of the chat panel announces
         // 'ai-chat-toggled' from the ops layer (see ai-capsule-chat-ops.ts), so
@@ -421,8 +431,16 @@ export function renderToolbarActions(): void {
     toolbarRightEl.appendChild(aotBtn);
   }
 
-  // Settings is reachable from the connection sidebar footer, the macOS menu
-  // bar, and ⌘, — the toolbar gear was removed per request.
+  if (supportsConnectionWorkflow) {
+    const gear = document.createElement('button');
+    gear.className = 'toolbar-action-btn settings-action';
+    gear.type = 'button';
+    gear.title = t('settings');
+    gear.innerHTML = `<span class="tab-icon">${icon('settings')}</span>`;
+    gear.onclick = () => openSettings();
+    if (hasActiveSession) tools.settings = gear;
+    else toolbarRightEl.appendChild(gear);
+  }
 
   if (needsCustomControls) {
     // Visual separator between app buttons and OS window controls

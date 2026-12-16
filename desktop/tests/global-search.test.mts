@@ -8,14 +8,14 @@ function boot() {
   const settings = { language: 'en', commandSnippets: [
     { name: 'Docker', id: 'a', command: 'private text\nsecond line', run: true },
   ] };
-  const state = { isHomeView: false, settings, session: 'one', broadcastInput: false };
+  const state = { isHomeView: false, settings, session: 'one', tab: {} };
   const sent: unknown[] = [], opened: unknown[] = [], restored: unknown[] = [];
   const terminal = { ended: false };
   let approve = async (_message: string) => false;
   const deps: Record<string, unknown> = {
     './settings-catalog': catalog,
     './app-state': state,
-    './tabs': { TabManager: { getActiveSessionId: () => state.session, getActiveTab: () => state } },
+    './tabs': { TabManager: { getActiveSessionId: () => state.session, getActiveTab: () => state.tab } },
     './drawer': { DrawerManager: { has: () => false } },
     './terminal': { TerminalRegistry: { get: () => terminal, typeIntoSession: (...args: unknown[]) => sent.push(args) } },
     './workspaces': { workspacePrefix: 'ws:' },
@@ -56,8 +56,8 @@ test('search excludes snippet bodies and confirms full text before sending to th
   assert.deepEqual(h.sent, [['one', 'private text\nsecond line', true]]);
 });
 
-test('a changed pane or broadcast scope invalidates command approval', async () => {
-  for (const patch of [{ session: 'two' }, { broadcastInput: true }]) {
+test('a changed session or tab invalidates command approval', async () => {
+  for (const patch of [{ session: 'two' }, { tab: {} }]) {
     const h = boot();
     h.confirm(async () => { Object.assign(h.state, patch); return true; });
     await h.find('docker')[0].run();

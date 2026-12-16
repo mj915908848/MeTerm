@@ -91,8 +91,6 @@ class TerminalRegistryClass {
   private resizeGeneration = new Map<string, number>();
   private settings: AppSettings | null = null;
   private inputListeners = new Map<string, Set<(data: string) => void>>();
-  /** Other sessions that should receive a session's keyboard input (split-pane broadcast). */
-  private inputFanout: ((sessionId: string) => string[]) | null = null;
   /** Output listeners for event-driven output capture (used by AI agent) */
   private outputListeners = new Map<string, Set<(data: string) => void>>();
   /** Shell state listeners — called when shell transitions to idle (OSC 7768) */
@@ -697,7 +695,6 @@ class TerminalRegistryClass {
       const encoded = encodeMessage(MsgInput, new TextEncoder().encode(data));
       sendToTerminal(mt, encoded);
       this.trackSubmission(mt, data);
-      this.fanoutInput(mt.id, data, encoded);
       // For SSH sessions: if last pong is stale, send an immediate ping to detect dead connections
       this.maybePingOnInput(mt.id);
       // Notify input listeners
@@ -1008,11 +1005,6 @@ class TerminalRegistryClass {
     return '';
   }
 
-  /** Route user input from one session to others as well (see terminal-broadcast.ts). */
-  setInputFanout(resolver: ((sessionId: string) => string[]) | null): void {
-    this.inputFanout = resolver;
-  }
-
   private trackSubmission(mt: ManagedTerminal, data: string): void {
     if (!supportsCommandTracking || !mt.shellState.hookInjected || !/[\r\n]/.test(data)
       || data.startsWith('\x1b[200~') || mt.shellState.phase !== 'ready'
@@ -1020,25 +1012,9 @@ class TerminalRegistryClass {
     (mt.commandTracker ??= new CommandTracker()).submit(mt.shellState.cwd);
   }
 
-  private fanoutInput(sessionId: string, data: string, encoded: Uint8Array): void {
-    // Mouse and focus reports describe this pane's screen; they mean nothing to the others.
-    if (/^\x1b\[(?:<|M|I$|O$)/.test(data)) return;
-    const targets = this.inputFanout?.(sessionId);
-    if (!targets?.length) return;
-    for (const id of targets) {
-      const other = this.terminals.get(id);
-      if (!other || other.ended || id === sessionId) continue;
-      other._hasUserInput = true;
-      other.shellState.lastUserInputAt = Date.now();
-      other.shellState.promptOpen = false;
-      this.trackSubmission(other, data);
-      sendToTerminal(other, encoded);
-    }
-  }
-
   /**
    * Type text into a session as if the user did: it goes through the normal
-   * input path, so bracketed paste, broadcast and input listeners all apply.
+   * input path, so bracketed paste and input listeners apply.
    * With `pressEnter` a Return follows, which runs the line.
    */
   typeIntoSession(sessionId: string, text: string, pressEnter: boolean): void {
@@ -1339,7 +1315,6 @@ class TerminalRegistryClass {
       const encoded = encodeMessage(MsgInput, new TextEncoder().encode(data));
       sendToTerminal(mt, encoded);
       this.trackSubmission(mt, data);
-      this.fanoutInput(mt.id, data, encoded);
       const listeners = this.inputListeners.get(mt.id);
       if (listeners) {
         listeners.forEach((cb) => cb(data));

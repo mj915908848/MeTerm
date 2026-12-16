@@ -3,7 +3,7 @@
  *
  * Extracted from main.ts. Contains:
  * - createNewSession()
- * - doSplitPane()
+ * - duplicateSession()
  * - closeAllSessions()
  * - ensureMeTermReady()
  * - createNewWindowNearCurrent()
@@ -12,12 +12,10 @@
 import { t } from './i18n';
 import { waitForMeTerm } from './connection';
 import { TabManager } from './tabs';
-import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { getDefaultShellPath } from './context-menu';
-import { createRemoteTerminal } from './session-manager';
-import { createBoundJumpServerSshSession } from './jumpserver-handler';
-import { SplitPaneManager, findLeafById } from './split-pane';
+import { connectToAsset } from './jumpserver-handler';
+import { SplitPaneManager } from './split-pane';
 import { StatusBar } from './status-bar';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -45,28 +43,21 @@ export function setSessionActionsCallbacks(cbs: {
 
 // ── Exported functions ──
 
-export async function doSplitPane(
-  tabId: string,
-  paneId: string,
-  direction: 'horizontal' | 'vertical',
-): Promise<void> {
-  const tab = TabManager.tabs.find((t) => t.id === tabId);
-  if (!tab) return;
-  const focusedLeaf = findLeafById(tab.splitRoot, paneId);
-  const sshConfig = focusedLeaf ? sshConfigMap.get(focusedLeaf.sessionId) : undefined;
-  const jump = focusedLeaf ? jumpServerConfigMap.get(focusedLeaf.sessionId) : undefined;
-  const result = await TabManager.splitPane(tabId, paneId, direction, port, authToken, sshConfig ? {
-    config: sshConfig,
-    connect: jump ? () => createBoundJumpServerSshSession(jump.config, jump.asset, jump.account) : undefined,
-    attach: id => createRemoteTerminal(id, sshConfig, jump),
-  } : undefined);
-  if (result && !sshConfig) {
-    // 本地会话分屏：也创建文件抽屉
-    DrawerManager.create(result.sessionId, 'local');
+// Always go through the normal connection workflow. JumpServer metadata
+// cannot be used as credentials for a direct SSH login.
+export async function duplicateSession(id: string): Promise<void> {
+  if (!id || id.startsWith('pending-') || !TabManager.findTabBySessionId(id)) return;
+  const jump = jumpServerConfigMap.get(id);
+  if (jump) {
+    await connectToAsset(jump.config, jump.asset, jump.account);
+    return;
   }
-  // 清除源面板因右键(macOS Control+Click 打开菜单)残留的 xterm 原生文本选区。
-  // 所有分屏入口(⌘D/⌘⇧D、两处右键菜单)都汇聚到 doSplitPane，在此统一清。
-  TerminalRegistry.clearAllSelections();
+  const config = sshConfigMap.get(id);
+  if (config) {
+    document.dispatchEvent(new CustomEvent('ssh-clone-session', { detail: config }));
+  } else {
+    await createNewSession();
+  }
 }
 
 export async function createNewSession(shell?: string, cwd?: string): Promise<void> {

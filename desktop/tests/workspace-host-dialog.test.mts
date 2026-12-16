@@ -47,12 +47,10 @@ function boot() {
 test('host preview and save stay offline and declining overwrite preserves the original layout', async () => {
   const h = boot();
   h.name.value = 'prod';
-  h.click('wsPairs');
   await h.save();
   const key = 'meterm-workspace-v1:prod';
   const original = h.storage.get(key)!;
-  assert.equal(model.decodeWorkspace(original)?.tabs.length, 2);
-  h.click('wsSeparate');
+  assert.equal(model.decodeWorkspace(original)?.tabs.length, 3);
   await h.save();
   assert.equal(h.storage.get(key), original);
   assert.equal(h.opened.length, 0);
@@ -60,7 +58,6 @@ test('host preview and save stay offline and declining overwrite preserves the o
 
 test('open now restores the selected layout without requiring a name or storing it', () => {
   const h = boot();
-  h.click('wsSeparate');
   h.click('wsOpenNow');
   assert.equal(h.opened.length, 1);
   assert.equal(h.opened[0].tabs.length, 3);
