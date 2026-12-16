@@ -90,7 +90,7 @@ Each workspace supports up to 64 panes. Layouts, directories and connection iden
 
 On Windows or macOS, select 2–64 saved SSH connections on the home page and choose **Batch commands**. Each connection uses its most recently visited matching pane in the current window. Connect first with the shell hook enabled and leave the prompt idle. Disconnected, busy and duplicate targets are marked as not sent.
 
-Enter one non-interactive command and review the accounts, hosts, panes and directories before confirming. Up to four commands run at once. Review results by host and confirm individual retries for nonzero exit codes. Check the terminal after a timeout or input prompt. Stopping pending work or closing the panel does not terminate commands already sent. Keep passwords and tokens out of commands.
+Enter one non-interactive command and review the accounts, hosts, panes and directories before confirming. Up to four commands run at once. Retry individual hosts with nonzero exit codes. When several fail, choose **Retry failed hosts** and review the command and target list before confirming. Busy or disconnected panes and panes whose working directory changed are skipped. Check the terminal after a timeout or input prompt. Stopping pending work or closing the panel does not terminate commands already sent. Keep passwords and tokens out of commands.
 
 ### Review command results
 

@@ -99,7 +99,8 @@ export function openBatchCommands(items: ConnectionItem[]): void {
     desc.append(name, detail, output);
     article.append(desc, retry);
     list.append(article);
-    return { row, label, render() {
+    const canRetry = () => row.state === 'failed' && ready() && mt?.shellState.cwd === cwd;
+    return { row, label, canRetry, render() {
       article.dataset.state = row.state;
       const result = row.result;
       detail.textContent = status[row.state] + (row.state === 'blocked' ? ' · ' + reason
@@ -120,7 +121,17 @@ export function openBatchCommands(items: ConnectionItem[]): void {
   submit.className = 'ws-primary';
   const stop = button(L('停止后续发送', 'Stop pending'), () => { pending.abort(); render(); });
   const done = button(L('关闭', 'Close'), () => dialog.close());
-  actions.append(stop, done, submit);
+  const retryFailed = button(L('仅重试失败主机', 'Retry failed hosts'), () => {
+    if (busy) return;
+    const targets = rows.filter(entry => entry.canRetry()).map(entry => entry.row);
+    if (!targets.length) {
+      summary.textContent = L('失败主机的窗格已变化或忙碌，未发送命令。',
+        'Failed hosts are busy or have changed. No command sent.');
+      return;
+    }
+    void run(targets);
+  });
+  actions.append(stop, done, retryFailed, submit);
   const notice = document.createElement('p');
   notice.textContent = L('停止或关闭不会终止已发送的命令。30 秒内未取得退出码时，请回到终端检查。',
     'Stopping or closing does not terminate sent commands. Check the terminal if no exit code arrives within 30 seconds.');
@@ -130,6 +141,7 @@ export function openBatchCommands(items: ConnectionItem[]): void {
     for (const { row } of rows) counts.set(row.state, (counts.get(row.state) ?? 0) + 1);
     summary.textContent = [...counts].map(([state, n]) => status[state] + ' ' + n).join(' · ');
     input.readOnly = busy || started;
+    retryFailed.hidden = busy || (counts.get('failed') ?? 0) < 2;
     submit.hidden = started;
     submit.disabled = busy || !initial.length || !validBatchCommand(input.value);
     stop.hidden = !busy || !started;
@@ -146,7 +158,11 @@ export function openBatchCommands(items: ConnectionItem[]): void {
         const targets = rows.filter(r => selection.includes(r.row)).map(r => r.label);
         const warning = isDangerousCommand(cmd) || isExtremelyDangerous(cmd)
           ? L('此命令可能造成破坏，请仔细核对。', 'Potentially destructive command. Review carefully.') + '\n' : '';
-        const ok = await confirm(warning + L('确认执行？', 'Run this command?') + '\n\n' + cmd
+        const prompt = started
+          ? L('上次执行可能已部分生效。确认在以下主机上重试？',
+            'The previous run may have made partial changes. Retry on these hosts?')
+          : L('确认执行？', 'Run this command?');
+        const ok = await confirm(warning + prompt + '\n\n' + cmd
           + '\n\n' + targets.join('\n'), { title: title + ' · ' + targets.length, kind: 'warning' });
         if (!ok || !dialog.open || pending.signal.aborted) return false;
         started = true;

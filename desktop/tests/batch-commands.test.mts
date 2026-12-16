@@ -73,7 +73,7 @@ test('retry never replays a success, an unknown exit, a timeout or an interactiv
   assert.deepEqual(calls, [1]);
 });
 
-test('review lists only live targets, deduplicates aliases, and reconfirms a single failed host', async () => {
+function batchDialog(extra: string[] = []) {
   const source = readFileSync(new URL('../src/batch-commands.ts', import.meta.url), 'utf8');
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const nodes: any[] = [];
@@ -87,7 +87,7 @@ test('review lists only live targets, deduplicates aliases, and reconfirms a sin
   const sent: string[] = [];
   const configs = new Map();
   const terminals = new Map();
-  const items = ['web', 'db', 'offline', 'alias'].map(name => {
+  const items = ['web', 'db', 'offline', 'alias', ...extra].map(name => {
     const raw = { name, host: name === 'alias' ? 'web' : name, username: 'ops', port: 22, authMethod: 'key' };
     configs.set(name, raw);
     terminals.set(name, { transport: { connected: true }, terminal: { buffer: { active: { type: 'normal' } } },
@@ -105,7 +105,8 @@ test('review lists only live targets, deduplicates aliases, and reconfirms a sin
       _signal: AbortSignal, check: () => void) => {
       check();
       sent.push(id + ':' + cmd);
-      return { ...ok, exitCode: id === 'db' ? 1 : 0 };
+      if (id === 'timeout') return { ...ok, status: 'timeout' };
+      return { ...ok, exitCode: id === 'web' ? 0 : 1 };
     } },
   };
   const api: any = {};
@@ -114,15 +115,53 @@ test('review lists only live targets, deduplicates aliases, and reconfirms a sin
   const input = nodes.find(n => n.tag === 'textarea');
   input.value = 'pwd';
   input.oninput();
-  nodes.find(n => n.textContent === 'Review and run').onclick();
+  const submit = nodes.find(n => n.textContent === 'Review and run');
+  const retryFailed = nodes.find(n => n.textContent === 'Retry failed hosts');
+  return { submit, retryFailed, nodes, input, reviews, sent, terminals, dialogs: deps['@tauri-apps/plugin-dialog'] };
+}
+
+test('review lists only live targets, deduplicates aliases, and reconfirms a single failed host', async () => {
+  const { submit, retryFailed, nodes, input, reviews, sent } = batchDialog();
+  submit.onclick();
   await new Promise(r => setImmediate(r));
   assert.deepEqual(sent, ['web:pwd', 'db:pwd']);
   assert.match(reviews[0], /ops@web.*\/srv/);
   assert.doesNotMatch(reviews[0], /offline|alias/);
   assert.ok(input.readOnly);
+  assert.ok(retryFailed.hidden);
   nodes.find(n => n.textContent === 'Retry' && !n.hidden).onclick();
   await new Promise(r => setImmediate(r));
   assert.deepEqual(sent, ['web:pwd', 'db:pwd', 'db:pwd']);
   assert.match(reviews[1], /ops@db/);
   assert.doesNotMatch(reviews[1], /ops@web/);
+});
+
+test('group retry confirms only current failures and never replays uncertain outcomes', async () => {
+  const { submit, retryFailed, reviews, sent, terminals, dialogs } = batchDialog(['cache', 'changed', 'timeout']);
+  submit.onclick();
+  await new Promise(r => setImmediate(r));
+  assert.equal(retryFailed.hidden, false);
+  terminals.get('changed').shellState.cwd = '/tmp';
+  sent.length = 0;
+  const confirm = dialogs.confirm;
+  dialogs.confirm = async () => false;
+  retryFailed.onclick();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(sent, []);
+  dialogs.confirm = confirm;
+  retryFailed.onclick();
+  retryFailed.onclick();
+  await new Promise(r => setImmediate(r));
+  assert.equal(reviews.length, 2);
+  assert.match(reviews[1], /ops@db/);
+  assert.match(reviews[1], /partial changes/);
+  assert.match(reviews[1], /ops@cache/);
+  assert.doesNotMatch(reviews[1], /web|offline|alias|timeout|changed/);
+  assert.deepEqual(sent, ['db:pwd', 'cache:pwd']);
+  terminals.get('db').transport.connected = false;
+  terminals.get('cache').shellState.promptOpen = false;
+  retryFailed.onclick();
+  await new Promise(r => setImmediate(r));
+  assert.equal(reviews.length, 2);
+  assert.equal(sent.length, 2);
 });
