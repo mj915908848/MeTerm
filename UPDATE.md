@@ -2,11 +2,15 @@
 
 ## 未发布
 
+- 批量操作支持「仅重试失败主机」。确认后只向返回非零退出码且仍符合条件的主机重发命令。
+
 - 修复 JumpServer 重连与休眠恢复同时发生时，迟到的新会话可能替换已恢复终端的问题。重连提示消失后，重新认证也不会再触发下一次连接。
 
 ---
 
 ## Changelog (English)
+
+- Batch commands can retry multiple failed hosts together. Review and confirm the eligible hosts with nonzero exit codes before resending.
 
 - A late JumpServer login no longer replaces a terminal restored after sleep. Reauthentication also stops short of another connection attempt if the reconnect prompt has closed.
 
