@@ -29,7 +29,9 @@ import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
 import { toggleFileManager, isFileManagerOpen } from './file-manager-toggle';
 import { ServerInfoPanel, hasRemoteServerInfo } from './server-info-panel';
-import { isQuickSwitcherOpen, toggleQuickSwitcher } from './quick-switcher';
+import { NEW_ACTIONS } from './connection-sidebar';
+import { sessionMenu } from './session-menu';
+import { isQuickSwitcherOpen, openQuickSwitcher, toggleQuickSwitcher } from './quick-switcher';
 import appIconUrl from '../src-tauri/icons/icon.svg';
 
 /** Platforms that need custom window controls (no native overlay titlebar). */
@@ -354,15 +356,34 @@ export function renderToolbarActions(): void {
   newBtn.type = 'button';
   const duplicateId = supportsConnectionWorkflow && hasActiveSession && siSessionId
     && (sshConfigMap.has(siSessionId)) ? siSessionId : null;
-  newBtn.title = duplicateId
-    ? t('openAnotherSession') + ' (' + shortcutLabel('duplicate', settings.shortcuts, isMacPlatform) + ')'
-    : t('newTerminal');
+  newBtn.title = t('sshNewConnection');
+  newBtn.setAttribute('aria-label', newBtn.title);
+  newBtn.setAttribute('aria-haspopup', 'menu');
+  newBtn.setAttribute('aria-expanded', 'false');
   newBtn.innerHTML = `<span class="tab-icon">${icon('plus')}</span>`;
-  newBtn.onclick = async () => {
-    if (duplicateId) await duplicateSession(duplicateId);
-    else await createNewSession();
+  let closeMenu: (() => void) | undefined;
+  newBtn.onclick = () => {
+    if (newBtn.getAttribute('aria-expanded') === 'true') return closeMenu?.();
+    document.getElementById('custom-context-menu')?.remove();
+    const rect = newBtn.getBoundingClientRect();
+    const menu = document.createElement('div');
+    menu.id = 'custom-context-menu';
+    menu.className = 'custom-context-menu';
+    menu.setAttribute('aria-label', newBtn.title);
+    menu.style.left = rect.left + 'px';
+    menu.style.top = rect.bottom + 4 + 'px';
+    const { addItem, addDivider, open, dismiss } = sessionMenu(menu, newBtn);
+    closeMenu = dismiss;
+    for (const action of NEW_ACTIONS) addItem(t(action.labelKey), action.action, false, action.iconName);
+    addItem(t('sshSavedConnections'), openQuickSwitcher, false, 'search');
+    if (duplicateId) {
+      addDivider();
+      addItem(t('openAnotherSession'), () => void duplicateSession(duplicateId), false, 'copy', 'duplicate');
+    }
+    open();
   };
   newBtn.addEventListener('contextmenu', (e) => {
+    closeMenu?.();
     _showShellContextMenu(e, newBtn);
   });
   toolbarLeftEl.appendChild(newBtn);
