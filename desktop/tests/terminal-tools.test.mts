@@ -47,7 +47,7 @@ function harness() {
     } },
     './file-manager-toggle': { isFileManagerOpen: () => visible.files, toggleFileManager: () => toggle('files') },
     './i18n': { t: (key: string) => key },
-    './server-info-panel': { ServerInfoPanel: { isOpen: () => visible.monitor, close: () => { visible.monitor = false; } } },
+    './server-info-panel': { ServerInfoPanel: { toggle: () => toggle('monitor'), isOpen: () => visible.monitor, close: () => { visible.monitor = false; } } },
     './tabs': { TabManager: { getActiveTab: () => active.tab, getActiveSessionId: () => active.id } },
     './terminal': { TerminalRegistry: {
       resizeAll() {},
@@ -71,7 +71,7 @@ function harness() {
   refresh();
   const button = (tool: string) => main.children[0]?.children.find(btn => btn.dataset.tool === tool);
   const editor = () => main.children[1]?.children[1] as El & { key: string };
-  return { refresh, state, active, visible, button, editor, intermediate, click: (tool: string) => button(tool)!.onclick!() };
+  return { search: (tool: string) => api.toggleTerminalTool('web', tool), refresh, state, active, visible, button, editor, intermediate, click: (tool: string) => button(tool)!.onclick!() };
 }
 
 test('rail opens one tool at a time and follows an external AI or file toggle', () => {
@@ -170,4 +170,15 @@ test('tool layout fits only the final grid and repaints changed dimensions befor
   }
   assert.deepEqual(fits, [86, 99, 131]);
   assert.deepEqual(paints, [[0, 23], [0, 23]]);
+});
+
+test('search and rail share one layout transaction and ignore commands for the previous pane', () => {
+  const h = harness();
+  h.click('ai');
+  h.search('files');
+  assert.deepEqual(h.visible, { ai: false, files: true, monitor: false });
+  h.active.id = 'other';
+  h.search('ai');
+  assert.equal(h.visible.ai, false);
+  assert.deepEqual(h.intermediate, []);
 });

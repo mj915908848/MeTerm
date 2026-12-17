@@ -18,6 +18,7 @@ const drafts = new WeakMap<Tab, Map<string, ReturnType<typeof createMemoryEditor
 let notes: HTMLElement | undefined;
 let rail: HTMLElement | undefined;
 let switching = false;
+let refreshTools: (() => void) | undefined;
 
 function notesKey(id: string): string | null {
   const drawer = DrawerManager.getInstance(id);
@@ -79,17 +80,35 @@ function select(tab: Tab, id: string, tool?: Tool) {
   }
 }
 
+// Search and the rail use the same transition. Resolve the active tool at
+// invocation time so delayed commands cannot toggle a previous pane.
+export function toggleTerminalTool(id: string, tool: Tool) {
+  const refresh = refreshTools;
+  const tab = TabManager.getActiveTab();
+  if (!refresh || !tab || switching || isHomeView || isGalleryView || TabManager.getActiveSessionId() !== id) return;
+  const next = activeTool(tab, id) === tool ? undefined : tool;
+  TerminalRegistry.withToolLayout(() => {
+    select(tab, id, next);
+    if (next === 'files') toggleFileManager(id, 'rail');
+    if (next === 'ai') AICapsuleManager.toggleChatSidebar(id);
+    if (next === 'monitor') ServerInfoPanel.toggle();
+    refresh();
+  });
+}
+
 export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
   if (!supportsConnectionWorkflow || switching) return;
   const main = document.getElementById('main-content');
   const tab = TabManager.getActiveTab();
   const id = TabManager.getActiveSessionId();
   if (!main || !tab || !id || isHomeView || isGalleryView || !buttons.ai || id.startsWith('pending-')) {
+    refreshTools = undefined;
     rail?.remove();
     rail = undefined;
     hideNotes();
     return;
   }
+  refreshTools = refresh;
   if (!rail) {
     rail = document.createElement('nav');
     rail.className = 'terminal-tools';
@@ -108,7 +127,7 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
   const active = activeTool(tab, id);
   select(tab, id, active);
   if (active === 'notes' && key) {
-    showNotes(main, tab, key, () => { selected.delete(tab); refresh(); });
+    showNotes(main, tab, key, () => toggleTerminalTool(id, 'notes'));
   } else hideNotes();
 
   const focused = rail.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.tool : null;
@@ -116,20 +135,13 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
   for (const tool of ['ai', 'files', 'monitor', 'notes'] as const) {
     const btn = buttons[tool];
     if (!btn) continue;
-    const toggle = btn.onclick;
     btn.dataset.tool = tool;
     btn.dataset.label = { ai: 'AI', files: t('railFiles'), monitor: t('railStats'), notes: t('railNotes') }[tool];
     btn.classList.toggle('active', active === tool);
     btn.setAttribute('aria-label', btn.title);
     btn.setAttribute('aria-pressed', String(active === tool));
-    btn.onclick = event => {
-      if (isHomeView || isGalleryView || TabManager.getActiveTab() !== tab || TabManager.getActiveSessionId() !== id) return;
-      const next = active === tool ? undefined : tool;
-      TerminalRegistry.withToolLayout(() => {
-        select(tab, id, next);
-        if (next && toggle) toggle.call(btn, event);
-        refresh();
-      });
+    btn.onclick = () => {
+      if (TabManager.getActiveTab() === tab) toggleTerminalTool(id, tool);
     };
     rail.appendChild(btn);
     if (focused === tool) btn.focus({ preventScroll: true });

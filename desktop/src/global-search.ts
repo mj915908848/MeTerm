@@ -3,8 +3,7 @@ import { isGalleryView, isHomeView, settings } from './app-state';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
-import { toggleFileManager } from './file-manager-toggle';
-import { AICapsuleManager } from './ai-capsule';
+import { toggleTerminalTool } from './terminal-tools';
 import { openSettings, showHomeView } from './view-manager';
 import { renderTabs } from './tab-renderer';
 import { runNewConnectionAction } from './connection-sidebar';
@@ -49,10 +48,10 @@ export function searchCommands(): Command[] {
   const id = session();
   if (id) {
     add('agent', 'terminal', '切换 AI 助手', 'Toggle AI Agent', () => {
-      if (session() === id) AICapsuleManager.toggleChatSidebar(id);
+      if (session() === id) toggleTerminalTool(id, 'ai');
     });
     if (DrawerManager.has(id)) add('files', 'server', '切换文件管理', 'Toggle file manager', () => {
-      if (session() === id) toggleFileManager(id);
+      if (session() === id) toggleTerminalTool(id, 'files');
     }, 'sftp');
     for (const snippet of settings.commandSnippets ?? []) {
       if (!snippet.name.trim()) continue;
