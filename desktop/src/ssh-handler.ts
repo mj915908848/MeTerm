@@ -20,7 +20,7 @@ import {
 import { activateTab, showHomeView, setViewMode, hideHomeView, hideGalleryView } from './view-manager';
 import { ensureMeTermReady } from './session-actions';
 import { renderTabs } from './tab-renderer';
-import { consumeLastAuthMethodUsed, addConnection, addRecentConnection, showAuthFailedDialog, updateSavedPassword, type SSHConnectionConfig } from './ssh';
+import { consumeLastAuthMethodUsed, addConnection, addRecentConnection, showAuthFailedDialog, type SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
 import { showToast } from './notify';
 import { loadSettings } from './themes';
@@ -105,7 +105,7 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
     if (sshTabId && !TabManager.tabs.some(tab => tab.id === sshTabId)) return;
     const errStr = String(err);
     const isAuthFailure = config.authMethod === 'password' && config.name &&
-      /unable to authenticate|permission denied|auth/i.test(errStr);
+      /^(?:Error: )?(?:SSH failed: )?(?:ssh_auth_failed|authentication failed)$/i.test(errStr.trim());
 
     // Auth failure for saved connection — offer password re-entry
     if (isAuthFailure && isVisibleTab(sshTabId)) {
@@ -113,14 +113,8 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
       const newPassword = await showAuthFailedDialog(config);
       if (!TabManager.tabs.some(tab => tab.id === sshTabId)) return;
       if (newPassword) {
-        // Update saved password when possible, but keep the user-entered value
-        // in memory for this retry if Keychain is temporarily unavailable.
-        try {
-          await updateSavedPassword(config.name, newPassword);
-        } catch (storeError) {
-          console.warn('[ssh] Failed to update saved password in Keychain:', storeError);
-        }
-        if (!TabManager.tabs.some(tab => tab.id === sshTabId)) return;
+        // Use this password for one attempt. Only the success path above
+        // persists it, together with the rest of the connection by registry ID.
         await TabManager.closeTab(sshTabId);
         renderTabs();
         // Retry with new password

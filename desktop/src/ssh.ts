@@ -657,13 +657,6 @@ export function showAuthFailedDialog(config: SSHConnectionConfig): Promise<strin
   });
 }
 
-/** Update one saved password without materializing the existing vault bundle. */
-export async function updateSavedPassword(name: string, newPassword: string): Promise<void> {
-  const id = existingConnectionId(name);
-  if (!id) throw new Error('Saved SSH connection not found');
-  await invoke('sync_update_connection_password', { id, password: newPassword });
-}
-
 /**
  * Build the SSH connection form.
  *

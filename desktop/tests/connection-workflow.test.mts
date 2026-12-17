@@ -200,3 +200,47 @@ test('local network errors never suggest changing SSH credentials', () => {
   assert.match(failure.failureReason('TCP connect host:22: Permission denied', false), /Network access denied/);
   assert.match(failure.failureReason('ssh_channel_failed', true), /会话限制/);
 });
+
+test('password retries persist only the authenticated attempt and never prompt for transport errors', async () => {
+  const tabs: any[] = [];
+  const events: string[] = [];
+  const passwords = ['wrong', 'valid'];
+  const hide = { hideAll() {} };
+  let error = 'Error: ssh_auth_failed';
+  const mod = load('ssh-handler', {
+    './tabs': { TabManager: { tabs, addPendingTab() {
+      const tab = { id: 't', splitRoot: { type: 'leaf', sessionId: 'pending-t' } };
+      tabs.push(tab); return tab;
+    }, closeTab() { tabs.pop(); }, notify() {} } },
+    './session-manager': { isVisibleTab: () => true, attachRemoteSession() { events.push('attached'); return true; } },
+    './terminal': { TerminalRegistry: hide }, './drawer': { DrawerManager: hide }, './ai-capsule': { AICapsuleManager: hide },
+    './split-pane': { SplitPaneManager: { destroy() {} } }, './status-bar': { StatusBar: { setConnection() {} } },
+    './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' } },
+    './ssh-failure': failure, './ai-diagnosis': diagnosis, './themes': { loadSettings: () => ({}) },
+    './view-manager': { activateTab() {}, setViewMode() {}, hideHomeView() {}, hideGalleryView() {} },
+    './session-actions': { ensureMeTermReady: async () => true },
+    './server-info-panel': { ServerInfoPanel: { syncToActiveSession() {} } },
+    './overlays': { showSSHConnectingPlaceholder() {}, removeSSHConnectingPlaceholder() {} },
+    './tab-renderer': { renderTabs() {} },
+    './ssh': { consumeLastAuthMethodUsed() {}, addRecentConnection() {},
+      showAuthFailedDialog() { events.push('prompt'); return passwords.shift() ?? null; },
+      updateSavedPassword() { events.push('premature write'); },
+      addConnection(c: any) { events.push('save ' + c.serverConnectionId + ' ' + c.password); } },
+    './ssh-saved-session': { createSSHSessionForConfig(c: any) {
+      events.push('connect ' + (c.password ?? 'saved'));
+      if (c.password === 'valid') return 'session';
+      throw c.password ? 'SSH failed: authentication failed' : error;
+    } },
+  }, { getElementById: () => new El() });
+  const connect = () => mod.handleSSHConnect({ ...config, authMethod: 'password' });
+  await connect();
+  assert.deepEqual(events, ['connect saved', 'prompt', 'connect wrong', 'prompt', 'connect valid', 'save one valid', 'attached']);
+  events.length = 0;
+  await connect();
+  assert.deepEqual(events, ['connect saved', 'prompt']); // cancelled
+  for (error of ['SSH failed: tcp connect permission denied', 'proxy authentication failed', 'ssh_network_unreachable', 'authentication timeout']) {
+    events.length = 0;
+    await connect();
+    assert.deepEqual(events, ['connect saved']);
+  }
+});
