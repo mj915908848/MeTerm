@@ -176,7 +176,8 @@
 
 .ai-bar-btn:hover {
   color: var(--accent);
-  transform: scale(1.25);
+  background: var(--fill-hover);
+  border-radius: 6px;
 }
 
 /* Normalize all icon SVGs inside AI bar buttons to 16×16 so the
@@ -189,7 +190,7 @@
 }
 
 .ai-bar-btn:active {
-  transform: scale(1.1);
+  background: var(--accent-bg);
 }
 
 .ai-bar-btn-term {

@@ -618,7 +618,7 @@ class AICapsuleManagerClass {
 
   /** Create the thinking-mode quick-toggle button (delegated). */
   private createThinkingToggle(): HTMLDivElement {
-    return createThinkingToggleFn(this.capsules, (inst, text) => this.appendSystemNotice(inst, text));
+    return createThinkingToggleFn();
   }
 
   private bindCommandButtons(instance: AICapsuleInstance, container: Element): void {

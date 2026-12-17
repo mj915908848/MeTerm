@@ -399,7 +399,7 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: &str) {
                         .hidden_title(true)
                         .accept_first_mouse(true)
                         .title_bar_style(TitleBarStyle::Overlay)
-                        .traffic_light_position(LogicalPosition::new(14.0, 18.0));
+                        .traffic_light_position(LogicalPosition::new(14.0, 28.0));
                 }
                 match builder.build() {
                     Ok(new_window) => {

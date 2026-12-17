@@ -3,10 +3,6 @@
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
   gap: 10px;
-  /* Extra bottom padding = breathing gap below the tabs, before the terminal.
-     Top padding stays 1px so the content box height (and thus the centered
-     position of the tabs/icons) is unchanged — they stay aligned with the
-     macOS traffic lights; the +6px lives below as continuous toolbar color. */
   padding: 1px 12px 2px;
   height: 33px;
   box-sizing: border-box;

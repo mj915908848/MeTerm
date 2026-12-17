@@ -163,7 +163,7 @@ export function createSideInputArea(
 
   const modelArrow = document.createElement('span');
   modelArrow.className = 'ai-side-model-arrow';
-  modelArrow.innerHTML = uiIcon('chevronDown', 8);
+  modelArrow.innerHTML = uiIcon('chevronDown', 12);
 
   const modelDropdown = document.createElement('div');
   modelDropdown.className = 'ai-side-model-dropdown styled-scrollbar';
@@ -201,7 +201,7 @@ export function createSideInputArea(
   const chatHistBtn = document.createElement('button');
   chatHistBtn.className = 'ai-side-btn ai-side-btn-chat-history';
   chatHistBtn.title = t('aiChatHistory');
-  chatHistBtn.innerHTML = uiIcon('recent', 14);
+  chatHistBtn.innerHTML = uiIcon('recent', 16);
   chatHistBtn.addEventListener('click', () => {
     callbacks.toggleSideChatHistory(callbacks.resolveCurrentInstance(instance));
   });

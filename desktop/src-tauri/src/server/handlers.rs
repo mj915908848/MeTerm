@@ -109,6 +109,43 @@ pub(super) fn classify_ssh_connect_error(error: &str) -> (StatusCode, &'static s
         return (StatusCode::GATEWAY_TIMEOUT, "ssh_connect_timeout");
     }
 
+    // Identify the transport before auth. A local TCP permission error
+    // must never prompt for a new SSH password.
+    if normalized.starts_with("tcp connect ") {
+        let code = if normalized.contains("no route to host")
+            || normalized.contains("unreachable")
+            || normalized.contains("network is down")
+        {
+            "ssh_network_unreachable"
+        } else if normalized.contains("permission denied")
+            || normalized.contains("operation not permitted")
+        {
+            "ssh_network_denied"
+        } else if normalized.contains("refused") {
+            "ssh_connection_refused"
+        } else if normalized.contains("lookup")
+            || normalized.contains("resolve")
+            || normalized.contains("no such host")
+        {
+            "ssh_dns_failed"
+        } else {
+            "ssh_tcp_failed"
+        };
+        return (StatusCode::BAD_GATEWAY, code);
+    }
+    if normalized.starts_with("socks5 proxy ")
+        || normalized.starts_with("http proxy ")
+        || normalized.starts_with("http connect ")
+    {
+        return (StatusCode::BAD_GATEWAY, "ssh_proxy_failed");
+    }
+    if normalized.starts_with("ssh connect:") {
+        return (StatusCode::BAD_GATEWAY, "ssh_handshake_failed");
+    }
+    if normalized.starts_with("terminal ") {
+        return (StatusCode::BAD_GATEWAY, "ssh_channel_failed");
+    }
+
     if normalized.contains("cannot determine home directory")
         || normalized.contains("private key path ")
         || normalized.contains("read private key ")

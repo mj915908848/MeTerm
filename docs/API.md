@@ -54,6 +54,8 @@ PEM 会失败关闭。
 - `500`：`credential_load_failed`，凭据库读取失败。
 - `504`：`credential_load_timeout`，凭据库在时限内未能完成读取。
 - `502`：`ssh_auth_failed`，上游 SSH 认证失败。
+- `502`：`ssh_network_unreachable`、`ssh_network_denied`、`ssh_connection_refused`、`ssh_dns_failed`、`ssh_tcp_failed`、`ssh_proxy_failed` 分别表示网络不可达、网络访问被拒、端口拒绝连接、域名解析失败、其他 TCP 故障和代理故障。
+- `502`：`ssh_handshake_failed` 和 `ssh_channel_failed` 分别表示 SSH 握手和终端通道创建失败。
 - `502`：`ssh_connect_failed`，其它上游 SSH 建连失败。
 - `504`：`ssh_connect_timeout`，SSH 连接在时限内未完成。
 

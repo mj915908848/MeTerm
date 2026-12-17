@@ -500,10 +500,10 @@ html[data-theme="light"] .snippet-palette { box-shadow: 0 12px 32px rgba(0, 0, 0
   padding: 2px 4px;
 }
 
-.ssh-failure { overflow: auto; justify-content: flex-start; color: var(--text-primary); font-family: inherit; }
+.ssh-failure { overflow: auto; justify-content: flex-start; color: var(--text-primary); font-family: var(--ui-font-stack); }
 .ssh-failure section {
   margin: auto; width: min(480px, 92%); box-sizing: border-box; padding: 24px;
-  border: 1px solid var(--border-primary); border-radius: 14px; background: var(--fill-subtle);
+  border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--surface);
   line-height: 1.55; overflow-wrap: anywhere; user-select: text;
 }
 .ssh-failure h2 { margin: 0 0 4px; font-size: 18px; color: var(--text-primary); }

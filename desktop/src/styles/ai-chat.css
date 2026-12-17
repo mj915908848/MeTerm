@@ -978,10 +978,9 @@ html.vibrancy-active .ai-side-model-dropdown {
 }
 .ai-side-btn-send:hover {
   opacity: 0.85;
-  transform: scale(1.05);
 }
 .ai-side-btn-send:active {
-  transform: scale(0.95);
+  opacity: .75;
 }
 .ai-side-btn-send.streaming-active {
   background: #ef4444;

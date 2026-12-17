@@ -4,6 +4,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as identity from '../src/connection-identity.ts';
+import * as agentErrors from '../src/ai-agent-errors.ts';
 import * as failure from '../src/ssh-failure.ts';
 import * as diagnosis from '../src/ai-diagnosis.ts';
 
@@ -150,6 +151,7 @@ test('AI sends only the approved failure category preview without tools, credent
   failure.failures.set(tab, { target: config, reason: failure.failureReason(raw, true), details: raw });
   const calls: any[] = [];
   const mod = load('ssh-failure-panel', {
+    './ai-agent-errors': agentErrors,
     './i18n': { getLanguage: () => 'zh', t: (key: string) => key },
     './ssh-failure': failure, './session-manager': { isVisibleTab: () => true },
     './status-bar': { StatusBar: { setError() {} } }, './themes': { loadSettings: () => ({ aiMaxTokens: 2048 }) },
@@ -157,7 +159,8 @@ test('AI sends only the approved failure category preview without tools, credent
       resolveActiveModel: () => ({ entry: {}, model: 'test' }),
       createProvider: () => ({ chat(messages: any, cb: any, _: unknown, tools: unknown) {
         calls.push({ messages, tools });
-        cb.onComplete('分析结果');
+        if (calls.length === 1) cb.onComplete('分析结果');
+        else cb.onError(new Error('HTTP 401: private details'));
       } }),
     },
   });
@@ -172,6 +175,9 @@ test('AI sends only the approved failure category preview without tools, credent
   assert.match(preview.textContent, /超时/);
   assert.doesNotMatch(JSON.stringify(calls), /web.internal|admin|private-error-output/);
   assert.equal(answer.textContent, '分析结果');
+  send.onclick!();
+  assert.match(answer.textContent, /模型认证失败/);
+  assert.doesNotMatch(answer.textContent, /private details/);
 });
 
 test('normal activation switches, Shift forces a new connection and old lists recheck live state', () => {
@@ -187,4 +193,10 @@ test('normal activation switches, Shift forces a new connection and old lists re
   live = false;
   mod.handleConnectionClick(item);
   assert.deepEqual(opened, ['switch', 'new', 'new']);
+});
+
+test('local network errors never suggest changing SSH credentials', () => {
+  assert.match(failure.failureReason('Error: ssh_network_unreachable', true), /无法到达主机/);
+  assert.match(failure.failureReason('TCP connect host:22: Permission denied', false), /Network access denied/);
+  assert.match(failure.failureReason('ssh_channel_failed', true), /会话限制/);
 });

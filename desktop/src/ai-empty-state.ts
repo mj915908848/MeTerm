@@ -247,7 +247,7 @@ interface Strings {
 }
 
 const STRINGS_EN: Strings = {
-  greeting: 'How can I help with this terminal?',
+  greeting: 'Quick actions',
   tipLabel: 'Tip',
   hookOk: 'shell hook active',
   hookMissing: 'no shell hook',
@@ -291,7 +291,7 @@ const STRINGS_EN: Strings = {
 };
 
 const STRINGS_ZH: Strings = {
-  greeting: '有什么可以帮你处理的？',
+  greeting: '快捷操作',
   tipLabel: '小提示',
   hookOk: 'Shell hook 已生效',
   hookMissing: 'Shell hook 未注入',
@@ -931,7 +931,9 @@ export async function renderEmptyState(
   headerHost.appendChild(buildContextHeader(instance.sessionId, EMPTY_HINTS));
   wrapper.appendChild(headerHost);
 
-  wrapper.appendChild(buildGreeting());
+  const greeting = buildGreeting();
+  greeting.hidden = true;
+  wrapper.appendChild(greeting);
 
   const promptsHost = document.createElement('div');
   promptsHost.className = 'ai-empty-prompts-host';
@@ -961,6 +963,7 @@ export async function renderEmptyState(
       const slots = slotCountForWidth(panelW);
       const pool = buildQuickPromptPool(ctx.recentOutput, ctx.isSSH, hints);
       const picked = pool.slice(0, slots);
+      greeting.hidden = !picked.length;
 
       promptsHost.innerHTML = '';
       promptsHost.appendChild(buildQuickPromptsRow(picked, (text) => {

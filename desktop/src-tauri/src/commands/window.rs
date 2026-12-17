@@ -54,7 +54,7 @@ pub fn create_window_at_position(app: AppHandle, x: f64, y: f64) -> Result<Strin
             .hidden_title(true)
             .accept_first_mouse(true)
             .title_bar_style(TitleBarStyle::Overlay)
-            .traffic_light_position(LogicalPosition::new(14.0, 18.0));
+            .traffic_light_position(LogicalPosition::new(14.0, 28.0));
     }
 
     #[cfg(target_os = "windows")]

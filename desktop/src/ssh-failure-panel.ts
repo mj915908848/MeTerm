@@ -1,3 +1,4 @@
+import { classifyError } from './ai-agent-errors';
 import { getLanguage, t } from './i18n';
 import { loadSavedConnections, showSSHModal } from './ssh';
 import { failures, retryConfig, failedTarget } from './ssh-failure';
@@ -112,7 +113,15 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
       answer.textContent = text;
       send.disabled = false;
     };
-    const fail = () => finish(tr('诊断未完成，请稍后重试。', 'Diagnosis did not complete. Try again later.'));
+    const fail = (err: unknown) => {
+      const { category, statusCode } = classifyError(err instanceof Error ? err : new Error(String(err)));
+      if (ctl.signal.aborted) return finish(tr('诊断超时，请检查模型服务的连通性。', 'Diagnosis timed out. Check the model service.'));
+      if (category === 'auth') return finish(tr('模型认证失败，请检查 API 密钥和权限。', 'Check the model API key and permissions.'));
+      if (category === 'network') return finish(tr('无法连接模型服务，请检查服务地址和网络。', 'Check the model endpoint and network.'));
+      if (category === 'rate_limit') return finish(tr('模型请求受限，请稍后重试。', 'Model rate limit reached. Try again later.'));
+      if (statusCode) return finish(tr('模型服务返回 HTTP ', 'Model service returned HTTP ') + statusCode);
+      finish(tr('未收到诊断结果，请在设置中测试当前模型。', 'No diagnosis received. Test the selected model in Settings.'));
+    };
     ctl.signal.addEventListener('abort', fail, { once: true });
     send.disabled = true;
     answer.textContent = tr('分析中…', 'Analyzing…');
@@ -123,9 +132,9 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
         maxTokens: Math.min(s.aiMaxTokens, 1500), enableThinking: false,
       });
       provider.chat([{ role: 'user', content: prompt }], {
-        onToken() {}, onComplete: text => text ? finish(text) : fail(), onError: fail,
+        onToken() {}, onComplete: text => text.trim() ? finish(text) : fail('empty'), onError: fail,
       }, ctl.signal);
-    } catch { fail(); }
+    } catch (error) { fail(error); }
   };
   return true;
 }
