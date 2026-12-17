@@ -2,14 +2,21 @@ import type { Tab } from './tabs';
 import type { SSHConnectionConfig } from './ssh';
 import { sameConnection } from './connection-identity.ts';
 
+const networkFailure = /ssh_network_(unreachable|denied)|no route to host|network is unreachable|tcp connect .*?(permission denied|operation not permitted)/i;
+
+export function networkRecoveryHint(error: string, zh: boolean): string {
+  if (!networkFailure.test(error)) return '';
+  const mac = typeof navigator !== 'undefined' && /Macintosh|Mac OS/i.test(navigator.userAgent);
+  if (!mac) return zh ? '请检查网络、VPN 和防火墙设置。' : 'Check the network, VPN and firewall.';
+  return zh
+    ? '请检查网络和 VPN。若只有此应用无法访问局域网，请在「系统设置 → 隐私与安全性 → 本地网络」核对 MeTerm（开发版为 MeTerm Dev）。若已开启，可在其他会话结束后关闭再开启，然后重试。'
+    : 'Check your network and VPN. If only this app cannot reach the LAN, check MeTerm (MeTerm Dev for development builds) in System Settings → Privacy & Security → Local Network. If already enabled, let other sessions finish before toggling it off and on, then retry.';
+}
+
 export function failureReason(error: string, zh: boolean): string {
-  if (/ssh_network_(unreachable|denied)|no route to host|network is unreachable|tcp connect .*?(permission denied|operation not permitted)/i.test(error)) {
+  if (networkFailure.test(error)) {
     const denied = /denied|not permitted/i.test(error);
-    const reason = denied ? (zh ? '网络访问被拒绝。' : 'Network access denied. ') : (zh ? '无法到达主机。' : 'Host unreachable. ');
-    const mac = typeof navigator !== 'undefined' && /Macintosh|Mac OS/i.test(navigator.userAgent);
-    return reason + (mac
-      ? (zh ? '检查网络和 VPN。连接局域网设备时，请在「系统设置 → 隐私与安全性 → 本地网络」核对 MeTerm 权限。' : 'Check your network and VPN. For LAN devices, check MeTerm in System Settings → Privacy & Security → Local Network.')
-      : (zh ? '请检查网络、VPN 和防火墙设置。' : 'Check the network, VPN and firewall.'));
+    return denied ? (zh ? '网络访问被拒绝。' : 'Network access denied.') : (zh ? '无法到达主机。' : 'Host unreachable.');
   }
   if (/ssh_handshake_failed|SSH connect:/i.test(error)) return zh ? 'SSH 握手失败，请确认端口运行的是 SSH 服务。' : 'Handshake failed. Verify the port runs SSH.';
   if (/ssh_channel_failed/i.test(error)) return zh ? '登录后无法打开终端，请检查服务器的会话限制和 Shell 设置。' : 'Cannot open a terminal. Check session limits and shell settings.';
@@ -25,6 +32,10 @@ export function failureReason(error: string, zh: boolean): string {
   return zh ? '无法建立 SSH 连接。' : 'Could not establish the SSH connection.';
 }
 
+export function failureMessage(error: string, zh: boolean): string {
+  return [failureReason(error, zh), networkRecoveryHint(error, zh)].filter(Boolean).join(zh ? '' : ' ');
+}
+
 // Failed tabs retain plain endpoint metadata, never the submitted credentials.
 export function failedTarget(c: SSHConnectionConfig): SSHConnectionConfig {
   const { name, host, port, username, authMethod, serverConnectionId, proxyType, proxyHost,
@@ -36,6 +47,7 @@ export function failedTarget(c: SSHConnectionConfig): SSHConnectionConfig {
 export interface Failure {
   target: SSHConnectionConfig;
   reason: string;
+  recoveryHint?: string;
   details: string;
 }
 export const connecting = new WeakMap<Tab, SSHConnectionConfig>();

@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import { homeDir, join as joinPath } from '@tauri-apps/api/path';
 import { t, getLanguage } from './i18n';
-import { failureReason } from './ssh-failure';
+import { failureMessage } from './ssh-failure';
 import { supportsConnectionWorkflow } from './app-state';
 import { escapeHtml } from './status-bar';
 import { loadGroupOrder, sshKey, setConnectionGroup, removeConnectionGroup, getConnectionGroup } from './connection-groups';
@@ -1241,7 +1241,7 @@ function createConnectionForm(
           if (!current()) return;
           if (!result.ok) {
             const raw = result.error || 'Unknown error';
-            const message = /^(ssh_|credential_)/.test(raw) ? failureReason(raw, getLanguage() === 'zh') : raw;
+            const message = /^(ssh_|credential_)/.test(raw) ? failureMessage(raw, getLanguage() === 'zh') : raw;
             showStatus(`${t('sshTestFailed')}: ${message}`, 'error');
             return;
           }

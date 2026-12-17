@@ -4,7 +4,7 @@ import { icon as uiIcon } from './icons';
  * Extracted from main.ts. Uses callback injection for main-loop functions to avoid circular deps.
  */
 import { t, getLanguage } from './i18n';
-import { failureReason } from './ssh-failure';
+import { failureMessage } from './ssh-failure';
 import { escapeHtml, StatusBar } from './status-bar';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
@@ -202,7 +202,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
       if (!current()) return;
       btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-      errorEl.textContent = failureReason(String(err), getLanguage() === 'zh');
+      errorEl.textContent = failureMessage(String(err), getLanguage() === 'zh');
       if (focused()) StatusBar.setConnection('disconnected', `${config.username}@${config.host}`);
     } finally {
       btn.ariaBusy = 'false';

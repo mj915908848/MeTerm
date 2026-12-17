@@ -244,3 +244,34 @@ test('password retries persist only the authenticated attempt and never prompt f
     assert.deepEqual(events, ['connect saved']);
   }
 });
+
+test('macOS LAN guidance stays local and never labels an authentication error as a permission issue', t => {
+  t.mock.getter(navigator, 'userAgent', () => 'Macintosh; Intel Mac OS X');
+  const raw = 'Error: ssh_network_unreachable';
+  const reason = failure.failureReason(raw, true);
+  const recoveryHint = failure.networkRecoveryHint(raw, true);
+  assert.match(recoveryHint, /本地网络.*MeTerm Dev.*其他会话结束后/);
+  assert.match(failure.failureMessage('ssh_network_denied', false), /Local Network/);
+  assert.equal(failure.networkRecoveryHint('Permission denied (publickey)', true), '');
+  const tab: any = { id: 'lost' };
+  failure.failures.set(tab, { target: config, reason, recoveryHint, details: raw });
+  const panel = new El();
+  const mod = load('ssh-failure-panel', {
+    './i18n': { getLanguage: () => 'zh', t: (key: string) => key },
+    './ssh-failure': failure,
+    './status-bar': { StatusBar: { setError: text => assert.equal(text, '无法到达主机。') } },
+  });
+  mod.renderSSHFailure(tab, panel);
+  const card = panel.children[0].children[0];
+  assert.equal(card.children[4].textContent, recoveryHint);
+  const preview = card.children[5].children[1].textContent;
+  assert.ok(preview.includes(reason));
+  assert.doesNotMatch(preview, /MeTerm Dev|本地网络/);
+});
+
+test('Windows network failures keep platform-specific guidance', t => {
+  t.mock.getter(navigator, 'userAgent', () => 'Windows NT 10.0');
+  const message = failure.failureMessage('ssh_network_unreachable', false);
+  assert.match(message, /firewall/);
+  assert.doesNotMatch(message, /MeTerm Dev|Local Network/);
+});

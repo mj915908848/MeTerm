@@ -1,4 +1,4 @@
-import { failureReason } from '../src/ssh-failure.ts';
+import { failureMessage } from '../src/ssh-failure.ts';
 import * as symbols from '../src/icons.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +45,7 @@ function setup(t, platform = 'mac', failure = '') {
     './tabs': { TabManager: { findTabBySessionId: () => ({id:'tab'}), getActiveSessionId: () => null } },
     './drawer': { DrawerManager: {notifyDisconnect() {}} },
     './i18n': { t: key => key, getLanguage: () => 'zh' },
-    './ssh-failure': { failureReason },
+    './ssh-failure': { failureMessage },
     './ssh-saved-session': { createSSHSessionForConfig: async config => { attempts.push(config.host); if (failure) throw new Error(failure); return 'new'; } },
     './session-manager': {
       attachRemoteSession: (_tab, _old, id) => { attached.push(id); return false; },

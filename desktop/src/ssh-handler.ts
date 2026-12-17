@@ -6,7 +6,7 @@
 
 import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
 import { TabManager, type Tab } from './tabs';
-import { failedTarget, failures, failureReason, connecting } from './ssh-failure';
+import { failedTarget, failures, failureReason, networkRecoveryHint, connecting } from './ssh-failure';
 import { redactEvidence } from './ai-diagnosis';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
@@ -133,6 +133,7 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
       }
       failures.set(failed, {
         target: failedTarget(config), reason: failureReason(errStr, settings.language === 'zh'),
+        recoveryHint: networkRecoveryHint(errStr, settings.language === 'zh'),
         details: redactEvidence(details).slice(0, 2400),
       });
       failed.status = 'disconnected';

@@ -77,7 +77,13 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
   const error = document.createElement('pre');
   error.textContent = failure.details;
   details.append(summary, error);
-  card.append(title, address, reason, actions, diagnosis, details);
+  card.append(title, address, reason, actions);
+  if (failure.recoveryHint) {
+    const hint = document.createElement('p');
+    hint.textContent = failure.recoveryHint;
+    card.append(hint);
+  }
+  card.append(diagnosis, details);
   root.append(card);
   panel.append(root);
   StatusBar.setError(failure.reason);
