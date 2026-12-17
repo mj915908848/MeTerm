@@ -886,22 +886,26 @@ class TerminalRegistryClass {
       change();
     } finally {
       this.changingTool = false;
-      this.resizeAll(true);
+      this.resizeAll();
     }
   }
 
-  resizeAll(toolLayout = false): void {
+  resizeAll(): void {
     if (this.changingTool) return;
     this.terminals.forEach((mt) => {
       if (mt.container.classList.contains('active') && !mt.ended) {
         const { cols, rows } = mt.terminal;
         this.debouncedFitAndSignal(mt);
-        if (toolLayout && isMacPlatform && (cols !== mt.terminal.cols || rows !== mt.terminal.rows)) {
+        if (isMacPlatform && (cols !== mt.terminal.cols || rows !== mt.terminal.rows)) {
           // FitAddon clears the canvas synchronously but refresh() draws next
           // frame. Populate the resized backing store before WebKit composites
           // it. Keep the queued public refresh as fallback on other xterm versions.
           const renderer = (mt.terminal as any)._core?._renderService;
-          if (!renderer?._isPaused) renderer?._renderRows?.(0, mt.terminal.rows - 1);
+          try {
+            if (!renderer?._isPaused) renderer?._renderRows?.(0, mt.terminal.rows - 1);
+          } catch {
+            // A renderer being replaced must not interrupt fitting the other panes.
+          }
         }
       }
     });

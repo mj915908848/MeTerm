@@ -170,6 +170,16 @@ test('tool layout fits only the final grid and repaints changed dimensions befor
   }
   assert.deepEqual(fits, [86, 99, 131]);
   assert.deepEqual(paints, [[0, 23], [0, 23]]);
+
+  // Closing the inspector from its header bypasses the tool rail.
+  width = 86;
+  registry.resizeAll();
+  registry.resizeAll();
+  assert.deepEqual(paints, [[0, 23], [0, 23], [0, 23]]);
+  terminal._core._renderService._renderRows = () => { throw new Error('renderer disposed'); };
+  width = 99;
+  assert.doesNotThrow(() => registry.resizeAll());
+  assert.equal(terminal.cols, 99);
 });
 
 test('search and rail share one layout transaction and ignore commands for the previous pane', () => {

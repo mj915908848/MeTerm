@@ -296,12 +296,13 @@ class SplitPaneManagerClass {
       // Store the new ratio on the handle for later retrieval
       handle.dataset.currentRatio = String(newRatio);
       // NOTE: Terminal resize is suppressed during drag (body.split-resizing)
-      // to prevent scroll position instability from rapid reflow. Only resize on mouseup.
+      // to prevent scroll position instability from rapid reflow. Fit once when the drag ends.
     };
 
-    const onMouseUp = () => {
+    const finishDrag = () => {
       document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
+      document.removeEventListener('mouseup', finishDrag);
+      window.removeEventListener('blur', finishDrag);
       document.body.classList.remove('split-resizing');
       handle.classList.remove('split-resize-active');
 
@@ -316,6 +317,7 @@ class SplitPaneManagerClass {
     };
 
     handle.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
       e.preventDefault();
       startPos = node.direction === 'horizontal' ? e.clientX : e.clientY;
       startRatio = Number.parseFloat(handle.dataset.currentRatio || String(node.ratio));
@@ -329,7 +331,9 @@ class SplitPaneManagerClass {
       document.body.classList.add('split-resizing');
       handle.classList.add('split-resize-active');
       document.addEventListener('mousemove', onMouseMove);
-      document.addEventListener('mouseup', onMouseUp);
+      document.addEventListener('mouseup', finishDrag);
+      // Switching apps can swallow mouseup and leave every terminal resize blocked.
+      window.addEventListener('blur', finishDrag);
     });
 
     // Store initial ratio

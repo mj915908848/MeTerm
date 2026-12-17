@@ -5,14 +5,21 @@ import ts from 'typescript';
 
 // Run the real tab manager and split tree with no webview or live PTYs.
 function fixture() {
+  const window = new EventTarget();
+  const classes = () => {
+    const names = new Set<string>();
+    return { add: names.add.bind(names), remove: names.delete.bind(names), contains: names.has.bind(names) };
+  };
+  const document = Object.assign(new EventTarget(), { body: { classList: classes() } });
+  let fits = 0;
   const imports: Record<string, unknown> = {
-    './terminal': { TerminalRegistry: { get: (id: string) => ({ title: id, transport: { connected: true } }) } },
+    './terminal': { TerminalRegistry: { resizeAll: () => fits++, get: (id: string) => ({ title: id, transport: { connected: true } }) } },
   };
   for (const file of ['split-pane', 'tabs']) {
     const source = readFileSync(new URL('../src/' + file + '.ts', import.meta.url), 'utf8');
     const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
     const api = {};
-    new Function('exports', 'require', js)(api, (name: string) => imports[name]);
+    new Function('exports', 'require', 'window', 'document', js)(api, (name: string) => imports[name], window, document);
     imports['./' + file] = api;
   }
   const { TabManager: manager } = imports['./tabs'] as typeof import('../src/tabs');
@@ -25,7 +32,8 @@ function fixture() {
   });
   manager.activate(tabs[1].id);
   manager.setSessionRelease(() => assert.fail('Layout must not close a session'));
-  return { manager, first: tabs[0], second: tabs[1] };
+  const { SplitPaneManager } = imports['./split-pane'] as typeof import('../src/split-pane');
+  return { manager, first: tabs[0], second: tabs[1], window, document, classes, SplitPaneManager, fits: () => fits };
 }
 
 test('joining tabs, swapping and extracting preserve the active session and callback routing', () => {
@@ -65,3 +73,32 @@ test('reject stale, pending and nested joins without losing tabs', () => {
   assert.equal(manager.joinTabs(first, second, 'vertical'), false);
   assert.equal(manager.tabs.length, 2);
 });
+
+for (const finish of ['blur', 'mouseup']) {
+  test(`split drag on ${finish} releases terminal resize and commits the last ratio once`, () => {
+    const { document, window, classes, SplitPaneManager, fits } = fixture();
+    const handle = Object.assign(new EventTarget(), {
+      dataset: {}, classList: classes(), nextElementSibling: { style: {} },
+      parentElement: { getBoundingClientRect: () => ({ width: 500 }) },
+    });
+    const first = { style: { flexBasis: '' } };
+    const ratios: unknown[] = [];
+    document.addEventListener('split-ratio-changed', e => ratios.push((e as CustomEvent).detail));
+    (SplitPaneManager as any).attachResizeHandler(handle, { id: 'branch', direction: 'horizontal', ratio: 0.5 }, handle.parentElement, first);
+    const down = (button: number) => handle.dispatchEvent(Object.assign(new Event('mousedown'), { button, clientX: 250 }));
+    down(0);
+    assert.ok(document.body.classList.contains('split-resizing'));
+    document.dispatchEvent(Object.assign(new Event('mousemove'), { clientX: 300 }));
+    (finish === 'blur' ? window : document).dispatchEvent(new Event(finish));
+    assert.equal(document.body.classList.contains('split-resizing'), false);
+    assert.equal(handle.classList.contains('split-resize-active'), false);
+    document.dispatchEvent(Object.assign(new Event('mousemove'), { clientX: 400 }));
+    document.dispatchEvent(new Event('mouseup'));
+    window.dispatchEvent(new Event('blur'));
+    assert.equal(first.style.flexBasis, '60%');
+    assert.equal(fits(), 1);
+    assert.deepEqual(ratios, [{ branchId: 'branch', ratio: 0.6 }]);
+    down(2);
+    assert.equal(document.body.classList.contains('split-resizing'), false);
+  });
+}
