@@ -64,13 +64,13 @@ export function searchCommands(): Command[] {
       add('cmd:' + snippet.id, 'terminal', '预览命令 · ' + snippet.name, 'Preview snippet · ' + snippet.name, async () => {
         const mt = TerminalRegistry.get(id);
         if (!mt || mt.ended || session() !== id) return;
-        const broadcast = TabManager.getActiveTab()?.broadcastInput;
-        const target = broadcast ? L('当前标签的所有窗格', 'all panes in this tab') : L('当前窗格', 'the current pane');
+        const tab = TabManager.getActiveTab();
+        const target = L('当前标签页', 'the current tab');
         const verb = snippet.run ? L('执行', 'Run in ') : L('插入', 'Insert into ');
         const prompt = L('确认在' + target + verb + '？', verb + target + '?');
         if (!await confirm(prompt + '\n\n' + snippet.command, { title: snippet.name, kind: 'warning' })) return;
         if (session() === id && TerminalRegistry.get(id) === mt && !mt.ended
-          && TabManager.getActiveTab()?.broadcastInput === broadcast) {
+          && TabManager.getActiveTab() === tab) {
           TerminalRegistry.typeIntoSession(id, snippet.command, snippet.run);
         }
       }, '快捷命令 command');

@@ -353,6 +353,17 @@ class AICapsuleManagerClass {
   // ─── Public: toolbar "agent" button entry point ──────────────
   // Toggle the chat side panel for a session (defaults to the active one).
   // Independent of the bottom bar's collapsed state.
+  draftSelection(sessionId: string, selection: string): void {
+    if (!this.isChatSidebarOpen(sessionId)) this.toggleChatSidebar(sessionId);
+    const instance = this.capsules.get(sessionId);
+    const input = instance?.sideInput;
+    if (!instance?.chatOpen || !input) return;
+    const quote = selection.slice(0, 4000).replace(/^/gm, '> ') + (selection.length > 4000 ? '…' : '');
+    input.value += (input.value ? '\n' : '') + quote + '\n';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+  }
+
   toggleChatSidebar(sessionId?: string): void {
     const sid = sessionId ?? this._lastShownSessionId
       ?? (this.capsules.keys().next().value as string | undefined);

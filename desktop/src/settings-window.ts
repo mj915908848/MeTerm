@@ -30,6 +30,7 @@ function resolveThemeAttr(colorScheme: string): string {
 
 function applyTheme(settings: AppSettings): void {
   document.documentElement.dataset.theme = resolveThemeAttr(settings.colorScheme);
+  document.documentElement.dataset.accent = settings.accentColor;
 }
 
 function createCustomTitleBar(): HTMLElement {

@@ -3,7 +3,7 @@ import { liveDashboardPanes } from './connection-navigation';
 import { collectAllConnections, renderStartLists } from './home-dashboard-left';
 import { t } from './i18n';
 import { showToast } from './notify';
-import { decodeWorkspace, targets } from './workspace-model';
+import { decodeWorkspace } from './workspace-model';
 import { restoreWorkspace } from './workspace-sessions';
 import { openWorkspaces, workspacePrefix } from './workspaces';
 
@@ -87,7 +87,7 @@ export function createOverview(scroll: HTMLElement): () => void {
       for (const key of Object.keys(localStorage).filter(k => k.startsWith(workspacePrefix)).sort()) {
         const item = readWorkspace(key);
         if (!item) continue;
-        const detail = item.tabs.length + ' ' + t('wsTabs') + ' · ' + item.tabs.flatMap(targets).length + ' ' + t('wsPanes');
+        const detail = item.tabs.length + ' ' + t('wsTabs');
         const btn = card(item.name, detail, () => void openSaved(key));
         btn.title = t('wsOpen') + ' · ' + btn.title;
         grid.appendChild(btn);
@@ -104,7 +104,7 @@ export function createOverview(scroll: HTMLElement): () => void {
     manage.onclick = openWorkspaces;
     spaces.replaceChildren(grid, manage);
 
-    const labels = zh ? ['已保存连接', '在线窗格', '工作区'] : ['Saved connections', 'Live panes', 'Workspaces'];
+    const labels = zh ? ['已保存连接', '在线会话', '工作区'] : ['Saved connections', 'Live sessions', 'Workspaces'];
     stats.replaceChildren(...[saved.length, panes.length, count].map((value, index) => {
       const stat = document.createElement('span');
       const number = document.createElement('strong');

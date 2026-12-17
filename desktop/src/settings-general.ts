@@ -1,8 +1,9 @@
 import { registerSelect } from './settings-catalog';
-import { AppSettings, ColorScheme, getEffectiveTheme, getThemesForType, loadSettings, type ThemeType } from './themes';
+import { swatches } from './settings-swatches';
+import { AppSettings, AccentColor, ColorScheme, getEffectiveTheme, getThemesForType, loadSettings, type ThemeType } from './themes';
 import { getAvailableLanguages, t, setLanguage } from './i18n';
 import { invoke } from '@tauri-apps/api/core';
-import { FONT_REGISTRY, UI_FONT_EXTRAS, getFontDef, getAvailableCJKFonts } from './fonts';
+import { getFontFamily, FONT_REGISTRY, UI_FONT_EXTRAS, getFontDef, getAvailableCJKFonts } from './fonts';
 import { isMacPlatform } from './app-state';
 import { open } from '@tauri-apps/plugin-dialog';
 import { readTextFile } from '@tauri-apps/plugin-fs';
@@ -57,7 +58,7 @@ export function createGeneralPages(
   const colorSchemeSection = document.createElement('div');
   colorSchemeSection.className = 'settings-section';
   colorSchemeSection.innerHTML = `<label>${t('colorScheme')}</label>`;
-  const colorSchemeSelect = createSettingsSelect([
+  const colorSchemeSelect = swatches('scheme', [
     { value: 'auto', label: t('colorSchemeAuto'), selected: current.colorScheme === 'auto' },
     { value: 'dark', label: t('colorSchemeDark'), selected: current.colorScheme === 'dark' },
     { value: 'darker', label: t('colorSchemeDarker'), selected: current.colorScheme === 'darker' },
@@ -65,6 +66,17 @@ export function createGeneralPages(
     { value: 'light', label: t('colorSchemeLight'), selected: current.colorScheme === 'light' },
   ]);
   colorSchemeSection.appendChild(colorSchemeSelect.el);
+  const accentSection = document.createElement('div');
+  accentSection.className = 'settings-section';
+  const label = document.createElement('label');
+  label.textContent = t('accentLabel');
+  const accents = swatches('accent', [
+    ['mint', t('accentMint')], ['blue', t('accentBlue')], ['violet', t('accentViolet')],
+    ['pink', t('accentPink')], ['orange', t('accentOrange')], ['gold', t('accentGold')],
+  ].map(([value, label]) => ({ value, label, selected: current.accentColor === value })));
+  accentSection.append(label, accents.el);
+  registerSelect('accentColor', accents);
+  accents.onchange = () => update({ accentColor: accents.value as AccentColor });
 
   // --- Terminal Theme: one per appearance, so switching appearance never
   // overwrites the other choice. ---
@@ -234,8 +246,18 @@ export function createGeneralPages(
       .map((f) => ({ value: f.key, label: f.displayName, selected: f.key === current.fontFamily })),
   );
   fontFamilySection.appendChild(fontFamilySelect.el);
+  const sample = document.createElement('pre');
+  sample.className = 'terminal-font-sample';
+  sample.innerHTML = '<b>ops@web-01</b>:<span>~</span>$ pwd\n/home/ops';
+  const previewFont = () => {
+    sample.style.fontSize = fontSlider.value + 'px';
+    sample.style.fontFamily = getFontFamily(fontFamilySelect.value, current.enableNerdFont);
+  };
+  fontSlider.addEventListener('input', previewFont);
+  previewFont();
   registerSelect('fontFamily', fontFamilySelect);
   fontFamilySelect.onchange = () => {
+    previewFont();
     current.fontFamily = fontFamilySelect.value;
     updateFontToggles();
     update({ fontFamily: fontFamilySelect.value });
@@ -625,12 +647,12 @@ export function createGeneralPages(
   return [
     page('appearance', t('settingsPageAppearance'), SETTINGS_ICONS.appearance, [
       createGroup(t('settingsGroupGeneral'), [langSection]),
-      createGroup(t('settingsGroupTheme'), [colorSchemeSection, darkThemeSection, lightThemeSection, uiFontSection]),
+      createGroup(t('settingsGroupTheme'), [colorSchemeSection, accentSection, darkThemeSection, lightThemeSection, uiFontSection]),
       createGroup(t('settingsGroupBackground'), [opacitySection, vibrancySection, bgImageSection, bgStrengthSection, aiBarOpacitySection]),
     ]),
     page('terminal', t('settingsPageTerminal'), SETTINGS_ICONS.terminal, [
       createGroup(t('settingsGroupFont'), [
-        fontSection, fontFamilySection, cjkFontSection, fontWeightSection,
+        fontSection, fontFamilySection, sample, cjkFontSection, fontWeightSection,
         check(fontOptsGroup, 'nerd-font-toggle', fontFeatureHint), check(fontOptsGroup, 'ligatures-toggle', fontFeatureHint),
         check(fontOptsGroup, 'sharpness-toggle', t('fontSharpnessHint')),
       ]),

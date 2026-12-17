@@ -62,6 +62,7 @@ export function resolveThemeAttr(colorScheme: string): string {
 export function applyColorScheme(s: AppSettings): void {
   Object.assign(s, loadSettings());
   document.documentElement.dataset.theme = resolveThemeAttr(s.colorScheme);
+  document.documentElement.dataset.accent = s.accentColor;
 
   const effectiveTheme = getEffectiveTheme(s);
   if (effectiveTheme !== s.theme) {

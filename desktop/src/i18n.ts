@@ -148,13 +148,24 @@ export interface Translations {
   shortcutClearTerminal: string;
   shortcutClearInput: string;
   shortcutOpenSettings: string;
-  shortcutSplitHorizontal: string;
-  shortcutSplitVertical: string;
-  shortcutNavigatePanes: string;
   shortcutSwitchToTab: string;
   shortcutNextTab: string;
   shortcutPrevTab: string;
   colorScheme: string;
+  openAnotherSession: string;
+  accentLabel: string;
+  accentMint: string;
+  accentBlue: string;
+  accentViolet: string;
+  accentPink: string;
+  accentOrange: string;
+  accentGold: string;
+  connectionLibrary: string;
+  selectionCopy: string;
+  selectionAskAI: string;
+  railFiles: string;
+  railStats: string;
+  railNotes: string;
   colorSchemeAuto: string;
   colorSchemeDark: string;
   colorSchemeDarker: string;
@@ -475,9 +486,6 @@ export interface Translations {
   tabMenuCloseAll: string;
   tabMenuCopyTitle: string;
   tabMenuCloneTab: string;
-  splitHorizontal: string;
-  splitVertical: string;
-  closePane: string;
   masterRequestTitle: string;
   masterRequestMessage: string;
   masterRequestApprove: string;
@@ -820,18 +828,12 @@ export interface Translations {
   terminalSearchCountMany: string;
   contextMenuFind: string;
   contextMenuSnippets: string;
-  broadcastInput: string;
-  broadcastInputBadge: string;
   settingsGroupSnippets: string;
   snippetPaletteSearch: string;
   snippetPaletteHint: string;
   snippetPaletteHintMac: string;
   wsTitle: string;
   wsFromHosts: string;
-  wsLayout: string;
-  wsSeparate: string;
-  wsPairs: string;
-  wsGrid: string;
   wsOpenNow: string;
   wsSaveLayout: string;
   wsHostsHint: string;
@@ -849,7 +851,6 @@ export interface Translations {
   wsDirectory: string;
   wsEmpty: string;
   wsTabs: string;
-  wsPanes: string;
   wsNotReady: string;
   wsMissing: string;
   wsInvalid: string;
@@ -1026,13 +1027,24 @@ const translations: Record<Language, Translations> = {
     shortcutClearTerminal: 'Clear Terminal',
     shortcutClearInput: 'Clear Input Line',
     shortcutOpenSettings: 'Open Settings',
-    shortcutSplitHorizontal: 'Split Horizontal',
-    shortcutSplitVertical: 'Split Vertical',
-    shortcutNavigatePanes: 'Navigate Between Panes',
     shortcutSwitchToTab: 'Switch to Tab 1–8 / Last',
     shortcutNextTab: 'Next Tab',
     shortcutPrevTab: 'Previous Tab',
     colorScheme: 'Appearance',
+    openAnotherSession: 'Open another session',
+    accentLabel: 'Accent color',
+    accentMint: 'Mint',
+    accentBlue: 'Blue',
+    accentViolet: 'Violet',
+    accentPink: 'Pink',
+    accentOrange: 'Orange',
+    accentGold: 'Gold',
+    connectionLibrary: 'Connections',
+    selectionCopy: 'Copy',
+    selectionAskAI: 'Ask AI',
+    railFiles: 'Files',
+    railStats: 'Stats',
+    railNotes: 'Notes',
     colorSchemeAuto: 'Auto (System)',
     colorSchemeDark: 'Dark',
     colorSchemeDarker: 'Midnight',
@@ -1362,10 +1374,7 @@ const translations: Record<Language, Translations> = {
     tabMenuCloseRight: 'Close Tabs to the Right',
     tabMenuCloseAll: 'Close All Tabs',
     tabMenuCopyTitle: 'Copy Tab Title',
-    tabMenuCloneTab: 'Clone Tab',
-    splitHorizontal: 'Split Horizontal',
-    splitVertical: 'Split Vertical',
-    closePane: 'Close Pane',
+    tabMenuCloneTab: 'Duplicate session in new tab',
     masterRequestTitle: 'Control Request',
     masterRequestMessage: 'Another window wants to take control of this terminal.',
     masterRequestApprove: 'Approve',
@@ -1592,7 +1601,7 @@ const translations: Record<Language, Translations> = {
     jsSaveAndConnect: 'Save & Connect',
     globalSearch: 'Search hosts, workspaces, settings and commands',
     homeSearchPlaceholder: 'Search connections, commands or docs',
-    homeGroupUngrouped: 'Recent',
+    homeGroupUngrouped: 'Ungrouped',
     homeGroupNew: 'New Group',
     homeGroupRename: 'Rename',
     homeGroupDelete: 'Delete Group',
@@ -1706,25 +1715,19 @@ const translations: Record<Language, Translations> = {
     terminalSearchCountMany: '{total}+ matches',
     contextMenuFind: 'Find…',
     contextMenuSnippets: 'Snippets…',
-    broadcastInput: 'Send Input to All Panes',
-    broadcastInputBadge: 'Broadcast',
     settingsGroupSnippets: 'Snippets',
     snippetPaletteSearch: 'Search snippets',
     snippetPaletteHint: 'Enter send · Alt+Enter insert without running · Esc close',
     snippetPaletteHintMac: 'Enter send · ⌥Enter insert without running · Esc close',
     wsTitle: 'Workspaces',
     wsFromHosts: 'SSH workspace',
-    wsLayout: 'Layout',
-    wsSeparate: 'Separate tabs',
-    wsPairs: 'Side by side · 2 per tab',
-    wsGrid: 'Grid · 4 per tab',
     wsOpenNow: 'Open now',
     wsSaveLayout: 'Save workspace',
-    wsHostsHint: 'Open new sessions now or save this layout for later. Existing tabs stay open.',
+    wsHostsHint: 'Open each host in a new tab or save the workspace for later.',
     wsSshOnly: 'Select only SSH connections (up to 64).',
     wsClose: 'Close',
     wsName: 'Workspace name',
-    wsHint: 'Save tabs and split layouts in this window. Opening a workspace adds new tabs and keeps existing sessions.',
+    wsHint: 'Save the tabs in this window. Opening a workspace adds new tabs and keeps existing sessions.',
     wsSave: 'Save current window',
     wsOpen: 'Open',
     wsSaved: 'Saved',
@@ -1735,7 +1738,6 @@ const translations: Record<Language, Translations> = {
     wsDirectory: 'Restore SSH directories with cd (requires Shell Hook and Bash or Zsh)',
     wsEmpty: 'No saved workspaces yet.',
     wsTabs: 'tabs',
-    wsPanes: 'panes',
     wsNotReady: 'Wait for pending sessions or close ended tabs first.',
     wsMissing: 'Connection or asset missing or changed',
     wsInvalid: 'Invalid workspace or too many panes (maximum 64).',
@@ -1750,8 +1752,8 @@ const translations: Record<Language, Translations> = {
     snippetRunOnSend: 'Run (press Enter)',
     snippetCancel: 'Cancel',
     snippetSave: 'Save',
-    snippetSettingsHint: 'Send with Ctrl+Shift+S or the terminal right-click menu. With broadcast on, a snippet goes to every pane of the tab.',
-    snippetSettingsHintMac: 'Send with ⌘⇧S or the terminal right-click menu. With broadcast on, a snippet goes to every pane of the tab.',
+    snippetSettingsHint: 'Send with Ctrl+Shift+S or the terminal right-click menu.',
+    snippetSettingsHintMac: 'Send with ⌘⇧S or the terminal right-click menu.',
     snippetMoveUp: 'Move up',
     snippetEdit: 'Edit',
     snippetDelete: 'Delete',
@@ -1910,16 +1912,27 @@ const translations: Record<Language, Translations> = {
     shortcutClearTerminal: '清屏',
     shortcutClearInput: '清空当前输入',
     shortcutOpenSettings: '打开设置',
-    shortcutSplitHorizontal: '水平分屏',
-    shortcutSplitVertical: '垂直分屏',
-    shortcutNavigatePanes: '在面板间导航',
     shortcutSwitchToTab: '切换到第 1–8 / 最后一个标签',
     shortcutNextTab: '下一个标签',
     shortcutPrevTab: '上一个标签',
     colorScheme: '外观模式',
+    openAnotherSession: '新开当前连接',
+    accentLabel: '强调色',
+    accentMint: '薄荷绿',
+    accentBlue: '蓝色',
+    accentViolet: '紫色',
+    accentPink: '粉色',
+    accentOrange: '橙色',
+    accentGold: '金色',
+    connectionLibrary: '连接',
+    selectionCopy: '复制',
+    selectionAskAI: '询问 AI',
+    railFiles: '文件',
+    railStats: '监控',
+    railNotes: '备忘',
     colorSchemeAuto: '自动（跟随系统）',
     colorSchemeDark: '深色',
-    colorSchemeDarker: '纯黑',
+    colorSchemeDarker: '午夜黑',
     colorSchemeNavy: '深海蓝',
     colorSchemeLight: '浅色',
     rememberWindowSize: '记住窗口位置和大小',
@@ -2246,10 +2259,7 @@ const translations: Record<Language, Translations> = {
     tabMenuCloseRight: '关闭右侧标签',
     tabMenuCloseAll: '关闭所有标签',
     tabMenuCopyTitle: '复制标签标题',
-    tabMenuCloneTab: '克隆标签',
-    splitHorizontal: '水平分屏',
-    splitVertical: '垂直分屏',
-    closePane: '关闭面板',
+    tabMenuCloneTab: '在新标签中重新连接',
     masterRequestTitle: '控制权申请',
     masterRequestMessage: '另一个窗口请求控制此终端。',
     masterRequestApprove: '同意',
@@ -2476,7 +2486,7 @@ const translations: Record<Language, Translations> = {
     jsSaveAndConnect: '保存并连接',
     globalSearch: '搜索主机、工作区、设置和命令',
     homeSearchPlaceholder: '搜索连接、指令或文档',
-    homeGroupUngrouped: '最近',
+    homeGroupUngrouped: '未分组',
     homeGroupNew: '新建分组',
     homeGroupRename: '重命名',
     homeGroupDelete: '删除分组',
@@ -2590,25 +2600,19 @@ const translations: Record<Language, Translations> = {
     terminalSearchCountMany: '{total}+ 处',
     contextMenuFind: '查找…',
     contextMenuSnippets: '命令片段…',
-    broadcastInput: '同步输入到所有窗格',
-    broadcastInputBadge: '同步输入',
     settingsGroupSnippets: '命令片段',
     snippetPaletteSearch: '搜索命令片段',
     snippetPaletteHint: 'Enter 发送 · Alt+Enter 只插入不执行 · Esc 关闭',
     snippetPaletteHintMac: 'Enter 发送 · ⌥Enter 只插入不执行 · Esc 关闭',
     wsTitle: '工作区',
     wsFromHosts: 'SSH 工作区',
-    wsLayout: '布局',
-    wsSeparate: '独立标签',
-    wsPairs: '左右分屏 · 每页 2 台',
-    wsGrid: '网格分屏 · 每页 4 台',
     wsOpenNow: '立即打开',
     wsSaveLayout: '保存工作区',
-    wsHostsHint: '可直接新建会话，也可命名保存布局，已有标签会保留。',
+    wsHostsHint: '每台主机在独立标签中打开。也可保存为工作区，稍后打开。',
     wsSshOnly: '请仅选择 SSH 连接，最多 64 台。',
     wsClose: '关闭',
     wsName: '工作区名称',
-    wsHint: '保存当前窗口的标签和分屏布局。打开工作区会新建标签，保留已有会话。',
+    wsHint: '保存当前窗口的标签顺序。打开工作区会新建标签，保留已有会话。',
     wsSave: '保存当前窗口',
     wsOpen: '打开',
     wsSaved: '已保存',
@@ -2619,7 +2623,6 @@ const translations: Record<Language, Translations> = {
     wsDirectory: '用 cd 恢复 SSH 目录（需开启 Shell Hook，支持 Bash 和 Zsh）',
     wsEmpty: '还没有保存的工作区。',
     wsTabs: '个标签',
-    wsPanes: '个窗格',
     wsNotReady: '请等待连接完成，或先关闭已结束的会话。',
     wsMissing: '连接、资产或账号不存在或已变更',
     wsInvalid: '工作区数据无效或窗格过多（最多 64 个）。',
@@ -2634,8 +2637,8 @@ const translations: Record<Language, Translations> = {
     snippetRunOnSend: '发送后直接执行',
     snippetCancel: '取消',
     snippetSave: '保存',
-    snippetSettingsHint: '用 Ctrl+Shift+S 或终端右键菜单发送。开启同步输入时，会发到当前标签的所有窗格。',
-    snippetSettingsHintMac: '用 ⌘⇧S 或终端右键菜单发送。开启同步输入时，会发到当前标签的所有窗格。',
+    snippetSettingsHint: '用 Ctrl+Shift+S 或终端右键菜单发送。',
+    snippetSettingsHintMac: '用 ⌘⇧S 或终端右键菜单发送。',
     snippetMoveUp: '上移',
     snippetEdit: '编辑',
     snippetDelete: '删除',

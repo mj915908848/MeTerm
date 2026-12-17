@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+
+test('file rail toggles use one layout item and leave toolbar refresh to the rail', () => {
+  const frames: (() => void)[] = [];
+  const mounted: unknown[] = [];
+  const main = {
+    querySelector: () => null,
+    insertBefore(el: any) { mounted.push(el); el.parentElement = main; },
+  };
+  let resizes = 0;
+  const deps: Record<string, unknown> = {
+    './themes': { loadSettings: () => ({ fileManagerMode: 'sidebar' }) },
+    './terminal': { TerminalRegistry: { resizeAll: () => resizes++ } },
+    './tabs': { TabManager: { getActiveSessionId: () => 'ssh' } },
+    './server-info-panel': { ServerInfoPanel: { isOpen: () => false } },
+  };
+  function load(name: string) {
+    const js = ts.transpile(readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8'),
+      { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+    const api: any = {};
+    new Function('exports', 'require', 'window', 'document', 'requestAnimationFrame', js)(
+      api, (id: string) => deps[id], { addEventListener() {} }, { getElementById: () => main },
+      (fn: () => void) => frames.push(fn),
+    );
+    return api;
+  }
+  const sidebar = load('file-sidebar');
+  deps['./file-sidebar'] = sidebar;
+  const { toggleFileManager } = load('file-manager-toggle');
+  const element = { style: { display: 'none' }, classList: new Set<string>() };
+  const classes = element.classList;
+  const panel = { ...element, classList: { add: classes.add.bind(classes), remove: classes.delete.bind(classes) } };
+  sidebar.SidebarManager.sidebars.set('ssh', { element: panel, rootLoaded: true, isOpen: false });
+  toggleFileManager('ssh', 'rail');
+  assert.deepEqual(mounted, [panel]);
+  assert.ok(classes.has('open'));
+  toggleFileManager('ssh', 'rail');
+  assert.equal(panel.style.display, 'none');
+  assert.equal(resizes, 2);
+  sidebar.SidebarManager.show('ssh');
+  assert.ok(classes.has('open'));
+  sidebar.SidebarManager.hideAll();
+  assert.equal(frames.length, 0);
+  toggleFileManager('ssh');
+  assert.equal(frames.length, 1, 'external toggles still request a toolbar refresh');
+});

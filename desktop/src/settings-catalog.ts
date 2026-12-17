@@ -11,6 +11,7 @@ interface Definition {
 }
 export const preferences = {
   colorScheme: { common: true, keywords: 'theme dark light 深色 浅色 外观 主题' },
+  accentColor: { keywords: 'accent 强调色' },
   terminalThemeDark: { keywords: 'palette 配色' },
   terminalThemeLight: { keywords: 'palette 配色' },
   uiFontFamily: {},

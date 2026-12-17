@@ -40,6 +40,7 @@ export interface TerminalTheme {
   brightWhite: string;
 }
 
+export type AccentColor = 'mint' | 'blue' | 'violet' | 'pink' | 'orange' | 'gold';
 export type ColorScheme = 'auto' | 'dark' | 'darker' | 'navy' | 'light';
 
 export const THEMES: Record<string, TerminalTheme> = {
@@ -264,6 +265,7 @@ export interface AppSettings {
   terminalThemeDark: string;
   /** Terminal theme used while the appearance is light. */
   terminalThemeLight: string;
+  accentColor: AccentColor;
   colorScheme: ColorScheme;
   opacity: number;
   fontSize: number;
@@ -426,11 +428,12 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'default',
   terminalThemeDark: 'default',
   terminalThemeLight: 'defaultLight',
-  colorScheme: 'darker', // 默认纯黑主题（terminal/canvas 0,0,0）
+  accentColor: 'mint',
+  colorScheme: 'darker',
   opacity: 92,
   fontSize: 14,
   fontFamily: 'jetbrains-mono',
-  uiFontFamily: 'ui-mono',
+  uiFontFamily: 'ui-sans',
   enableNerdFont: false,
   enableLigatures: false,
   fontWeight: 400,
@@ -501,7 +504,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   aiEnterSendsToAgent: false,
   cjkFontFamily: '',
   fileManagerMode: typeof navigator !== 'undefined' && /windows|macintosh|mac os/i.test(navigator.userAgent) ? 'sidebar' : 'drawer',
-  sidebarWidth: 240,
+  sidebarWidth: 360,
   fileOpenPreference: 'builtin',
   terminalScrollback: 5000,
   terminalCursorStyle: 'block',

@@ -643,7 +643,6 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     const isMac = navigator.userAgent.includes('Mac');
     const mod = isMac ? '⌘' : 'Ctrl+';
     const shift = isMac ? '⇧' : 'Shift+';
-    const alt = isMac ? '⌥' : 'Alt+';
     const del = isMac ? '⌫' : 'Backspace';
     const sep = isMac ? '：' : ': ';
     const body = [
@@ -652,9 +651,6 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
       `${mod}K${sep}${t('shortcutClearTerminal')}`,
       `${mod}${del}${sep}${t('shortcutClearInput')}`,
       `${mod},${sep}${t('shortcutOpenSettings')}`,
-      `${mod}D${sep}${t('shortcutSplitHorizontal')}`,
-      `${mod}${shift}D${sep}${t('shortcutSplitVertical')}`,
-      `${mod}${alt}←→↑↓${sep}${t('shortcutNavigatePanes')}`,
       `${mod}1-8 / 9${sep}${t('shortcutSwitchToTab')}`,
       `Ctrl+Tab${sep}${t('shortcutNextTab')}`,
       `Ctrl+${shift}Tab${sep}${t('shortcutPrevTab')}`,

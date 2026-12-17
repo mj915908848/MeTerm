@@ -24,16 +24,17 @@ const raw = (tab: unknown) => JSON.stringify({ version: 1, name: 'dev', active: 
 let sequence = 0;
 const next = () => String(++sequence);
 
-test('layout preserves nested splits and focus without old IDs or broadcast state', async () => {
+test('legacy splits become independent tabs in tree order, with saved focus and no old IDs', () => {
   const data = raw(layout());
   assert.doesNotMatch(data, /old-|sessionId|broadcastInput/);
   const saved = decodeWorkspace(data)!;
-  const tab = await prepareTab(saved.tabs[0], next, async () => next(), () => {}, () => assert.fail());
-  assert.equal(tab.broadcastInput, undefined);
-  assert.equal(tab.paneNumbers.get(tab.focusedPaneId), 2);
-  assert.equal(tab.paneCounterNext, 4);
-  const panes = targets(saved.tabs[0]);
-  assert.deepEqual(captureLayout(tab.splitRoot, tab.focusedPaneId, () => panes.shift()!), saved.tabs[0]);
+  assert.deepEqual(saved.tabs.flatMap(targets), targets(layout()));
+  assert.ok(saved.tabs.every(tab => tab.type === 'leaf' && tab.focused));
+  assert.equal(saved.active, 1);
+  const multiple = decodeWorkspace(JSON.stringify({ ...saved, tabs: [layout(), layout()], active: 1 }))!;
+  assert.equal(multiple.active, 4);
+  assert.equal(multiple.tabs.length, 6);
+  assert.deepEqual(decodeWorkspace(JSON.stringify(multiple)), multiple);
 });
 
 test('invalid or oversized data cannot trigger restore', () => {
@@ -84,34 +85,23 @@ const hosts = Array.from({ length: 65 }, (_, i) => ({
   password: 'secret', privateKey: 'secret', proxyPassword: 'secret', cwd: '/secret',
 }));
 
-test('host layouts keep selection order and one focused pane per tab, even on partial pages', () => {
-  for (const [mode, perTab] of [['tabs', 1], ['pairs', 2], ['grid', 4]] as const) {
-    for (const size of [2, 3, 4, 5, 7, 64]) {
-      const selected = hosts.slice(0, size);
-      const item = workspaceFromHosts('  fleet  ', selected, mode)!;
-      assert.equal(item.name, 'fleet');
-      assert.equal(item.active, 0);
-      assert.equal(item.tabs.length, Math.ceil(size / perTab));
-      assert.deepEqual(item.tabs.flatMap(targets), selected.map(({ name, host, username, port }) =>
-        ({ kind: 'ssh', name, host, username, port, cwd: '' })));
-      assert.doesNotMatch(JSON.stringify(item), /secret/);
-      for (let tab of item.tabs) {
-        while (tab.type === 'branch') tab = tab.children[0];
-        assert.equal(tab.focused, true);
-      }
-    }
+test('each host gets its own tab in selection order without credentials', () => {
+  for (const size of [1, 2, 3, 4, 5, 7, 64]) {
+    const selected = hosts.slice(0, size);
+    const item = workspaceFromHosts('  fleet  ', selected)!;
+    assert.equal(item.name, 'fleet');
+    assert.equal(item.active, 0);
+    assert.equal(item.tabs.length, size);
+    assert.ok(item.tabs.every(tab => tab.type === 'leaf' && tab.focused));
+    assert.deepEqual(item.tabs.flatMap(targets), selected.map(({ name, host, username, port }) =>
+      ({ kind: 'ssh', name, host, username, port, cwd: '' })));
+    assert.doesNotMatch(JSON.stringify(item), /secret/);
   }
 });
 
-test('grid places two left/right pairs above one another', () => {
-  const grid = workspaceFromHosts('fleet', hosts.slice(0, 4), 'grid')!.tabs[0];
-  assert.ok(grid.type === 'branch' && grid.direction === 'vertical');
-  assert.ok(grid.children.every(row => row.type === 'branch' && row.direction === 'horizontal'));
-});
-
 test('host workspace rejects empty, oversized or invalid selections as a unit', () => {
-  assert.equal(workspaceFromHosts('fleet', [], 'tabs'), null);
-  assert.equal(workspaceFromHosts('fleet', hosts, 'grid'), null);
-  assert.equal(workspaceFromHosts('fleet', [hosts[0], { ...hosts[1], port: 0 }], 'pairs'), null);
-  assert.equal(workspaceFromHosts('  ', hosts.slice(0, 2), 'pairs'), null);
+  assert.equal(workspaceFromHosts('fleet', []), null);
+  assert.equal(workspaceFromHosts('fleet', hosts), null);
+  assert.equal(workspaceFromHosts('fleet', [hosts[0], { ...hosts[1], port: 0 }]), null);
+  assert.equal(workspaceFromHosts('  ', hosts.slice(0, 2)), null);
 });

@@ -34,3 +34,11 @@ test('Windows never permits a new plain Ctrl letter over shell input', () => {
   assert.equal(conflict(defaults(false), 'search', 'J', false), 'reserved');
   assert.equal(conflict(defaults(true), 'search', 'J', true), undefined);
 });
+
+test('duplicate session replaces split actions without capturing Windows Ctrl+D', () => {
+  const key = { key: 'd', shiftKey: false, metaKey: false, ctrlKey: true, altKey: false };
+  assert.equal(resolveShortcut(key, undefined, false), undefined);
+  assert.equal(resolveShortcut({ ...key, shiftKey: true }, undefined, false), 'duplicate');
+  assert.equal(resolveShortcut({ ...key, ctrlKey: false, metaKey: true }, undefined, true), 'duplicate');
+  assert.deepEqual(bindings(JSON.parse('{"horizontal":"Shift+M","vertical":"Shift+L"}'), true), defaults(true));
+});

@@ -9,6 +9,7 @@
 // xterm markers follow their row as scrollback is trimmed, and report
 // line -1 once the row is gone.
 
+import { resultLabel } from './command-tracker.ts';
 import type { IMarker } from '@xterm/xterm';
 import type { ManagedTerminal } from './terminal-types';
 
@@ -26,9 +27,37 @@ interface CommandBlock {
 interface BlockState {
   prompt?: IMarker;
   block?: CommandBlock;
+  marks?: IMarker[];
 }
 
 const states = new WeakMap<ManagedTerminal, BlockState>();
+
+// Give completed commands a quiet right-edge label on hover.
+// Decorations own separate markers so trimming never invalidates the
+// command block used by the Agent. No command text or output is cached here.
+function markResult(mt: ManagedTerminal, state: BlockState, row: number, label: string): void {
+  const term = mt.terminal;
+  if (!term.registerDecoration) return;
+  const buffer = term.buffer.active;
+  if (buffer.type !== 'normal') return;
+  const marker = term.registerMarker(row - buffer.baseY - buffer.cursorY);
+  if (!marker) return;
+  const decoration = term.registerDecoration({ marker, anchor: 'right' });
+  if (!decoration) { marker.dispose(); return; }
+  const marks = state.marks ??= [];
+  marks.push(marker);
+  if (marks.length > 64) marks.shift()?.dispose();
+  decoration.onRender(el => {
+    const width = term.cols;
+    if (el.dataset.cols === String(width) && el.dataset.result === label) return;
+    el.dataset.cols = String(width);
+    const space = width - label.length - 6;
+    const line = buffer.getLine(marker.line);
+    const clear = space > 0 && line && !line.translateToString(true, space).trim();
+    el.classList.toggle('command-result-mark', !!clear);
+    el.dataset.result = label;
+  });
+}
 
 /**
  * Record a prompt reported by the shell hook. Runs after the output
@@ -36,6 +65,8 @@ const states = new WeakMap<ManagedTerminal, BlockState>();
  * new prompt.
  */
 export function recordPrompt(mt: ManagedTerminal, command: string, exitCode: number, byAgent: boolean): void {
+  const result = mt.commandTracker?.latest;
+  const label = !byAgent && result?.command === command.trim() ? resultLabel(result) : '';
   mt.terminal.write('', () => {
     const state = states.get(mt) ?? {};
     const prev = state.prompt;
@@ -46,13 +77,14 @@ export function recordPrompt(mt: ManagedTerminal, command: string, exitCode: num
     const cmd = command.trim();
     // The hook reports an empty command when nothing ran (empty Enter, Ctrl-C).
     if (cmd && prev && prev.line >= 0) {
+      if (label && prev.line < now.line) markResult(mt, state, prev.line, label);
       block = { command: cmd, exitCode, byAgent, start: prev, end: now };
     }
     const keep = new Set<IMarker>([now, ...(block ? [block.start, block.end] : [])]);
     for (const m of [prev, old?.start, old?.end]) {
       if (m && !keep.has(m)) m.dispose();
     }
-    states.set(mt, { prompt: now, block });
+    states.set(mt, { prompt: now, block, marks: state.marks });
   });
 }
 

@@ -11,7 +11,7 @@ import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 
 type Tool = 'ai' | 'files' | 'monitor' | 'notes';
-export type ToolButtons = Partial<Record<Tool, HTMLButtonElement>>;
+export type ToolButtons = Partial<Record<Tool | 'settings', HTMLButtonElement>>;
 const selected = new WeakMap<Tab, Tool>();
 const drafts = new WeakMap<Tab, Map<string, ReturnType<typeof createMemoryEditor>>>();
 let notes: HTMLElement | undefined;
@@ -71,7 +71,7 @@ function select(tab: Tab, id: string, tool?: Tool) {
     else selected.delete(tab);
     if (tool !== 'notes') hideNotes();
     if (tool !== 'monitor' && ServerInfoPanel.isOpen()) ServerInfoPanel.close();
-    if (tool !== 'files' && isFileManagerOpen(id)) toggleFileManager(id);
+    if (tool !== 'files' && isFileManagerOpen(id)) toggleFileManager(id, 'rail');
     if (tool !== 'ai' && AICapsuleManager.isChatSidebarOpen(id)) AICapsuleManager.toggleChatSidebar(id);
   } finally {
     switching = false;
@@ -117,6 +117,7 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
     if (!btn) continue;
     const toggle = btn.onclick;
     btn.dataset.tool = tool;
+    btn.dataset.label = { ai: 'AI', files: t('railFiles'), monitor: t('railStats'), notes: t('railNotes') }[tool];
     btn.classList.toggle('active', active === tool);
     btn.setAttribute('aria-label', btn.title);
     btn.setAttribute('aria-pressed', String(active === tool));
@@ -129,5 +130,9 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
     };
     rail.appendChild(btn);
     if (focused === tool) btn.focus({ preventScroll: true });
+  }
+  if (buttons.settings) {
+    buttons.settings.dataset.label = buttons.settings.title;
+    rail.appendChild(buttons.settings);
   }
 }
