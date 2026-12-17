@@ -652,7 +652,7 @@ html[data-theme] :is(.custom-context-menu,.home-card-menu,.toast-notification,.f
 html[data-theme=light] #main-content > :is(.ai-side-panel,.dock-panel,.file-sidebar,.terminal-tools,.terminal-hosts) {
   background: rgb(var(--bg-primary));
 }
-html[data-theme=light] #app:not(.app-status-collapsed) #main-content {
+html[data-theme=light] #app #main-content:has(> #terminal-panel) {
   background: transparent;
 }
 html[data-theme=light]:not(.fs-mac) #terminal-panel {
@@ -683,11 +683,6 @@ html[data-theme=light] #app > :is(#window-toolbar,#status) {
 }
 #main-content .ai-empty-prompt-ico { color: var(--text-secondary); }
 #main-content .ai-side-panel .ai-empty-tip-host { display: none; }
-#main-content .ai-side-input-area {
-  margin: 0 12px 12px; padding: 10px 8px 8px; gap: 8px;
-  background: var(--surface); border: 1px solid var(--border-primary);
-  border-radius: 14px; container-type: inline-size;
-}
 #main-content .ai-side-input-area:focus-within { border-color: var(--action); }
 #main-content .ai-side-input { padding: 0 4px; box-sizing: border-box; font: 14px/1.5 var(--ui-font-stack); }
 #main-content .ai-side-input::placeholder { opacity: 1; color: var(--text-secondary); }

@@ -824,19 +824,15 @@ html.vibrancy-active .tldr-popup {
 
 .ai-side-input-area {
   flex-shrink: 0;
-  margin: 0 6px 6px;
-  padding: 10px 10px 6px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  /* Liquid Glass */
-  background: var(--fill-subtle);
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-[data-theme="light"] .ai-side-input-area {
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.45);
+  margin: 0 12px 12px;
+  padding: 10px 8px 8px;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-primary);
+  border-radius: 14px;
+  container-type: inline-size;
 }
 
 /* Bottom toolbar: buttons left + send right */
