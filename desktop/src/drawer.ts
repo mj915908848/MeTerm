@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { FileManager } from './file-manager';
 import { type SysInfoResponse, type ProcessInfo, type ServerInfoResponse, type NetIfaceInfo } from './protocol';
 import type { TerminalTransport } from './terminal-transport';
@@ -176,9 +177,7 @@ class DrawerManagerClass {
           </div>
           <div class="file-disconnect-overlay" id="file-disconnect-${sessionId}" style="display: none;">
             <div class="loading-content">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.5;margin-bottom:8px">
-                <line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.56 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
-              </svg>
+              ${uiIcon('loaderCircle', 24)}
               <div class="loading-text">连接已断开</div>
               <div style="font-size:12px;opacity:0.6;margin-top:4px">正在重连...</div>
             </div>
@@ -186,14 +185,12 @@ class DrawerManagerClass {
           <div class="file-toolbar">
             <div class="drawer-main-tabs">
               <button class="drawer-tab btn-switch-mode active" data-tab="files" title="Switch view">
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="12" rx="2"/><line x1="5.5" y1="2" x2="5.5" y2="14"/></svg>
+                ${uiIcon('panelRight', 12)}
               </button>
             </div>
             <div class="file-toolbar-actions" data-tab-content="files">
               <button class="btn-back" title="返回上一层">
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M10 13l-5-5 5-5"/>
-                </svg>
+                ${uiIcon('arrowUp', 12)}
               </button>
               <div class="path-input-wrapper">
                 <div class="breadcrumb"></div>
@@ -201,42 +198,26 @@ class DrawerManagerClass {
                 <div class="path-autocomplete"></div>
               </div>
               <button class="btn-go" title="进入目录">
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M6 13l5-5-5-5"/>
-                </svg>
+                ${uiIcon('arrowRight', 12)}
               </button>
               <button class="btn-refresh" title="刷新">
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M14 8a6 6 0 1 1-1.76-4.24M14 2v4h-4"/>
-                </svg>
+                ${uiIcon('refreshCw', 12)}
               </button>
               <button class="btn-upload" title="上传">
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M8 13V3M4 7l4-4 4 4"/>
-                </svg>
+                ${uiIcon('upload', 12)}
               </button>
               <button class="btn-bookmark" title="书签">
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
-                  <path d="M3 1h10a1 1 0 0 1 1 1v13l-6-3-6 3V2a1 1 0 0 1 1-1z"/>
-                </svg>
+                ${uiIcon('bookmark', 12)}
               </button>
               <button class="btn-history" title="上传下载历史" style="margin-left: auto;">
-                <svg class="history-icon-horizontal" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-                  <line x1="2" y1="4" x2="14" y2="4"/>
-                  <line x1="2" y1="8" x2="14" y2="8"/>
-                  <line x1="2" y1="12" x2="14" y2="12"/>
-                </svg>
-                <svg class="history-icon-vertical" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" style="display: none;">
-                  <line x1="4" y1="2" x2="4" y2="14"/>
-                  <line x1="8" y1="2" x2="8" y2="14"/>
-                  <line x1="12" y1="2" x2="12" y2="14"/>
-                </svg>
+                ${uiIcon('arrowLeftRight', 12, 'history-icon-horizontal')}
+                ${uiIcon('arrowUpDown', 12, 'history-icon-vertical')}
               </button>
             </div>
           </div>
           <div class="file-list" data-tab-content="files">
             <div class="file-search-bar" style="display:none;">
-              <svg class="file-search-icon" width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-.82 4.74a6 6 0 1 1 1.06-1.06l3.04 3.04-1.06 1.06-3.04-3.04z" fill="currentColor"/></svg>
+              ${uiIcon('search', 12, 'file-search-icon')}
               <input class="file-search-input" type="text" placeholder="搜索文件..." spellcheck="false" />
             </div>
             <table id="file-table-${sessionId}">
@@ -245,48 +226,32 @@ class DrawerManagerClass {
                   <th data-column="name" class="sortable" style="width:40%">
                     <span>名称</span>
                     <span class="sort-arrows">
-                      <svg class="sort-arrow sort-asc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 0L0 6h10z"/>
-                      </svg>
-                      <svg class="sort-arrow sort-desc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 6L10 0H0z"/>
-                      </svg>
+                      ${uiIcon('chevronUp', 10, 'sort-arrow sort-asc')}
+                      ${uiIcon('chevronDown', 10, 'sort-arrow sort-desc')}
                     </span>
                     <div class="column-resizer"></div>
                   </th>
                   <th data-column="size" class="sortable" style="width:12%">
                     <span>大小</span>
                     <span class="sort-arrows">
-                      <svg class="sort-arrow sort-asc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 0L0 6h10z"/>
-                      </svg>
-                      <svg class="sort-arrow sort-desc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 6L10 0H0z"/>
-                      </svg>
+                      ${uiIcon('chevronUp', 10, 'sort-arrow sort-asc')}
+                      ${uiIcon('chevronDown', 10, 'sort-arrow sort-desc')}
                     </span>
                     <div class="column-resizer"></div>
                   </th>
                   <th data-column="mtime" class="sortable" style="width:22%">
                     <span>修改时间</span>
                     <span class="sort-arrows">
-                      <svg class="sort-arrow sort-asc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 0L0 6h10z"/>
-                      </svg>
-                      <svg class="sort-arrow sort-desc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 6L10 0H0z"/>
-                      </svg>
+                      ${uiIcon('chevronUp', 10, 'sort-arrow sort-asc')}
+                      ${uiIcon('chevronDown', 10, 'sort-arrow sort-desc')}
                     </span>
                     <div class="column-resizer"></div>
                   </th>
                   <th data-column="owner" class="sortable" style="width:14%">
                     <span>用户/组</span>
                     <span class="sort-arrows">
-                      <svg class="sort-arrow sort-asc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 0L0 6h10z"/>
-                      </svg>
-                      <svg class="sort-arrow sort-desc" width="10" height="6" viewBox="0 0 10 6" fill="currentColor">
-                        <path d="M5 6L10 0H0z"/>
-                      </svg>
+                      ${uiIcon('chevronUp', 10, 'sort-arrow sort-asc')}
+                      ${uiIcon('chevronDown', 10, 'sort-arrow sort-desc')}
                     </span>
                     <div class="column-resizer"></div>
                   </th>
@@ -301,7 +266,7 @@ class DrawerManagerClass {
           <div class="transfer-history" id="transfer-history-${sessionId}" style="display: none;">
             <div class="history-toolbar">
               <div class="history-search-wrapper">
-                <svg class="history-search-icon" width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-.82 4.74a6 6 0 1 1 1.06-1.06l3.04 3.04-1.06 1.06-3.04-3.04z" fill="currentColor"/></svg>
+                ${uiIcon('search', 12, 'history-search-icon')}
                 <input class="history-search-input" type="text" placeholder="搜索..." />
               </div>
               <div class="history-filter-group" data-group="type">
@@ -314,10 +279,10 @@ class DrawerManagerClass {
                 <button class="btn-filter" data-filter="failed" title="失败">失败</button>
               </div>
               <button class="btn-speed-limit" title="限速控制">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.5"/><path d="M8 4v4l3 2"/></svg>
+                ${uiIcon('gauge', 14)}
               </button>
               <button class="btn-clear-history" title="清空历史记录">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 2V1h6v1h4v1H1V2h4zm1 3v8h1V5H6zm3 0v8h1V5H9zM2 4l1 11h10l1-11H2z" fill="currentColor"/></svg>
+                ${uiIcon('trash2', 14)}
               </button>
             </div>
             <div class="history-list" id="history-list-${sessionId}">
@@ -327,9 +292,7 @@ class DrawerManagerClass {
         </div>
       </div>
       <button class="drawer-toggle">
-        <svg width="16" height="16" viewBox="0 0 16 16">
-          <path d="M8 4l-4 4h8z" fill="currentColor"/>
-        </svg>
+        ${uiIcon('chevronDown', 16)}
       </button>
     `;
 

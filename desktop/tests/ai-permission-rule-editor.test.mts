@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -35,9 +36,9 @@ function editorHarness() {
   const code = ts.transpileModule(fn.getText(source).replace(/^export\s+/, ''), {
     compilerOptions: { target: ts.ScriptTarget.ES2021, module: ts.ModuleKind.CommonJS },
   }).outputText;
-  const create = new Function('document', 't', 'createSettingsSelect', 'DEFAULT_PERMISSION_RULES', 'validatePermissionRule',
+  const create = new Function('uiIcon', 'document', 't', 'createSettingsSelect', 'DEFAULT_PERMISSION_RULES', 'validatePermissionRule',
     `${code}\nreturn createPermissionRulesEditor;`)(
-    { createElement: (tag: string) => new Element(tag) },
+    symbols.icon, { createElement: (tag: string) => new Element(tag) },
     (key: string) => key,
     (options: Array<{ value: string; selected?: boolean }>) => {
       const select = { el: new Element('select'), value: options.find(option => option.selected)?.value ?? options[0].value, onchange: null };

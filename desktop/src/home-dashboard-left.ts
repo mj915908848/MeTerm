@@ -109,8 +109,8 @@ const editFromStart = (item: ConnectionItem): void => {
   else editConnection(item);
 };
 
-const EDIT_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M13.5 6.5l4 4"/></svg>';
-const REMOVE_SVG = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const EDIT_SVG = icon('pencil', 13);
+const REMOVE_SVG = icon('x', 10);
 
 function smallIconButton(cls: string, svg: string, label: string, onClick: () => void): HTMLButtonElement {
   const b = document.createElement('button');
@@ -716,7 +716,7 @@ export function showGroupModal(
 
   const noneSwatch = document.createElement('div');
   noneSwatch.className = `group-color-swatch-none${!selectedColor ? ' selected' : ''}`;
-  noneSwatch.textContent = '×';
+  noneSwatch.innerHTML = icon('x', 13);
   noneSwatch.onclick = () => {
     selectedColor = '';
     colorPicker.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));

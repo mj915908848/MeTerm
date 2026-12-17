@@ -69,7 +69,7 @@ let editing = false;
  */
 let shown: string | null = null;
 
-const MORE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>';
+const MORE_ICON = icon('more', 14);
 
 interface Mounted {
   root: HTMLElement;
@@ -147,7 +147,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     clear.type = 'button';
     clear.hidden = true;
     clear.className = 'hcm-clear';
-    clear.textContent = '×';
+    clear.innerHTML = icon('x', 13);
     clear.title = L('清除筛选', 'Clear filter');
     clear.onclick = () => searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
     searchWrap.append(searchInput, clear);
@@ -207,16 +207,12 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   createOverlayScrollbar({ viewport: list, container: list });
   left.appendChild(list);
 
-  const workspaceBtn = document.createElement('button');
-  workspaceBtn.type = 'button';
-  workspaceBtn.className = 'hcm-workspace';
-  workspaceBtn.hidden = true;
   const batchBtn = document.createElement('button');
   batchBtn.type = 'button';
-  batchBtn.className = 'hcm-workspace hcm-batch';
+  batchBtn.className = 'hcm-batch';
   batchBtn.hidden = true;
   batchBtn.textContent = L('批量操作…', 'Batch commands…');
-  if (supportsConnectionWorkflow) left.append(workspaceBtn, batchBtn);
+  if (supportsConnectionWorkflow) left.append(batchBtn);
 
   // ── Right pane: whatever is selected ──
   const right = document.createElement('div');
@@ -242,39 +238,24 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     handleConnectionClick(item, undefined, forceNew);
   };
 
-  const selectedHosts = () => {
-    const byKey = new Map(items().map(item => [item.key, item]));
-    return picked.flatMap(key => {
-      const item = byKey.get(key);
-      if (item?.type !== 'ssh') return [];
-      const { name, host, port, username } = item.raw as SSHConnectionConfig;
-      return [{ name, host, port, username }];
-    });
-  };
-  const updateWorkspaceButton = () => {
-    batchBtn.hidden = workspaceBtn.hidden = !supportsConnectionWorkflow || picked.length < 2;
-    if (workspaceBtn.hidden) return;
-    workspaceBtn.disabled = picked.length > 64 || selectedHosts().length !== picked.length;
-    batchBtn.hidden = workspaceBtn.disabled;
-    workspaceBtn.textContent = workspaceBtn.disabled ? t('wsSshOnly') : t('wsFromHosts') + ' · ' + picked.length;
-  };
-  batchBtn.onclick = async () => {
+  const selectedBatch = () => {
+    if (!supportsConnectionWorkflow || picked.length < 2 || picked.length > 64) return null;
     const byKey = new Map(items().map(item => [item.key, item]));
     const selected = picked.map(key => byKey.get(key));
-    if (selected.length < 2 || selected.some(item => item?.type !== 'ssh')) return;
-    (await import('./batch-commands')).openBatchCommands(selected as ConnectionItem[]);
+    return selected.every(item => item?.type === 'ssh') ? selected as ConnectionItem[] : null;
   };
-  workspaceBtn.onclick = async () => {
-    const hosts = selectedHosts();
-    if (hosts.length < 2 || hosts.length !== picked.length) return;
-    (await import('./workspaces')).openHostWorkspace(hosts);
+  const updateBatchButton = () => { batchBtn.hidden = !selectedBatch(); };
+  batchBtn.onclick = async () => {
+    const selected = selectedBatch();
+    if (!selected) return;
+    (await import('./batch-commands')).openBatchCommands(selected);
   };
 
   /** Keep the clicked DOM node mounted so native double-click still fires. */
   const select = (keys: string[], nextAnchor: string | null): void => {
     picked = keys;
     anchor = nextAnchor;
-    updateWorkspaceButton();
+    updateBatchButton();
     if (!supportsConnectionWorkflow) { renderList(); return; }
     for (const row of list.querySelectorAll<HTMLElement>('.home-side-row[data-key]')) {
       const selected = keys.includes(row.dataset.key!);
@@ -378,7 +359,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       if (table) {
         renderFilters();
         if (list.parentElement !== startContent) startContent.appendChild(list);
-      } else if (list.parentElement !== left) left.insertBefore(list, workspaceBtn);
+      } else if (list.parentElement !== left) left.insertBefore(list, batchBtn);
     }
     const pins = table && category === 'pins' ? loadPinned() : null;
     const recent = table && category === 'recent' ? new Set(loadRecentConnections().map(c => sshKey(c.name))) : null;
@@ -427,7 +408,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       if (visible.size) list.prepend(columns);
     }
     list.scrollTop = scrollTop;
-    updateWorkspaceButton();
+    updateBatchButton();
   };
 
   // ── Right pane renderers ──

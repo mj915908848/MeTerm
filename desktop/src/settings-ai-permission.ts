@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // ─── Settings UI: Agent Permission & Audit ────────────────
 // Small helpers that build the permission-mode selector, the
 // permission-rules editor, and the audit-log open button.
@@ -256,7 +257,7 @@ export function createPermissionRulesEditor(
     // Delete button
     const delBtn = document.createElement('button');
     delBtn.className = 'ai-provider-delete-btn';
-    delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>`;
+    delBtn.innerHTML = uiIcon('trash2', 14);
     delBtn.onclick = () => {
       rules.splice(index, 1);
       commitRules(rules);

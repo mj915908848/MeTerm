@@ -300,17 +300,6 @@ export function renderToolbarActions(): void {
     if (!isHomeView) toolbarRightEl.appendChild(connBtn);
   } else toolbarLeftEl.appendChild(connBtn);
 
-  if (isMacPlatform || isWindowsPlatform) {
-    const spaces = document.createElement('button');
-    spaces.type = 'button';
-    spaces.className = 'toolbar-action-btn';
-    spaces.title = t('wsTitle') + ' (' + shortcutLabel('workspaces', settings?.shortcuts, isMacPlatform) + ')';
-    spaces.setAttribute('aria-label', spaces.title);
-    spaces.innerHTML = `<span class="tab-icon">${icon('workspace')}</span>`;
-    spaces.onclick = () => { void import('./workspaces').then(m => m.openWorkspaces()); };
-    toolbarLeftEl.appendChild(spaces);
-  }
-
   // Session-scoped buttons: the server-info panel and the file manager both need
   // an active terminal.
   const hasActiveSession = TabManager.tabs.length > 0 && !isHomeView && !isGalleryView;

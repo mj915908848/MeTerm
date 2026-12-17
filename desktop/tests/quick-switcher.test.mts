@@ -278,14 +278,13 @@ test('the toolbar button and ⌘⇧P / Ctrl+Shift+P open the switcher', () => {
 });
 
 for (const mac of [true, false]) {
-  test(`${mac ? 'macOS' : 'Windows'} shortcuts route Shift+P to search and Shift+O to workspaces`, async () => {
+  test(`${mac ? 'macOS' : 'Windows'} shortcuts route Shift+P to search and leave Shift+O unbound`, async () => {
     const calls: string[] = [];
     const state = { supportsConnectionWorkflow: true, isHomeView: false, settings: { shortcuts: {} } };
     const mocks: Record<string, unknown> = {
       './shortcuts': shortcuts,
       './app-state': state,
       './quick-switcher': { toggleQuickSwitcher: () => calls.push('search') },
-      './workspaces': { openWorkspaces: () => calls.push('workspace') },
       './tabs': { TabManager: { getActiveSessionId: () => 'session' } },
       './terminal': { TerminalRegistry: { clearSession: () => calls.push('clear') } },
     };
@@ -310,7 +309,7 @@ for (const mac of [true, false]) {
     await press('p');
     await press('o');
     await press('k');
-    assert.deepEqual(calls, mac ? ['search', 'workspace', 'clear'] : ['search', 'workspace']);
+    assert.deepEqual(calls, mac ? ['search', 'clear'] : ['search']);
     state.settings.shortcuts = { search: 'Shift+J' };
     calls.length = 0;
     await press('P', true);

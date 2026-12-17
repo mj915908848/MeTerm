@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // Sidebar recursive search controller.
 //
 // Owns the sidebar's search row: debounces input, issues a recursive search via
@@ -10,8 +11,8 @@ import type { FileSearchResponse, FileSearchHit } from './protocol';
 import { settings, isMacPlatform, isWindowsPlatform } from './app-state';
 import { escapeHtml } from './status-bar';
 
-const FOLDER_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.5 4.5a1 1 0 0 1 1-1h3l1.2 1.4H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2.5a1 1 0 0 1-1-1z"/></svg>`;
-const FILE_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M4 1.5h5l3 3v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1z"/><path d="M9 1.5V4.5h3"/></svg>`;
+const FOLDER_SVG = uiIcon('folder', 13);
+const FILE_SVG = uiIcon('file', 13);
 
 export interface SidebarSearchDeps {
   /** The whole search row (toggled open/closed by the toolbar search button). */

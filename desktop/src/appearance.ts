@@ -2,7 +2,7 @@
  * appearance.ts — Theme, opacity, and background image management.
  * Extracted from main.ts.
  */
-import { AppSettings, resolveIsDark, getEffectiveTheme, loadSettings, updateSettings } from './themes';
+import { AppSettings, hexToChannels, getColorSchemeBg, resolveIsDark, getEffectiveTheme, loadSettings, updateSettings } from './themes';
 import { applyUiFont } from './fonts';
 import { TerminalRegistry } from './terminal';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
@@ -64,6 +64,7 @@ export function resolveThemeAttr(colorScheme: string): string {
 export function applyWindowTheme(s: AppSettings): void {
   document.documentElement.dataset.theme = resolveThemeAttr(s.colorScheme);
   document.documentElement.dataset.accent = s.accentColor;
+  document.documentElement.style.setProperty('--terminal-rgb', hexToChannels(getColorSchemeBg(s.colorScheme)));
   applyUiFont(s.uiFontFamily);
   // Leaving an explicit native override in place prevents WebKit from
   // reporting future system changes when switching back to Automatic.

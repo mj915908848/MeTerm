@@ -1,3 +1,4 @@
+import { icon, type IconName } from './icons';
 // ─── AI Empty State ─────────────────────────────────────────
 // Contextual welcome block rendered in the chat messages container
 // when the conversation has no messages yet. Shows:
@@ -340,7 +341,7 @@ function pick(): Strings {
 // ─── Quick-prompt selection ─────────────────────────────────
 
 interface QuickPrompt {
-  icon: string;
+  icon: IconName;
   label: string;
   prompt: string;
   priority: number;
@@ -365,14 +366,14 @@ function buildQuickPromptPool(
     case 'error_command_not_found': {
       if (activity.subject) {
         pool.push({
-          icon: '✏️',
+          icon: 'pencil',
           label: fmt(S.errCmdNotFoundLabel, activity.subject),
           prompt: fmt(S.errCmdNotFoundPrompt, activity.subject),
           priority: 110,
         });
       } else {
         pool.push({
-          icon: '✏️',
+          icon: 'pencil',
           label: S.errCmdNotFoundUnknownLabel,
           prompt: S.errCmdNotFoundUnknownPrompt,
           priority: 108,
@@ -382,7 +383,7 @@ function buildQuickPromptPool(
     }
     case 'error_permission_denied': {
       pool.push({
-        icon: '🔒',
+        icon: 'lockKeyhole',
         label: S.errPermDeniedLabel,
         prompt: S.errPermDeniedPrompt,
         priority: 107,
@@ -391,7 +392,7 @@ function buildQuickPromptPool(
     }
     case 'error_no_such_file': {
       pool.push({
-        icon: '📁',
+        icon: 'folder',
         label: S.errNoFileLabel,
         prompt: activity.subject
           ? fmt(S.errNoFilePrompt, activity.subject)
@@ -402,7 +403,7 @@ function buildQuickPromptPool(
     }
     case 'error_connection_refused': {
       pool.push({
-        icon: '🌐',
+        icon: 'globe',
         label: S.errConnLabel,
         prompt: S.errConnPrompt,
         priority: 105,
@@ -411,7 +412,7 @@ function buildQuickPromptPool(
     }
     case 'error_syntax': {
       pool.push({
-        icon: '⚠️',
+        icon: 'triangleAlert',
         label: S.errSyntaxLabel,
         prompt: S.errSyntaxPrompt,
         priority: 104,
@@ -420,7 +421,7 @@ function buildQuickPromptPool(
     }
     case 'error_generic': {
       pool.push({
-        icon: '💡',
+        icon: 'lightbulb',
         label: S.explainError,
         prompt: S.explainErrorPrompt,
         priority: 100,
@@ -432,7 +433,7 @@ function buildQuickPromptPool(
       // if there's actually something to summarize.
       if (recentOutput && recentOutput.trim().length > 50) {
         pool.push({
-          icon: '📋',
+          icon: 'clipboardList',
           label: S.summarizeRecent,
           prompt: S.summarizeRecentPrompt,
           priority: 85,
@@ -443,33 +444,33 @@ function buildQuickPromptPool(
   }
 
   if (isSSH) {
-    pool.push({ icon: '🖥️', label: S.serverHealth, prompt: S.serverHealthPrompt, priority: 80 });
+    pool.push({ icon: 'monitor', label: S.serverHealth, prompt: S.serverHealthPrompt, priority: 80 });
   }
 
   if (hints.isGit) {
-    pool.push({ icon: '🔀', label: S.gitStatus, prompt: S.gitStatusPrompt, priority: 70 });
+    pool.push({ icon: 'gitBranch', label: S.gitStatus, prompt: S.gitStatusPrompt, priority: 70 });
   }
   if (hints.hasPackageJson) {
-    pool.push({ icon: '📦', label: S.npmScripts, prompt: S.npmScriptsPrompt, priority: 65 });
+    pool.push({ icon: 'package', label: S.npmScripts, prompt: S.npmScriptsPrompt, priority: 65 });
   }
   if (hints.hasCargoToml) {
-    pool.push({ icon: '🦀', label: S.cargoCheck, prompt: S.cargoCheckPrompt, priority: 65 });
+    pool.push({ icon: 'hammer', label: S.cargoCheck, prompt: S.cargoCheckPrompt, priority: 65 });
   }
   if (hints.hasGoMod) {
-    pool.push({ icon: '🐹', label: S.goBuild, prompt: S.goBuildPrompt, priority: 65 });
+    pool.push({ icon: 'hammer', label: S.goBuild, prompt: S.goBuildPrompt, priority: 65 });
   }
   if (hints.hasPyproject) {
-    pool.push({ icon: '🐍', label: S.pyDeps, prompt: S.pyDepsPrompt, priority: 65 });
+    pool.push({ icon: 'package', label: S.pyDeps, prompt: S.pyDepsPrompt, priority: 65 });
   }
   if (hints.hasDockerfile || hints.hasCompose) {
-    pool.push({ icon: '🐳', label: S.dockerStatus, prompt: S.dockerStatusPrompt, priority: 60 });
+    pool.push({ icon: 'container', label: S.dockerStatus, prompt: S.dockerStatusPrompt, priority: 60 });
   }
 
   // Low-priority generic fallbacks — always present so there's
   // always something to click even in a pristine empty directory.
-  pool.push({ icon: '🔍', label: S.listDir, prompt: S.listDirPrompt, priority: 30 });
-  pool.push({ icon: '💾', label: S.diskUsage, prompt: S.diskUsagePrompt, priority: 25 });
-  pool.push({ icon: '📊', label: S.processes, prompt: S.processesPrompt, priority: 20 });
+  pool.push({ icon: 'search', label: S.listDir, prompt: S.listDirPrompt, priority: 30 });
+  pool.push({ icon: 'hardDrive', label: S.diskUsage, prompt: S.diskUsagePrompt, priority: 25 });
+  pool.push({ icon: 'chartColumn', label: S.processes, prompt: S.processesPrompt, priority: 20 });
 
   pool.sort((a, b) => b.priority - a.priority);
   return pool;
@@ -519,9 +520,9 @@ function buildContextHeader(
 
   // Connection indicator
   if (ctx.isSSH) {
-    parts.push(`<span class="ai-empty-ctx-ico" aria-hidden="true">🌐</span><span>${escapeHtml(ctx.serverInfo || 'ssh')}</span>`);
+    parts.push(`<span class="ai-empty-ctx-ico" aria-hidden="true">${icon('server', 14)}</span><span>${escapeHtml(ctx.serverInfo || 'ssh')}</span>`);
   } else {
-    parts.push(`<span class="ai-empty-ctx-ico" aria-hidden="true">📍</span><span>${escapeHtml(t('aiChatHostLocal'))}</span>`);
+    parts.push(`<span class="ai-empty-ctx-ico" aria-hidden="true">${icon('terminal', 14)}</span><span>${escapeHtml(t('aiChatHostLocal'))}</span>`);
   }
 
   // CWD
@@ -531,7 +532,7 @@ function buildContextHeader(
 
   // Git branch
   if (hints.isGit && hints.gitBranch) {
-    parts.push(`<span class="ai-empty-ctx-sep">·</span><span class="ai-empty-ctx-git">⎇ ${escapeHtml(hints.gitBranch)}</span>`);
+    parts.push(`<span class="ai-empty-ctx-sep">·</span><span class="ai-empty-ctx-git">${icon('gitBranch', 13)} ${escapeHtml(hints.gitBranch)}</span>`);
   }
 
   // Shell name — default to 'shell' if not known. (`phase` used to be ANDed in
@@ -545,8 +546,8 @@ function buildContextHeader(
   // Shell hook badge (✓ / ✗)
   const hookOk = !!mt?.shellState.hookInjected;
   const badge = hookOk
-    ? `<span class="ai-empty-ctx-hook ok" title="${escapeHtml(S.hookOk)}">✓</span>`
-    : `<span class="ai-empty-ctx-hook warn" title="${escapeHtml(S.hookMissing)}">!</span>`;
+    ? `<span class="ai-empty-ctx-hook ok" title="${escapeHtml(S.hookOk)}">${icon('circleCheck', 14)}</span>`
+    : `<span class="ai-empty-ctx-hook warn" title="${escapeHtml(S.hookMissing)}">${icon('circleAlert', 14)}</span>`;
   parts.push(`<span class="ai-empty-ctx-sep">·</span>${badge}`);
 
   row.innerHTML = parts.join('');
@@ -592,7 +593,7 @@ function buildQuickPromptsRow(
     btn.className = 'ai-empty-prompt-btn';
     btn.type = 'button';
     btn.title = p.prompt;
-    btn.innerHTML = `<span class="ai-empty-prompt-ico" aria-hidden="true">${p.icon}</span><span class="ai-empty-prompt-label">${escapeHtml(p.label)}</span>`;
+    btn.innerHTML = `<span class="ai-empty-prompt-ico" aria-hidden="true">${icon(p.icon)}</span><span class="ai-empty-prompt-label">${escapeHtml(p.label)}</span>`;
     btn.addEventListener('click', () => onSend(p.prompt));
     row.appendChild(btn);
   }

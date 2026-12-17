@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { AICapsuleManager } from './ai-capsule';
 import { createMemoryEditor } from './ai-host-memory-editor';
 import { hostNotesKey, LOCAL_HOST_KEY } from './ai-host-notes';
@@ -101,7 +102,7 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
     btn.type = 'button';
     btn.className = 'toolbar-action-btn';
     btn.title = t('aiHostNotesBtnTitle');
-    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v12l-6 6H4zM14 21v-6h6M8 8h8M8 12h5"/></svg>';
+    btn.innerHTML = uiIcon('notebookPen', 16);
     buttons.notes = btn;
   }
   const active = activeTool(tab, id);

@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -19,6 +20,7 @@ function loadModule(file: string, dependencies: Record<string, any>) {
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 } }).outputText;
   const module = { exports: {} as any };
   new Function('require', 'exports', 'module', js)((name: string) => {
+    if (name === './icons') return symbols;
     assert.ok(name in dependencies, `unexpected dependency ${name}`); return dependencies[name];
   }, module.exports, module);
   return module.exports;

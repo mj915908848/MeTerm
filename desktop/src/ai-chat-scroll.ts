@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // ─── AI chat: scroll following ─────────────────────────────
 // The message list follows new content (stream tokens, tool cards,
 // notices) only while the reader is at the end. Scrolling up to reread
@@ -9,7 +10,7 @@ import { t } from './i18n';
 /** Within this many px of the end counts as "at the end". */
 const FOLLOW_SLACK_PX = 40;
 
-const JUMP_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="3" x2="8" y2="13"/><polyline points="3.5 8.5 8 13 12.5 8.5"/></svg>`;
+const JUMP_ICON = uiIcon('arrowDown', 14);
 
 const jumpButtons = new WeakMap<Element, HTMLButtonElement>();
 

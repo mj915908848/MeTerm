@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * dock-panel.ts — Shared pieces of the left dock.
  *
@@ -48,7 +49,7 @@ export function createDockHeader(title: string, closeLabel: string, onClose: () 
   closeBtn.className = 'dock-close';
   closeBtn.title = closeLabel;
   closeBtn.setAttribute('aria-label', closeLabel);
-  closeBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1 9 9M9 1 1 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  closeBtn.innerHTML = uiIcon('x', 10);
   closeBtn.onclick = onClose;
   header.appendChild(closeBtn);
   return header;

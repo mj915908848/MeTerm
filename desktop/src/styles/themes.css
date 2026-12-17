@@ -356,7 +356,7 @@ html.vibrancy-active #app {
   background: transparent !important;
 }
 html.vibrancy-active #terminal-panel {
-  background: rgba(var(--vibrancy-bg), var(--vibrancy-tint)) !important;
+  background: rgba(var(--terminal-rgb, var(--vibrancy-bg)), var(--vibrancy-tint)) !important;
 }
 html.vibrancy-active .home-view {
   background: transparent !important;

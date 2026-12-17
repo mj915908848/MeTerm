@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,7 +51,7 @@ function setup(t, platform = 'mac') {
     },
   };
   const api: any = {};
-  new Function('exports','require','document','window',js)(api, key => deps[key], document, window);
+  new Function('exports','require','document','window',js)(api, key => key === './icons' ? symbols : deps[key], document, window);
   api.showReconnectOverlay('a', 'tab');
   const overlay = mt.container.children[0];
   return {

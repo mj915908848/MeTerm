@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ function load(name: string, deps: Record<string, any>, document = { createElemen
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const mod: any = {};
   new Function('exports', 'require', 'document', 'MutationObserver', js)(
-    mod, (id: string) => deps[id] ?? {}, document, class { observe() {} disconnect() {} },
+    mod, (id: string) => id === './icons' ? symbols : deps[id] ?? {}, document, class { observe() {} disconnect() {} },
   );
   return mod;
 }

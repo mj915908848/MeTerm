@@ -25,7 +25,7 @@ const QUICK_LABELS: Record<'local' | 'ssh', () => string> = {
 
 const escapeLabel = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>';
+const SEARCH_ICON = icon('search', 16);
 
 function createFooterLink(label: string, url: string): HTMLAnchorElement {
   const link = document.createElement('a');

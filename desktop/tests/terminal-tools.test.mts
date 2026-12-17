@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -47,7 +48,7 @@ function harness() {
   };
   const api: any = {};
   new Function('exports', 'require', 'document', 'requestAnimationFrame', js)(
-    api, (id: string) => deps[id], { createElement: () => new El(), getElementById: () => main }, () => {},
+    api, (id: string) => id === './icons' ? symbols : deps[id], { createElement: () => new El(), getElementById: () => main }, () => {},
   );
   function refresh() {
     const buttons: Record<string, El> = {};

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import { homeDir, join as joinPath } from '@tauri-apps/api/path';
@@ -821,8 +822,8 @@ function createConnectionForm(
   pwdToggleBtn.type = 'button';
   pwdToggleBtn.className = 'ssh-pwd-toggle';
   pwdToggleBtn.title = 'Show/Hide';
-  const eyeOpenSvg = `<svg class="ssh-pwd-icon ssh-pwd-icon-show" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg>`;
-  const eyeClosedSvg = `<svg class="ssh-pwd-icon ssh-pwd-icon-hide" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/><line x1="2" y1="14" x2="14" y2="2"/></svg>`;
+  const eyeOpenSvg = uiIcon('eye', 16, 'ssh-pwd-icon ssh-pwd-icon-show');
+  const eyeClosedSvg = uiIcon('eyeOff', 16, 'ssh-pwd-icon ssh-pwd-icon-hide');
   pwdToggleBtn.innerHTML = eyeOpenSvg + eyeClosedSvg;
   pwdToggleBtn.addEventListener('click', () => {
     const isHidden = pwdInput.type === 'password';
@@ -849,7 +850,7 @@ function createConnectionForm(
   keyBrowseBtn.className = 'ssh-key-browse';
   keyBrowseBtn.title = t('sshKeyBrowse');
   keyBrowseBtn.style.display = 'none';
-  keyBrowseBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4z"/></svg>`;
+  keyBrowseBtn.innerHTML = uiIcon('folderOpen', 16);
   keyBrowseBtn.addEventListener('click', async () => {
     try {
       let defaultDir: string | undefined;
@@ -883,9 +884,9 @@ function createConnectionForm(
   authToggleBtn.title = authSelect.value === 'password' ? t('sshAuthKey') : t('sshAuthPassword');
 
   // Password icon (lock)
-  const svgPwd = `<svg class="ssh-auth-icon ssh-auth-icon-pwd" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>`;
+  const svgPwd = uiIcon('lockKeyhole', 16, 'ssh-auth-icon ssh-auth-icon-pwd');
   // Key icon
-  const svgKey = `<svg class="ssh-auth-icon ssh-auth-icon-key" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="10.5" r="2.5"/><path d="M7.5 8.5L12 4m0 0v2.5M12 4H9.5"/></svg>`;
+  const svgKey = uiIcon('keyRound', 16, 'ssh-auth-icon ssh-auth-icon-key');
   authToggleBtn.innerHTML = svgPwd + svgKey;
 
   credInputWrap.appendChild(pwdInput);
@@ -1391,7 +1392,7 @@ export function showSSHModal(
 
   const closeBtn = document.createElement('button');
   closeBtn.className = 'ssh-modal-close';
-  closeBtn.textContent = '×';
+  closeBtn.innerHTML = uiIcon('x', 13);
   closeBtn.onclick = guardedClose;
   header.appendChild(closeBtn);
 

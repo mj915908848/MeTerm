@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * overlays.ts — Full-screen overlay UIs (reconnect, kicked, viewer, reclaim, master approval).
  * Extracted from main.ts. Uses callback injection for main-loop functions to avoid circular deps.
@@ -120,7 +121,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
   const iconEl = document.createElement('div');
   iconEl.className = 'ssh-reconnect-icon';
-  iconEl.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>';
+  iconEl.innerHTML = uiIcon('unplug', 32);
 
   const msgEl = document.createElement('div');
   msgEl.className = 'ssh-reconnect-msg';
@@ -129,7 +130,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   const btn = document.createElement('button');
   btn.className = 'ssh-reconnect-btn';
   btn.type = 'button';
-  btn.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a6 6 0 0 1 10-4.5L14 5.5"/><path d="M14 2v3.5h-3.5"/><path d="M14 8a6 6 0 0 1-10 4.5L2 10.5"/><path d="M2 14v-3.5h3.5"/></svg>' +
+  btn.innerHTML = uiIcon('refreshCw', 14) +
     `<span>${t('reconnect') || 'Reconnect'}</span>`;
 
   const errorEl = document.createElement('div');
@@ -219,7 +220,7 @@ export function showKickedOverlay(sessionId: string, msg?: string): void {
 
   const iconEl = document.createElement('div');
   iconEl.className = 'kicked-overlay-icon';
-  iconEl.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>';
+  iconEl.innerHTML = uiIcon('circleX', 32);
 
   const msgEl = document.createElement('div');
   msgEl.className = 'kicked-overlay-msg';
@@ -274,12 +275,7 @@ function createMasterApprovalOverlayEl(sessionId: string, requesterId: string): 
   const shortId = requesterId.length > 12 ? requesterId.slice(0, 8) + '...' : requesterId;
   dialog.innerHTML = `
     <div class="master-approval-icon">
-      <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-        <circle cx="8.5" cy="7" r="4"/>
-        <path d="M20 8v6"/>
-        <path d="M23 11h-6"/>
-      </svg>
+      ${uiIcon('userCheck', 32)}
     </div>
     <h3>${t('masterRequestTitle') || 'Control Request'}</h3>
     <p>${t('masterRequestMessage') || 'Another window wants to take control of this terminal.'}</p>

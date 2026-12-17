@@ -18,7 +18,7 @@ import {
   MsgMasterApproval,
   MsgMasterReclaim,
 } from './protocol';
-import { AppSettings, getTheme, getColorSchemeBg, hexToRgba } from './themes';
+import { AppSettings, getTheme, getColorSchemeBg } from './themes';
 import { loadFont, getFontFamily, getEffectiveFontWeight } from './fonts';
 import { DrawerManager } from './drawer';
 import { registerFileLinkProvider, getSSHDirProbe, clearSSHDirProbe } from './terminal-file-link';
@@ -448,7 +448,7 @@ class TerminalRegistryClass {
     const terminalTheme = (() => {
       if (!theme) return undefined;
       const bgHex = this.settings ? getColorSchemeBg(this.settings.colorScheme) : theme.background!;
-      const bg = hasBackgroundImage ? 'rgba(0,0,0,0)' : (opacityVal < 1 ? hexToRgba(bgHex, opacityVal) : bgHex);
+      const bg = hasBackgroundImage || opacityVal < 1 ? 'rgba(0,0,0,0)' : bgHex;
       return { ...theme, background: bg };
     })();
 
@@ -1212,7 +1212,7 @@ class TerminalRegistryClass {
     const terminalTheme = (() => {
       if (!theme) return undefined;
       const bgHex = this.settings ? getColorSchemeBg(this.settings.colorScheme) : theme.background!;
-      const bg = hasBackgroundImage ? 'rgba(0,0,0,0)' : (opacityVal < 1 ? hexToRgba(bgHex, opacityVal) : bgHex);
+      const bg = hasBackgroundImage || opacityVal < 1 ? 'rgba(0,0,0,0)' : bgHex;
       return { ...theme, background: bg };
     })();
 

@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -26,6 +27,7 @@ function editor(desktop = true) {
     },
   };
   const deps = {
+    uiIcon: symbols.icon,
     document, supportsConnectionWorkflow: desktop, t: (key: string) => key,
     loadGroupOrder: () => ['dev'], getConnectionGroup: () => '', sshKey: String,
     setConnectionGroup() {}, removeConnectionGroup() {}, refreshKeyHints() {},

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * ai-capsule-layout.ts — AI chat panel layout mode management
  *
@@ -27,8 +28,8 @@ const SIDE_MAX_RATIO = 0.45;
 
 // ── SVG icons ──
 
-export const SVG_LAYOUT_SIDE = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="12" rx="2"/><line x1="10" y1="2" x2="10" y2="14"/></svg>`;
-export const SVG_LAYOUT_BOTTOM = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="12" rx="2"/><line x1="1" y1="10" x2="15" y2="10"/></svg>`;
+export const SVG_LAYOUT_SIDE = uiIcon('panelRight', 14);
+export const SVG_LAYOUT_BOTTOM = uiIcon('panelBottom', 14);
 
 // ── Persistence ──
 
@@ -162,7 +163,7 @@ export function createSideInputArea(
 
   const modelArrow = document.createElement('span');
   modelArrow.className = 'ai-side-model-arrow';
-  modelArrow.innerHTML = `<svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polyline points="2 3 4 5 6 3"/></svg>`;
+  modelArrow.innerHTML = uiIcon('chevronDown', 8);
 
   const modelDropdown = document.createElement('div');
   modelDropdown.className = 'ai-side-model-dropdown styled-scrollbar';
@@ -200,7 +201,7 @@ export function createSideInputArea(
   const chatHistBtn = document.createElement('button');
   chatHistBtn.className = 'ai-side-btn ai-side-btn-chat-history';
   chatHistBtn.title = t('aiChatHistory');
-  chatHistBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12v8a1 1 0 01-1 1H5l-3 2.5V4a1 1 0 011-1z"/><line x1="5" y1="6.5" x2="11" y2="6.5"/><line x1="5" y1="9" x2="9" y2="9"/></svg>`;
+  chatHistBtn.innerHTML = uiIcon('recent', 14);
   chatHistBtn.addEventListener('click', () => {
     callbacks.toggleSideChatHistory(callbacks.resolveCurrentInstance(instance));
   });

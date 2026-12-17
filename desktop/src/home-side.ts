@@ -25,7 +25,7 @@ import {
 const UNGROUPED = '__ungrouped__';
 const L = (zh: string, en: string): string => (settings?.language === 'zh' ? zh : en);
 
-const STAR_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.2 1.03 6L12 17l-5.38 2.8 1.03-6L3.3 9.6l6-.9z"/></svg>`;
+const STAR_SVG = icon('star', 12);
 
 // Favourites live in connection-pins.ts; re-exported for existing callers.
 import { isPinned, togglePin } from './connection-pins';

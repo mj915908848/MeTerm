@@ -38,7 +38,6 @@
 |---|---|---|
 | Global search | `⌘⇧P` | `Ctrl+Shift+P` |
 | Global search (Home only) | `⌘K` | `Ctrl+K` |
-| Save or open a workspace | `⌘⇧O` | `Ctrl+Shift+O` |
 | Find in the current pane | `⌘F` | `Ctrl+Shift+F` |
 | Insert or run a snippet | `⌘⇧S` | `Ctrl+Shift+S` |
 | Open the current connection in a new tab | `⌘D` | `Ctrl+Shift+D` |
@@ -47,11 +46,11 @@
 
 Filter saved connections by group, favorites or recent use. Select **…** for details. Double-click to connect, or hold Shift while clicking **Connect** to force a new session. In an SSH tab, **+** opens another connection to the same host. Select terminal text to copy it or draft an AI question (up to 4,000 characters). Review the draft before sending. Choose a theme and accent in Settings → Appearance.
 
-Home counts saved connections, live sessions in this window and valid workspaces. Select a live session to focus its tab. SSH status in favorites and recent connections uses existing sessions without probing hosts. Select a workspace to restore its layout without changing directories. Each section remembers whether it was collapsed.
+Home counts saved connections and live sessions in this window. Select a live session to focus its tab. SSH status in favorites and recent connections uses existing sessions without probing hosts. Each section remembers whether it was collapsed.
 
 ### Global search
 
-Select **Search all** above the home connection list or the magnifier in the terminal toolbar. Search hosts, addresses, groups, workspaces and settings. Use ↑↓ to select, Enter to open and Esc to clear or close. For hosts, Shift+Enter starts another session and ⌘E or Ctrl+E edits the connection. Choose **Filter connection list** on the home page to keep matching hosts for multi-selection. Click × to clear the filter.
+Select **Search all** above the home connection list or the magnifier in the terminal toolbar. Search hosts, addresses, groups and settings. Use ↑↓ to select, Enter to open and Esc to clear or close. For hosts, Shift+Enter starts another session and ⌘E or Ctrl+E edits the connection. Choose **Filter connection list** on the home page to keep matching hosts for multi-selection. Click × to clear the filter.
 
 In a terminal, toggle the AI panel or available file manager, or find a snippet by name. Command bodies are excluded from search. Review the full command and its destination before sending.
 
@@ -68,18 +67,6 @@ In Settings › Shortcuts, search by action or current binding. Select a binding
 In Settings on Windows or macOS, press Ctrl+F or ⌘F to search. Combine English and Chinese terms such as `AI 上下文` or `terminal font size`. Esc clears the search. Choose **Common** for frequent options or jump to a section on the Terminal and AI pages.
 
 **Modified** lists resettable preferences with their current and default values. Click a name to locate its control, reset one item, or review the list before resetting a category. Credentials, permission rules, host notes and command snippets are excluded.
-
-### Save and reopen a workspace
-
-On Windows and macOS, Ctrl-click (⌘-click on Mac) saved SSH hosts on the home page, or Shift-click a range. Select at least two and choose **SSH workspace** below the list. Preview one tab per connection. Choose **Open now** to start sessions, or enter a name and save the layout without connecting.
-
-1. Arrange your tabs. Click the layout icon in the toolbar, enter a name and select **Save current window**. MeTerm asks before replacing an existing workspace.
-2. Select **Open** in the workspace list. MeTerm adds tabs to the current window and opens legacy panes as separate tabs in order, preserving focus. If one tab fails to connect, the others can still open. Choose **Retry failed tabs** to try again without duplicating successful sessions.
-
-Each workspace supports up to 64 tabs. Layouts, directories and connection identifiers stay on this device. Reopening creates new sessions. Workspaces do not store passwords, terminal output or running processes.
-
-- **Local** sessions open the recorded directory in the default shell.
-- **SSH** uses saved connections. Directory restore is off by default. Enable the shell hook and select the directory option in the workspace panel to let MeTerm try `cd` at the first Bash or Zsh prompt.
 
 ### Batch commands
 

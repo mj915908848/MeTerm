@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { getLanguage, t, tf } from './i18n';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { appendToRunGroup, collapseToolGroups } from './ai-capsule-tool-ui';
@@ -18,7 +19,7 @@ import { supportsHostMemory } from './app-state';
 import { hostNotesLoadedNotice, hostNotesKeyForSession } from './ai-host-notes-popover';
 import { TabManager } from './tabs';
 
-export const LLM_SEND_SVG = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8L7 3.5 13.5 2.5 12.5 9 8 13.5z"/><path d="M2.5 8L6.5 6.5 9.5 9.5 8 13.5"/><circle cx="9.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`;
+export const LLM_SEND_SVG = uiIcon('arrowUp', 16);
 
 export function updateButtonHighlight(instance: AICapsuleInstance): void {
   const termBtn = instance.element.querySelector('.ai-bar-btn-term') as HTMLButtonElement;

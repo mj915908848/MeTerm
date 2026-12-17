@@ -10,7 +10,7 @@ import { executeAgentCommand } from './ai-tools-shell';
 import { isDangerousCommand, isExtremelyDangerous } from './ai-danger-patterns';
 import { redactEvidence } from './ai-diagnosis';
 import { readyForBatch, runBatch, validBatchCommand, type BatchRow, type BatchState } from './batch-model';
-import './styles/workspaces.css';
+import './styles/batch-commands.css';
 
 const L = (zh: string, en: string) => settings.language === 'zh' ? zh : en;
 
@@ -26,7 +26,7 @@ export function openBatchCommands(items: ConnectionItem[]): void {
   if (!supportsConnectionWorkflow || document.querySelector('dialog[open]') ||
     items.length < 2 || items.length > 64 || items.some(i => i.type !== 'ssh')) return;
   const dialog = document.createElement('dialog');
-  dialog.className = 'ws-dialog batch-dialog';
+  dialog.className = 'batch-dialog';
   const title = L('批量操作', 'Batch commands');
   dialog.setAttribute('aria-label', title);
   const header = document.createElement('header');
@@ -118,7 +118,7 @@ export function openBatchCommands(items: ConnectionItem[]): void {
   });
   const initial = rows.filter(r => r.row.state === 'ready').map(r => r.row);
   const submit = button(L('核对并执行', 'Review and run'), () => { void run(initial); });
-  submit.className = 'ws-primary';
+  submit.className = 'batch-primary';
   const stop = button(L('停止后续发送', 'Stop pending'), () => { pending.abort(); render(); });
   const done = button(L('关闭', 'Close'), () => dialog.close());
   const retryFailed = button(L('仅重试失败主机', 'Retry failed hosts'), () => {

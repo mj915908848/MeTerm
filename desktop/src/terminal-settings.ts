@@ -1,7 +1,7 @@
 import type { Terminal } from '@xterm/xterm';
 import { CanvasAddon } from '@xterm/addon-canvas';
 import { LigaturesAddon } from '@xterm/addon-ligatures';
-import { AppSettings, getTheme, getColorSchemeBg, hexToRgba, hexToOscRgb } from './themes';
+import { AppSettings, getTheme, getColorSchemeBg, hexToOscRgb } from './themes';
 import { markThumbnailChanged } from './terminal-thumbnail-feed';
 import { getFontFamily, getEffectiveFontWeight } from './fonts';
 import { encodeMessage, encodeResize, MsgInput } from './protocol';
@@ -36,32 +36,15 @@ export function applySettingsToTerminal(mt: ManagedTerminal, settings: AppSettin
   const fontWeight = getEffectiveFontWeight(settings.fontFamily, settings.fontWeight || 400);
   console.log(`[terminal] applySettings: fontFamily="${fontFamily}" fontWeight=${fontWeight} (raw=${settings.fontWeight})`);
 
-  // Use rgba background so only the background is transparent, not the text
-  const bgHex = getColorSchemeBg(settings.colorScheme);
+  // The panel paints translucency once, across both the grid and its margins.
   const opacity = Math.max(20, Math.min(100, settings.opacity)) / 100;
   const hasBackgroundImage = !!settings.backgroundImage;
-  // When a bg image is active, the terminal canvas must be fully transparent so
-  // text floats over the image+overlay stack. The container itself is also made
-  // transparent so padding areas don't show a mismatched solid color.
-  // Without an image, set container background = canvas background so the
-  // padding areas always match the terminal color.
   const needsTransparency = isWindowsPlatform || opacity < 1 || hasBackgroundImage;
-  const bgColor = hasBackgroundImage ? 'rgba(0,0,0,0)' : (opacity < 1 ? hexToRgba(bgHex, opacity) : bgHex);
+  const bgHex = getColorSchemeBg(settings.colorScheme);
+  const background = hasBackgroundImage || opacity < 1 ? 'rgba(0,0,0,0)' : bgHex;
   mt.terminal.options.allowTransparency = needsTransparency;
-  mt.terminal.options.theme = { ...theme, background: bgColor };
-  // Padding color fix: match container background to the canvas color so the
-  // padding areas don't show a mismatched color from the parent.
-  // When bg image is active, keep transparent so image shows through padding areas.
-  // When opacity < 1, leave transparent to avoid double-stacking (container rgba
-  // on top of canvas rgba makes the terminal appear darker than intended).
-  // When opacity == 1 (opaque), set the exact theme color so padding matches canvas.
-  if (hasBackgroundImage) {
-    mt.container.style.backgroundColor = 'transparent';
-  } else if (opacity >= 1) {
-    mt.container.style.backgroundColor = bgHex;
-  } else {
-    mt.container.style.backgroundColor = '';
-  }
+  mt.terminal.options.theme = { ...theme, background };
+  mt.container.style.backgroundColor = '';
   mt.terminal.options.fontSize = settings.fontSize;
   mt.terminal.options.fontFamily = fontFamily;
   mt.terminal.options.fontWeight = fontWeight;

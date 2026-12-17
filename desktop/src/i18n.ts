@@ -767,30 +767,6 @@ export interface Translations {
   snippetPaletteSearch: string;
   snippetPaletteHint: string;
   snippetPaletteHintMac: string;
-  wsTitle: string;
-  wsFromHosts: string;
-  wsOpenNow: string;
-  wsSaveLayout: string;
-  wsHostsHint: string;
-  wsSshOnly: string;
-  wsClose: string;
-  wsName: string;
-  wsHint: string;
-  wsSave: string;
-  wsOpen: string;
-  wsSaved: string;
-  wsOpening: string;
-  wsDelete: string;
-  wsReplace: string;
-  wsConfirmDelete: string;
-  wsDirectory: string;
-  wsEmpty: string;
-  wsTabs: string;
-  wsNotReady: string;
-  wsMissing: string;
-  wsInvalid: string;
-  wsFailed: string;
-  wsRetryFailed: string;
   snippetManage: string;
   snippetEmpty: string;
   snippetNoMatch: string;
@@ -1471,7 +1447,7 @@ const translations: Record<Language, Translations> = {
     fileLinkConfirmOpen: 'Open',
     fileLinkSkipConfirmSetting: 'Confirm Before Opening File Links',
     autoNewSession: 'Open a Local Terminal on Startup',
-    globalSearch: 'Search hosts, workspaces, settings and commands',
+    globalSearch: 'Search hosts, settings and commands',
     homeSearchPlaceholder: 'Search connections, commands or docs',
     homeGroupUngrouped: 'Ungrouped',
     homeGroupNew: 'New Group',
@@ -1590,30 +1566,6 @@ const translations: Record<Language, Translations> = {
     snippetPaletteSearch: 'Search snippets',
     snippetPaletteHint: 'Enter send · Alt+Enter insert without running · Esc close',
     snippetPaletteHintMac: 'Enter send · ⌥Enter insert without running · Esc close',
-    wsTitle: 'Workspaces',
-    wsFromHosts: 'SSH workspace',
-    wsOpenNow: 'Open now',
-    wsSaveLayout: 'Save workspace',
-    wsHostsHint: 'Open each host in a new tab or save the workspace for later.',
-    wsSshOnly: 'Select only SSH connections (up to 64).',
-    wsClose: 'Close',
-    wsName: 'Workspace name',
-    wsHint: 'Save the tabs in this window. Opening a workspace adds new tabs and keeps existing sessions.',
-    wsSave: 'Save current window',
-    wsOpen: 'Open',
-    wsSaved: 'Saved',
-    wsOpening: 'Opening workspace…',
-    wsDelete: 'Delete',
-    wsReplace: 'Replace saved workspace?',
-    wsConfirmDelete: 'Delete saved workspace?',
-    wsDirectory: 'Restore SSH directories with cd (requires Shell Hook and Bash or Zsh)',
-    wsEmpty: 'No saved workspaces yet.',
-    wsTabs: 'tabs',
-    wsNotReady: 'Wait for pending sessions or close ended tabs first.',
-    wsMissing: 'Connection or asset missing or changed',
-    wsInvalid: 'Invalid workspace or too many panes (maximum 64).',
-    wsFailed: 'Could not restore these tabs',
-    wsRetryFailed: 'Retry failed tabs ({count})',
     snippetManage: 'Manage…',
     snippetEmpty: 'No snippets yet. Add them under Settings › Terminal › Snippets.',
     snippetNoMatch: 'No matching snippet',
@@ -2292,7 +2244,7 @@ const translations: Record<Language, Translations> = {
     fileLinkConfirmOpen: '打开',
     fileLinkSkipConfirmSetting: '打开文件链接前确认',
     autoNewSession: '启动时新建本地终端',
-    globalSearch: '搜索主机、工作区、设置和命令',
+    globalSearch: '搜索主机、设置和命令',
     homeSearchPlaceholder: '搜索连接、指令或文档',
     homeGroupUngrouped: '未分组',
     homeGroupNew: '新建分组',
@@ -2411,30 +2363,6 @@ const translations: Record<Language, Translations> = {
     snippetPaletteSearch: '搜索命令片段',
     snippetPaletteHint: 'Enter 发送 · Alt+Enter 只插入不执行 · Esc 关闭',
     snippetPaletteHintMac: 'Enter 发送 · ⌥Enter 只插入不执行 · Esc 关闭',
-    wsTitle: '工作区',
-    wsFromHosts: 'SSH 工作区',
-    wsOpenNow: '立即打开',
-    wsSaveLayout: '保存工作区',
-    wsHostsHint: '每台主机在独立标签中打开。也可保存为工作区，稍后打开。',
-    wsSshOnly: '请仅选择 SSH 连接，最多 64 台。',
-    wsClose: '关闭',
-    wsName: '工作区名称',
-    wsHint: '保存当前窗口的标签顺序。打开工作区会新建标签，保留已有会话。',
-    wsSave: '保存当前窗口',
-    wsOpen: '打开',
-    wsSaved: '已保存',
-    wsOpening: '正在打开工作区…',
-    wsDelete: '删除',
-    wsReplace: '覆盖已有工作区？',
-    wsConfirmDelete: '删除已保存的工作区？',
-    wsDirectory: '用 cd 恢复 SSH 目录（需开启 Shell Hook，支持 Bash 和 Zsh）',
-    wsEmpty: '还没有保存的工作区。',
-    wsTabs: '个标签',
-    wsNotReady: '请等待连接完成，或先关闭已结束的会话。',
-    wsMissing: '连接、资产或账号不存在或已变更',
-    wsInvalid: '工作区数据无效或窗格过多（最多 64 个）。',
-    wsFailed: '以下标签未能恢复',
-    wsRetryFailed: '仅重试失败标签（{count}）',
     snippetManage: '管理…',
     snippetEmpty: '还没有命令片段，可以在 设置 › 终端 › 命令片段 里添加。',
     snippetNoMatch: '没有匹配的命令片段',

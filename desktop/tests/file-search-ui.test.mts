@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ function load(name: string) {
   const js = ts.transpile(readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8'),
     { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const exports: any = {};
-  const deps = { isMacPlatform: true, settings: { language: 'en' }, getFileIcon: () => '',
+  const deps = { isMacPlatform: true, settings: { language: 'en' }, ...symbols,
     formatSize: String, escapeHtml: String };
   new Function('exports', 'require', 'document', js)(exports, () => deps, { createElement: element });
   return exports;

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { registerSelect } from './settings-catalog';
 import { openRunStats } from './ai-run-stats-dialog';
 import { AppSettings } from './themes';
@@ -21,8 +22,8 @@ import {
   settingLabel,
 } from './settings-ai-permission';
 
-const EYE_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.5"/></svg>`;
-const CLOSE_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>`;
+const EYE_ICON = uiIcon('eye', 14);
+const CLOSE_ICON = uiIcon('x', 14);
 
 /**
  * Settings › AI. Groups include model services, replies, agent, web search,
@@ -296,7 +297,7 @@ function createProviderList(
     if (entry.hasApiKey) {
       const clearKeyBtn = document.createElement('button');
       clearKeyBtn.className = 'settings-toggle-btn';
-      clearKeyBtn.textContent = '×';
+      clearKeyBtn.innerHTML = uiIcon('x', 13);
       clearKeyBtn.title = current.language === 'zh' ? '删除已保存的 API Key' : 'Delete saved API Key';
       clearKeyBtn.onclick = () => {
         entry.apiKey = '';
@@ -583,7 +584,7 @@ function createWebSearchRows(
   if (current.searxngHasPassword) {
     const clearSearxPassword = document.createElement('button');
     clearSearxPassword.className = 'settings-toggle-btn';
-    clearSearxPassword.textContent = '×';
+    clearSearxPassword.innerHTML = uiIcon('x', 13);
     clearSearxPassword.title = current.language === 'zh' ? '删除已保存的密码' : 'Delete saved password';
     clearSearxPassword.onclick = () => {
       searxPassInput.value = '';

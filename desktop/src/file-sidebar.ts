@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * file-sidebar.ts — Left sidebar file manager (tree view)
  *
@@ -424,26 +425,21 @@ class SidebarManagerClass {
         <div class="sidebar-breadcrumb"></div>
         <div class="sidebar-actions">
           <button class="btn-sidebar-switch-mode" title="${t('sidebarSwitchView')}">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="12" rx="2"/><line x1="1" y1="10.5" x2="15" y2="10.5"/></svg>
+            ${uiIcon('panelBottom', 12)}
           </button>
           <button class="btn-sidebar-transfers" title="${t('transferList')}">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 12V4M1.5 6.5L4 4l2.5 2.5"/><path d="M12 4v8M9.5 9.5L12 12l2.5-2.5"/>
-            </svg>
+            ${uiIcon('arrowUpDown', 12)}
           </button>
           <button class="btn-sidebar-lock" title="${t('sidebarUnlockRoot')}">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="7" width="10" height="7" rx="1.5"/>
-              <path d="M5 7V5a3 3 0 0 1 6 0" />
-            </svg>
+            ${uiIcon('lockKeyhole', 12)}
           </button>
           <button class="btn-sidebar-search" title="搜索文件">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>
+            ${uiIcon('search', 12)}
           </button>
         </div>
       </div>
       <div class="sidebar-search-row" style="display:none">
-        <span class="sidebar-search-icon"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg></span>
+        <span class="sidebar-search-icon">${uiIcon('search', 12)}</span>
         <input class="sidebar-search-input" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" />
         <button class="sidebar-search-clear" type="button" tabindex="-1" style="display:none">&times;</button>
       </div>
@@ -457,7 +453,7 @@ class SidebarManagerClass {
             <button class="stf-btn" data-filter="active" title="${t('transferFilterActive')}">●</button>
           </div>
           <button class="stf-clear" title="${t('transferClearHistory')}">
-            <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M5 2V1h6v1h4v1H1V2h4zm1 3v8h1V5H6zm3 0v8h1V5H9zM2 4l1 11h10l1-11H2z" fill="currentColor"/></svg>
+            ${uiIcon('trash2', 11)}
           </button>
         </div>
         <div class="sidebar-transfer-list"></div>
@@ -894,15 +890,9 @@ class SidebarManagerClass {
     lockBtn.classList.toggle('active', instance.locked);
     lockBtn.title = instance.locked ? t('sidebarLockRoot') : t('sidebarUnlockRoot');
     if (instance.locked) {
-      lockBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="7" width="10" height="7" rx="1.5"/>
-        <path d="M5 7V5a3 3 0 0 1 6 0v2"/>
-      </svg>`;
+      lockBtn.innerHTML = uiIcon('lockKeyhole', 12);
     } else {
-      lockBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="7" width="10" height="7" rx="1.5"/>
-        <path d="M5 7V5a3 3 0 0 1 6 0" />
-      </svg>`;
+      lockBtn.innerHTML = uiIcon('lockKeyholeOpen', 12);
     }
   }
 
@@ -996,7 +986,7 @@ class SidebarManagerClass {
 
     let revealHtml = '';
     if (r.type === 'download' && r.status === 'completed' && r.savePath) {
-      revealHtml = `<button class="st-action st-reveal" data-action="reveal" data-id="${r.id}" data-save-path="${escapeHtml(r.savePath)}" title="${escapeHtml(r.savePath)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h3.879a1.5 1.5 0 0 1 1.06.44L8.562 3.5H13.5A1.5 1.5 0 0 1 15 5v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9z" fill="currentColor"/></svg></button>`;
+      revealHtml = `<button class="st-action st-reveal" data-action="reveal" data-id="${r.id}" data-save-path="${escapeHtml(r.savePath)}" title="${escapeHtml(r.savePath)}">${uiIcon('folderOpen', 12)}</button>`;
     }
 
     const date = new Date(r.timestamp).toLocaleString(getLanguage() === 'zh' ? 'zh-CN' : 'en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });

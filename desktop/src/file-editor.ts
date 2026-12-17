@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * file-editor.ts — Tabbed editor window content.
  * Each tab has its own EditorView + wrapper div. Switching tabs shows/hides wrappers.
@@ -558,7 +559,7 @@ function renderTabs(): void {
     btn.appendChild(trackOuter);
     const closeBtn = document.createElement('span');
     closeBtn.className = 'tab-close';
-    closeBtn.innerHTML = '<svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 1l6 6M7 1l-6 6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+    closeBtn.innerHTML = uiIcon('x', 8);
     closeBtn.addEventListener('click', (e) => { e.stopPropagation(); void closeTab(id); });
     btn.appendChild(closeBtn);
     tabBarEl.appendChild(btn);

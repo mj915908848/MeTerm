@@ -33,7 +33,7 @@ html.fs-mac.platform-macos.vibrancy-active #app {
 }
 
 html.fs-mac.platform-macos.vibrancy-active #terminal-panel {
-  background: rgb(var(--bg-primary)) !important;
+  background: rgb(var(--terminal-rgb, var(--bg-primary))) !important;
 }
 
 html.fs-mac.platform-macos.vibrancy-active #window-toolbar {

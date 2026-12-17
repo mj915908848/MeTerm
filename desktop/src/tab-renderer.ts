@@ -162,9 +162,9 @@ export function renderTabs(): void {
     const focusedConfig = focusedSessionId ? sshConfigMap.get(focusedSessionId) : undefined;
     const displayTitle = resolveSshTabTitle(tab.title, focusedConfig, sshTabTitleMode);
     const isSSH = tabLeaves.some((l) => sshConfigMap.has(l.sessionId));
-    const cloudIconSvg = isSSH ? '<svg class="tab-ssh-icon" width="12" height="12" viewBox="0 0 24 24" fill="#3b82f6"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>' : '';
+    const sshIconSvg = isSSH ? icon('ssh', 12, 'tab-ssh-icon') : '';
     const hasIcon = isSSH;
-    const iconArea = hasIcon ? `<span class="tab-icon-area">${cloudIconSvg}</span>` : '';
+    const iconArea = hasIcon ? `<span class="tab-icon-area">${sshIconSvg}</span>` : '';
     node.innerHTML = `${iconArea}<span class="title-tab-track"><span class="title-tab-track-inner"><span class="title-tab-text primary">${escapeHtml(displayTitle)}</span><span class="title-tab-text duplicate" aria-hidden="true">${escapeHtml(displayTitle)}</span></span></span>`;
     node.title = `${displayTitle} · ${statusLabel(tab.status)}`;
     node.onclick = async () => {
@@ -177,7 +177,7 @@ export function renderTabs(): void {
 
     const close = document.createElement('span');
     close.className = 'tab-close';
-    close.textContent = '×';
+    close.innerHTML = icon('x', 13);
     close.onclick = async (e) => {
       e.stopPropagation();
       await TabManager.closeTab(tab.id);

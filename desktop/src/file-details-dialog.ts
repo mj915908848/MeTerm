@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * file-details-dialog.ts — 文件/文件夹"详情"模态弹窗
  *
@@ -139,7 +140,7 @@ export function showFileDetailsDialog(
   overlay.innerHTML = `
     <div class="drawer-modal file-details-modal">
       <button class="file-details-close" type="button" aria-label="关闭">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
+        ${uiIcon('x', 14)}
       </button>
       <div class="drawer-modal-title file-details-title">${escapeHtml(info.name)} — 详情</div>
       <div class="file-details-scroll">

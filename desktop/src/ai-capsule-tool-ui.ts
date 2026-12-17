@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { toolOutcome } from './ai-tool-outcome';
 import { pendingTool } from './ai-task-resume';
 import { escapeHtml } from './status-bar';
@@ -100,7 +101,7 @@ function syncDisclosure(group: Element) {
   group.querySelector(':scope > .ai-tool-group-header')?.setAttribute('aria-expanded', String(!group.classList.contains('collapsed')));
 }
 
-const CHEVRON_SVG = `<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 2 6.5 5 3.5 8"/></svg>`;
+const CHEVRON_SVG = uiIcon('chevronRight', 10);
 
 function lastVisibleChild(container: Element): Element | null {
   let el = container.lastElementChild;
@@ -1345,14 +1346,9 @@ export function restoreTodoBoardFromHistory(instance: AICapsuleInstance): void {
 }
 
 function chevron(dir: 'right' | 'down'): string {
-  const d = dir === 'right' ? 'M4 2L9 6L4 10' : 'M2 4L6 9L10 4';
-  return `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="${d}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
+  return uiIcon(dir === 'right' ? 'chevronRight' : 'chevronDown', 12);
 }
 
 function checkGlyph(): string {
-  return `<svg width="10" height="10" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M2.5 6.5L5 9L9.5 3.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
+  return uiIcon('check', 10);
 }

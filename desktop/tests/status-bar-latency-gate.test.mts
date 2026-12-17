@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 /**
  * The latency capsule next to `● user@host` describes *that* connection, so
  * when the readout is not on screen there is nothing to measure — and nothing
@@ -174,6 +175,7 @@ function boot(): Harness {
     clearInterval: () => {},
     console,
     require: (specifier: string) => {
+      if (specifier === './icons') return symbols;
       if (specifier === './i18n') return { t: (key: string) => key, tf: (key: string, vars: Record<string, unknown>) => `${key} ${JSON.stringify(vars)}` };
       throw new Error(`unexpected import ${specifier}`);
     },

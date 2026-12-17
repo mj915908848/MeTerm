@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import * as model from '../src/workspace-model.ts';
 
 const js = ts.transpile(readFileSync(new URL('../src/home-overview.ts', import.meta.url), 'utf8'),
   { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
@@ -25,18 +24,11 @@ function boot() {
     setItem: { value: (k: string, v: string) => { data[k] = v; } },
     removeItem: { value: (k: string) => { delete data[k]; } },
   });
-  const ws = JSON.stringify({ version: 1, name: 'prod', active: 0,
-    tabs: [{ type: 'leaf', focused: true, target: { kind: 'local', cwd: '/tmp' } }] });
-  Object.assign(data, { 'ws:prod': ws, 'ws:invalid': '{', 'ws:renamed': ws });
   const deps: Record<string, unknown> = {
     './app-state': { settings: { language: 'zh' }, supportsConnectionWorkflow: true },
     './connection-navigation': { liveDashboardPanes: () => [{ name: 'a', label: 'Tab 2', focus: () => calls.push('focus') }] },
     './home-dashboard-left': { collectAllConnections: () => [{}, {}], renderStartLists() {} },
     './i18n': { t: (key: string) => key },
-    './notify': { showToast: () => calls.push('error') },
-    './workspace-model': model,
-    './workspaces': { workspacePrefix: 'ws:', openWorkspaces() {} },
-    './workspace-sessions': { restoreWorkspace: (item: model.Workspace, dirs: boolean) => calls.push([item.name, dirs]) },
   };
   const api: any = {};
   new Function('exports', 'require', 'document', 'localStorage', js)(
@@ -46,23 +38,18 @@ function boot() {
     const root = new NodeStub();
     const refresh = api.createOverview(root);
     refresh();
-    const [stats, live, favorites, spaces] = root.children;
-    return { stats, live, favorites, spaces, refresh };
+    const [stats, live, favorites] = root.children;
+    return { stats, live, favorites, refresh };
   };
   return { mount, calls, data };
 }
 
-test('overview counts only valid workspaces and restores without directory commands', async () => {
-  const { mount, calls, data } = boot();
-  const { stats, live, spaces } = mount();
-  assert.deepEqual(stats.children.map((node: any) => node.children[0].textContent), ['2', '1', '1']);
+test('overview counts connections and focuses live sessions', async () => {
+  const { mount, calls } = boot();
+  const { stats, live } = mount();
+  assert.deepEqual(stats.children.map((node: any) => node.children[0].textContent), ['2', '1']);
   live.children[1].children[0].onclick();
-  const open = spaces.children[1].children[0].children[0].onclick;
-  open();
-  assert.deepEqual(calls, ['focus', ['prod', false]]);
-  delete data['ws:prod'];
-  open();
-  assert.equal(calls.at(-1), 'error');
+  assert.deepEqual(calls, ['focus']);
 });
 
 test('module collapse persists independently across refresh and remount', () => {

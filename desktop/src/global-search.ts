@@ -9,10 +9,6 @@ import { openSettings, showHomeView } from './view-manager';
 import { renderTabs } from './tab-renderer';
 import { runNewConnectionAction } from './connection-sidebar';
 import { matchesSetting, preferences, searchTerms, type Preference } from './settings-catalog';
-import { decodeWorkspace } from './workspace-model';
-import { workspacePrefix, openWorkspaces } from './workspaces';
-import { restoreWorkspace } from './workspace-sessions';
-import { t } from './i18n';
 import { showToast } from './notify';
 import type { IconName } from './icons';
 
@@ -44,7 +40,6 @@ export function searchCommands(): Command[] {
   }
   add('ssh', 'plus', '新建 SSH 连接', 'New SSH connection', () => runNewConnectionAction('ssh'));
   add('local', 'terminal', '新建本地终端', 'New local terminal', () => runNewConnectionAction('local'));
-  add('workspaces', 'gallery', '管理工作区', 'Manage workspaces', openWorkspaces);
   add('settings', 'settings', '打开设置', 'Open settings', () => openSettings());
   add('shortcuts', 'settings', '管理快捷键', 'Keyboard shortcuts', () => openSettings('shortcuts'), 'hotkeys 键位');
   add('ai', 'settings', 'AI 设置', 'AI settings', () => openSettings('ai'), '模型 model agent');
@@ -75,14 +70,6 @@ export function searchCommands(): Command[] {
         }
       }, '快捷命令 command');
     }
-  }
-  for (const key of Object.keys(localStorage).filter(k => k.startsWith(workspacePrefix)).sort()) {
-    const name = key.slice(workspacePrefix.length);
-    add(key, 'gallery', '工作区 · ' + name, 'Workspace · ' + name, async () => {
-      const item = decodeWorkspace(localStorage.getItem(key) ?? '');
-      if (!item || item.name !== name) throw new Error(t('wsInvalid'));
-      await restoreWorkspace(item, false);
-    });
   }
   function setting(key: Preference, zh: string, en: string) {
     const pref = preferences[key];

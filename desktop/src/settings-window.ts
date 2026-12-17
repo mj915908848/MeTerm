@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import {
   loadSettings,
   type AppSettings,
@@ -44,7 +45,7 @@ function createCustomTitleBar(): HTMLElement {
   const closeBtn = document.createElement('button');
   closeBtn.className = 'settings-titlebar-close';
   closeBtn.type = 'button';
-  closeBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1 9 9M9 1 1 9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+  closeBtn.innerHTML = uiIcon('x', 10);
   closeBtn.onclick = () => { void getCurrentWindow().close(); };
   titleBar.appendChild(closeBtn);
 

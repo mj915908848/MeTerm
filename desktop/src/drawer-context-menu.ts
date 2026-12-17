@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { drawerDownloads, type DownloadSelection } from './file-download-batch';
 import type { DrawerInstance } from './drawer';
 import { MsgInput } from './protocol';
@@ -813,7 +814,7 @@ async function showChmodDialog(instance: DrawerInstance, fileName: string): Prom
 
   const presetsHtml = CHMOD_PRESETS.map(p =>
     `<button class="chmod-preset${p.mode === currentMode ? ' active' : ''}" data-mode="${p.mode}" title="${p.desc}">` +
-    `${p.mode}<svg class="chmod-info-icon" viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4M8 5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>` +
+    `${p.mode}${uiIcon('about', 12, 'chmod-info-icon')}` +
     `</button>`
   ).join('');
 

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import type { SessionStatus } from './terminal';
 import { t, tf } from './i18n';
 
@@ -39,21 +40,20 @@ export function escapeHtml(text: string): string {
 
 // ─── SVG Icons (12×12 inline, stroke style) ─────────────────────
 
-const SVG_ATTR = 'width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
 
 const svgIcons = {
   /** ⚡ latency / bolt */
-  bolt: `<svg ${SVG_ATTR}><path d="M9 1.5L4 9h4l-1 5.5L12 7H8z"/></svg>`,
+  bolt: uiIcon('zap', 12),
   /** ⩉ sessions / windows grid */
-  sessions: `<svg ${SVG_ATTR}><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>`,
+  sessions: uiIcon('panelsTopLeft', 12),
   /** ↑ upload arrow */
-  upload: `<svg ${SVG_ATTR}><path d="M8 13V3"/><path d="M3.5 7.5L8 3l4.5 4.5"/></svg>`,
+  upload: uiIcon('arrowUp', 12),
   /** ↓ download arrow */
-  download: `<svg ${SVG_ATTR}><path d="M8 3v10"/><path d="M3.5 8.5L8 13l4.5-4.5"/></svg>`,
+  download: uiIcon('arrowDown', 12),
   /** ↕ bidirectional transfer */
-  transfer: `<svg ${SVG_ATTR}><path d="M5 13V3"/><path d="M2.5 5.5L5 3l2.5 2.5"/><path d="M11 3v10"/><path d="M8.5 10.5L11 13l2.5-2.5"/></svg>`,
+  transfer: uiIcon('arrowUpDown', 12),
   /** AI sparkle */
-  ai: `<svg ${SVG_ATTR}><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/><path d="M3.5 3.5l2 2M10.5 10.5l2 2M10.5 3.5l-2 2M3.5 10.5l2-2"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/></svg>`,
+  ai: uiIcon('ai', 12),
 } as const;
 
 // ─── StatusBar Class ─────────────────────────────────────────────

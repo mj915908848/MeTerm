@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // ─── AI Capsule: Thinking-mode toggle ──────────────────────
 // Quick on/off button for `aiEnableThinking`. Mirrors the trust
 // switcher's wiring so it can be mounted in both the bottom-mode
@@ -8,7 +9,7 @@ import { t } from './i18n';
 import type { AICapsuleInstance } from './ai-capsule-types';
 
 /** Brain icon — outline when off, filled-ish when on. */
-const ICON_SVG = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 2.5a2 2 0 0 0-2 2v.4a2 2 0 0 0-1 3.5 2 2 0 0 0 1 3.3v.3a2 2 0 0 0 2 2 1.5 1.5 0 0 0 2.5-1V4a1.5 1.5 0 0 0-2.5-1.5z"/><path d="M10.5 2.5a2 2 0 0 1 2 2v.4a2 2 0 0 1 1 3.5 2 2 0 0 1-1 3.3v.3a2 2 0 0 1-2 2 1.5 1.5 0 0 1-2.5-1V4a1.5 1.5 0 0 1 2.5-1.5z"/></svg>`;
+const ICON_SVG = uiIcon('brain', 16);
 
 /**
  * Build the thinking-mode quick-toggle button.

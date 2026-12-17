@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { createFileRecorder } from './ai-file-undo';
 import type { CommandResult } from './command-tracker';
 import { TerminalRegistry } from './terminal';
@@ -1225,7 +1226,7 @@ class AICapsuleManagerClass {
     const btn = document.createElement('button');
     btn.className = 'ai-bar-floating-show';
     btn.title = t('aiBarShow');
-    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>`;
+    btn.innerHTML = uiIcon('chevronUp', 16);
     btn.style.display = 'none';
     btn.addEventListener('click', () => this.showBar());
     // Mount on .terminal-area so it doesn't overlap file drawer

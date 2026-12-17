@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // Split Pane - Binary tree layout for terminal split views
 // Each tab can contain a tree of split panes, with leaves being terminal sessions.
 
@@ -199,7 +200,7 @@ class SplitPaneManagerClass {
       // the handle for a lone pane.
       const dragHandle = document.createElement('div');
       dragHandle.className = 'pane-drag-handle';
-      dragHandle.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="3" r="1.3"/><circle cx="11" cy="3" r="1.3"/><circle cx="5" cy="8" r="1.3"/><circle cx="11" cy="8" r="1.3"/><circle cx="5" cy="13" r="1.3"/><circle cx="11" cy="13" r="1.3"/></svg>';
+      dragHandle.innerHTML = uiIcon('gripVertical', 12);
 
       const titleFlyout = document.createElement('div');
       titleFlyout.className = 'pane-title-flyout';

@@ -23,7 +23,7 @@ import { openSnippetPalette } from './snippets';
 
 export function setupKeyboardShortcuts(): void {
   document.addEventListener('keydown', async (event) => {
-    if (event.target instanceof Element && event.target.closest('.ws-dialog')) return;
+    if (event.target instanceof Element && event.target.closest('.batch-dialog')) return;
     const isMac = navigator.userAgent.includes('Mac');
 
     // ── Tab switching: Ctrl+Tab / Ctrl+Shift+Tab (next/prev) ──
@@ -61,15 +61,11 @@ export function setupKeyboardShortcuts(): void {
 
     // Handle shifted navigation before the terminal guard. Keep plain Ctrl+P/O
     // for the shell and preserve the connection switcher on legacy platforms.
-    if (action === 'workspaces' || (supportsConnectionWorkflow && action === 'search')) {
+    if (supportsConnectionWorkflow ? action === 'search' : event.shiftKey && key === 'o') {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.repeat) return;
-      if (supportsConnectionWorkflow && action === 'workspaces') {
-        (await import('./workspaces')).openWorkspaces();
-      } else {
-        toggleQuickSwitcher();
-      }
+      toggleQuickSwitcher();
       return;
     }
 
