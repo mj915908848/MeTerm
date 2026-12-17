@@ -127,3 +127,25 @@ test('persistent wake failures stop after five retries', async () => {
   assert.equal(h.retries.length, 0);
   assert.equal(h.statuses.at(-1), 'disconnected');
 });
+
+test('a lost live transport checks the old session once before offering manual login', async () => {
+  const errors: string[] = [];
+  const h = harness(errors);
+  h.finishConnect();
+  await h.connectIpc(h.mt, h.callbacks);
+  errors.push('session not found');
+  const old = h.transports[0];
+  assert.equal(typeof old.onclose, 'function');
+  (old.onclose as () => void)();
+  (old.onclose as () => void)();
+  assert.equal(h.mt.transport, null);
+  assert.equal(h.retries.length, 1);
+  const retry = h.retries.shift()!;
+  assert.equal(retry.delay, 250);
+  retry.run();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.owners, [null, 'ipc-owner']);
+  assert.deepEqual(h.statuses, ['connecting', 'connected', 'reconnecting', 'connecting', 'disconnected']);
+  assert.equal(h.retries.length, 0);
+  assert.deepEqual(h.events, ['meterm-terminal-connected']);
+});
