@@ -1,6 +1,17 @@
 # MeTerm 更新记录
 
-## 未发布
+## v0.9.0
+
+### 桌面界面与终端
+
+- macOS 和 Windows 首页集中展示连接和工作区，可按分组、收藏或最近访问筛选。终端左侧连接栏可收起，右侧可切换 AI、文件、监控和备忘，状态栏移到底部。
+- 在 SSH 标签中点击「+」或按 ⌘D（Windows 用 Ctrl+Shift+D），即可新开一条到当前主机的连接。Windows 的 Ctrl+D 仍交给终端。
+- 移除终端分屏和同步输入。旧工作区打开时会按原顺序将分屏展开为独立标签页，保留焦点，不改写原存档。需要向多台主机发送命令时，可在首页多选后使用「批量操作」。
+- 选中终端文本可复制或加入 AI 草稿，确认后再发送。设置中新增主题预览、强调色和字体示例。
+
+### 传输与连接
+
+- 减少打开和关闭文件侧栏时的重复重绘。
 
 - 批量操作支持「仅重试失败主机」。确认后只向返回非零退出码且仍符合条件的主机重发命令。
 
@@ -9,6 +20,17 @@
 ---
 
 ## Changelog (English)
+
+### Desktop and terminal
+
+- Filter connections by group, favorites or recent use on the new macOS and Windows home page. The terminal has a collapsible connection list, a right toolbar for AI, files, monitoring and notes, and a bottom status bar.
+- Click **+** in an SSH tab or press ⌘D on macOS or Ctrl+Shift+D on Windows to open another connection to the same host. Ctrl+D still reaches the Windows terminal.
+- Split panes and synchronized input have been removed. Older workspaces open each pane in a separate tab, preserving order and focus without rewriting the saved layout. Use **Batch commands** on the home page to run a command on multiple hosts.
+- Copy selected terminal text or add it to an AI draft for review before sending. Settings now include theme previews, accent colors and a font sample.
+
+### Transfers and connections
+
+- Reduced redundant repaints when opening and closing the file sidebar.
 
 - Batch commands can retry multiple failed hosts together. Review and confirm the eligible hosts with nonzero exit codes before resending.
 
