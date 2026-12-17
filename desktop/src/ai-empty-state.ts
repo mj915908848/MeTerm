@@ -520,7 +520,7 @@ function buildContextHeader(
 
   // Connection indicator
   if (ctx.isSSH) {
-    parts.push(`<span class="ai-empty-ctx-ico" aria-hidden="true">${icon('server', 14)}</span><span>${escapeHtml(ctx.serverInfo || 'ssh')}</span>`);
+    parts.push(`<span class="ai-empty-ctx-ico" aria-hidden="true">${icon('server', 14)}</span><span title="${escapeHtml(ctx.serverInfo || 'ssh')}">${escapeHtml(ctx.serverInfo || 'ssh')}</span>`);
   } else {
     parts.push(`<span class="ai-empty-ctx-ico" aria-hidden="true">${icon('terminal', 14)}</span><span>${escapeHtml(t('aiChatHostLocal'))}</span>`);
   }

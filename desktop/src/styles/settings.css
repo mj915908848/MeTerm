@@ -1250,7 +1250,7 @@ html.platform-macos .settings-panel-sidebar > .settings-content {
 .settings-range output { text-align: right; color: var(--text-secondary); font: 12px var(--ui-font-stack); font-variant-numeric: tabular-nums; }
 .settings-card .settings-range .settings-slider {
   margin: 0; height: 4px; min-width: 0;
-  background: linear-gradient(to right, var(--action) var(--position), var(--fill-hover) var(--position));
+  background: linear-gradient(var(--action), var(--action)) left center / var(--position, 0%) 100% no-repeat rgba(128,128,136,.32);
 }
 .settings-range .settings-slider::-webkit-slider-thumb {
   width: 16px; height: 16px; background: white; border: 1px solid #0002;

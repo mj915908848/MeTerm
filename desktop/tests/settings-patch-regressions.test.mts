@@ -74,7 +74,7 @@ test('theme application does not overwrite a newer font size or color preference
   );
   apply({ fontSize: 14, colorScheme: 'dark', theme: 'old' });
   assert.equal(persisted.fontSize, 22); assert.equal(persisted.colorScheme, 'light');
-  assert.equal(styles.get('--terminal-rgb'), '248, 248, 248');
+  assert.equal(styles.get('--terminal-rgb'), '255, 255, 255');
   assert.deepEqual(dataset, { theme: 'light', accent: 'violet' });
   assert.deepEqual(applied, persisted);
 });

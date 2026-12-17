@@ -719,7 +719,7 @@ export function getColorSchemeBg(colorScheme: ColorScheme): string {
   switch (resolved) {
     case 'darker': return '#000000';
     case 'navy': return '#010309';
-    case 'light': return '#f8f8f8';
+    case 'light': return '#ffffff';
     default: return '#1e1e1e';
   }
 }

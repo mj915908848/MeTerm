@@ -82,7 +82,7 @@
   z-index: 301;
   animation: chat-slide-up 0.2s ease-out;
 }
-[data-theme="light"] .ai-chat-panel {
+[data-theme="light"] .ai-chat-panel:not(.ai-chat-panel--side) {
   background: rgba(255, 255, 255, 0.25);
   border-color: rgba(255, 255, 255, 0.45);
 }

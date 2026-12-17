@@ -699,6 +699,7 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     // the drag stutter, so purely visual changes take the short path.
     if (isLiveAppearanceOnly(changedSettingKeys(previous, settings))) {
       applyWindowOpacity(settings.opacity);
+      TerminalRegistry.setWindowOpacity(settings.opacity);
       applyAiBarOpacity(settings.aiBarOpacity);
       applyBackgroundImage(settings, terminalPanelEl);
       void applyVibrancy(settings.enableVibrancy);

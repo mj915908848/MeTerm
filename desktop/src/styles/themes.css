@@ -406,7 +406,7 @@ html.vibrancy-active .settings-test-btn:hover,
 html.vibrancy-active .settings-preset-btn:hover {
   background: rgba(255, 255, 255, 0.14) !important;
 }
-html.vibrancy-active .settings-slider {
+html.vibrancy-active .settings-slider:not(.settings-range *) {
   background: rgba(255, 255, 255, 0.08) !important;
 }
 html.vibrancy-active .settings-slider::-webkit-slider-thumb {

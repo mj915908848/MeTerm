@@ -186,6 +186,21 @@ class TerminalRegistryClass {
     }
   }
 
+  // Switch renderer only when crossing the opaque boundary. Keep the registry
+  // current for tabs created while the settings slider is being dragged.
+  setWindowOpacity(opacity: number): void {
+    if (!this.settings || this.settings.opacity === opacity) return;
+    const switchRenderer = (this.settings.opacity < 100) !== (opacity < 100);
+    this.settings = { ...this.settings, opacity };
+    for (const mt of this.terminals.values()) {
+      if (switchRenderer) this._applySettingsToTerminal(mt);
+      else if (opacity < 100) {
+        patchCanvasBgOpacity(mt.container, opacity / 100);
+        mt.terminal.refresh(0, mt.terminal.rows - 1);
+      }
+    }
+  }
+
   async setSettings(settings: AppSettings): Promise<void> {
     const oldEncoding = this.settings?.encoding;
     this.settings = settings;
