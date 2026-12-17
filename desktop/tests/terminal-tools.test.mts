@@ -30,7 +30,12 @@ function harness() {
   const state = { supportsConnectionWorkflow: true, isHomeView: false, isGalleryView: false };
   const active = { tab: {}, id: 'web', kind: 'ssh', host: 'WEB', port: 2222 };
   const visible = { ai: false, files: false, monitor: false };
-  function toggle(tool: keyof typeof visible) { visible[tool] = !visible[tool]; }
+  let layingOut = false;
+  const intermediate: string[] = [];
+  function toggle(tool: keyof typeof visible) {
+    if (!layingOut) intermediate.push(tool);
+    visible[tool] = !visible[tool];
+  }
   const deps: Record<string, unknown> = {
     './app-state': state,
     './ai-capsule': { AICapsuleManager: { isChatSidebarOpen: () => visible.ai, toggleChatSidebar: () => toggle('ai') } },
@@ -44,7 +49,13 @@ function harness() {
     './i18n': { t: (key: string) => key },
     './server-info-panel': { ServerInfoPanel: { isOpen: () => visible.monitor, close: () => { visible.monitor = false; } } },
     './tabs': { TabManager: { getActiveTab: () => active.tab, getActiveSessionId: () => active.id } },
-    './terminal': { TerminalRegistry: { resizeAll() {} } },
+    './terminal': { TerminalRegistry: {
+      resizeAll() {},
+      withToolLayout(change: () => void) {
+        layingOut = true;
+        try { change(); } finally { layingOut = false; }
+      },
+    } },
   };
   const api: any = {};
   new Function('exports', 'require', 'document', 'requestAnimationFrame', js)(
@@ -60,7 +71,7 @@ function harness() {
   refresh();
   const button = (tool: string) => main.children[0]?.children.find(btn => btn.dataset.tool === tool);
   const editor = () => main.children[1]?.children[1] as El & { key: string };
-  return { refresh, state, active, visible, button, editor, click: (tool: string) => button(tool)!.onclick!() };
+  return { refresh, state, active, visible, button, editor, intermediate, click: (tool: string) => button(tool)!.onclick!() };
 }
 
 test('rail opens one tool at a time and follows an external AI or file toggle', () => {
@@ -122,4 +133,41 @@ test('home and gallery hide the rail and stale buttons cannot open a tool on ano
   h.state.isGalleryView = true;
   h.refresh();
   assert.equal(h.button('files'), undefined);
+});
+
+test('rail closes AI and opens files inside the same layout change', () => {
+  const h = harness();
+  for (const tool of ['ai', 'files', 'files', 'files', 'ai']) h.click(tool);
+  assert.deepEqual(h.visible, { ai: true, files: false, monitor: false });
+  assert.deepEqual(h.intermediate, []);
+});
+
+test('tool layout fits only the final grid and repaints changed dimensions before returning', () => {
+  const source = ts.transpile(readFileSync(new URL('../src/terminal.ts', import.meta.url), 'utf8'),
+    { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const api: any = {};
+  const fits: number[] = [];
+  const paints: number[][] = [];
+  let width = 86;
+  const terminal = { cols: 86, rows: 24, _core: { _renderService: {
+    _renderRows: (start: number, end: number) => paints.push([start, end]),
+  } } };
+  const deps: Record<string, unknown> = {
+    './terminal-patches': { patchCanvasTextRendering() {} },
+    './app-state': { isMacPlatform: true },
+    './terminal-resize': { scheduleResize() { fits.push(width); terminal.cols = width; } },
+  };
+  new Function('exports', 'require', 'setInterval', source)(api, (id: string) => deps[id] ?? {}, () => {});
+  const registry = api.TerminalRegistry;
+  registry.terminals.set('local', { terminal, container: { classList: { contains: (name: string) => name === 'active' } } });
+  for (const finalWidth of [86, 99, 131]) {
+    registry.withToolLayout(() => {
+      width = 131;
+      registry.resizeAll();
+      width = finalWidth;
+      registry.resizeAll();
+    });
+  }
+  assert.deepEqual(fits, [86, 99, 131]);
+  assert.deepEqual(paints, [[0, 23], [0, 23]]);
 });

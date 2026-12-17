@@ -125,9 +125,11 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
     btn.onclick = event => {
       if (isHomeView || isGalleryView || TabManager.getActiveTab() !== tab || TabManager.getActiveSessionId() !== id) return;
       const next = active === tool ? undefined : tool;
-      select(tab, id, next);
-      if (next && toggle) toggle.call(btn, event);
-      refresh();
+      TerminalRegistry.withToolLayout(() => {
+        select(tab, id, next);
+        if (next && toggle) toggle.call(btn, event);
+        refresh();
+      });
     };
     rail.appendChild(btn);
     if (focused === tool) btn.focus({ preventScroll: true });

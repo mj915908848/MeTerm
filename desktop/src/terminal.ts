@@ -875,10 +875,34 @@ class TerminalRegistryClass {
     requestAnimationFrame(() => this.scheduleSettleResize(mt));
   }
 
-  resizeAll(): void {
+  private changingTool = false;
+
+  // Closing one inspector and opening the next must never fit the intermediate
+  // full-width grid. This also covers synchronous toolbar refreshes from AI.
+  withToolLayout(change: () => void): void {
+    if (this.changingTool) return change();
+    this.changingTool = true;
+    try {
+      change();
+    } finally {
+      this.changingTool = false;
+      this.resizeAll(true);
+    }
+  }
+
+  resizeAll(toolLayout = false): void {
+    if (this.changingTool) return;
     this.terminals.forEach((mt) => {
       if (mt.container.classList.contains('active') && !mt.ended) {
+        const { cols, rows } = mt.terminal;
         this.debouncedFitAndSignal(mt);
+        if (toolLayout && isMacPlatform && (cols !== mt.terminal.cols || rows !== mt.terminal.rows)) {
+          // FitAddon clears the canvas synchronously but refresh() draws next
+          // frame. Populate the resized backing store before WebKit composites
+          // it. Keep the queued public refresh as fallback on other xterm versions.
+          const renderer = (mt.terminal as any)._core?._renderService;
+          if (!renderer?._isPaused) renderer?._renderRows?.(0, mt.terminal.rows - 1);
+        }
       }
     });
   }
