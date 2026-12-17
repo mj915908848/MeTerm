@@ -142,7 +142,7 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
         details: redactEvidence(details).slice(0, 2400),
       });
       failed.status = 'disconnected';
-      failed.title = '⚠ ' + (config.name || config.host) + ' (SSH)';
+      failed.title = (config.name || config.host) + ' (SSH)';
       TabManager.notify();
       if (isVisibleTab(failed.id)) await activateTab(failed.id);
       return;

@@ -208,25 +208,33 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
         + (status && label ? `<span class="hcm-live hcm-live-${status}">${escapeHtml(label)}</span>` : '')
         + `<button class="hsr-pin${pinned ? ' pinned' : ''}" type="button" tabindex="-1" title="${L('收藏', 'Pin')}">${STAR_SVG}</button>`;
       if (library) {
+        const pin = row.querySelector('button')!;
+        pin.tabIndex = 0;
+        pin.setAttribute('aria-pressed', String(pinned));
+        pin.setAttribute('aria-label', pin.title + ' ' + item.name);
         const group = document.createElement('span');
         group.className = 'library-group';
         group.textContent = isUngrouped ? t('homeGroupUngrouped') : g;
         const action = document.createElement('button');
         action.type = 'button';
         action.className = 'library-connect';
-        action.textContent = item.sessions?.length ? L('切换到终端', 'Switch to tab') : L('连接', 'Connect');
+        action.textContent = item.sessions?.length ? L('切换到终端', 'Switch to tab')
+          : item.attempt?.status === 'failed' ? L('重试', 'Retry')
+          : item.attempt?.status === 'connecting' ? L('查看进度', 'View progress') : L('连接', 'Connect');
+        action.title = action.textContent + ' · ' + L('按住 Shift 新建会话', 'Shift to open a new session');
+        action.setAttribute('aria-label', action.textContent + ' ' + item.name);
         action.onclick = e => { e.stopPropagation(); deps.onRowActivate?.(item, e.shiftKey); };
         const details = document.createElement('button');
         details.type = 'button';
         details.className = 'library-details';
         details.innerHTML = icon('more');
         details.title = L('连接详情', 'Connection details');
-        details.setAttribute('aria-label', details.title);
+        details.setAttribute('aria-label', details.title + ' ' + item.name);
         details.onclick = e => { e.stopPropagation(); library.details(item); };
         if (!status || !label) {
           const idle = document.createElement('span');
           idle.className = 'hcm-live library-idle';
-          idle.textContent = '—';
+          idle.textContent = L('未连接', 'Idle');
           row.append(idle);
         }
         row.append(group, action, details);

@@ -1,5 +1,5 @@
 import {
-  Activity, AppWindow, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown,
+  Columns2, Rows2, Activity, AppWindow, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown,
   ArrowUpRight, Blocks, Bookmark, Bot, Brain, ChartColumn, Check,
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleHelp,
   CircleX, ClipboardList, Command, Container, Contrast, Copy, CornerDownLeft,
@@ -17,6 +17,8 @@ import {
 } from 'lucide';
 
 const icons = {
+  columns: Columns2,
+  rows: Rows2,
   home: House,
   settings: Settings,
   plus: Plus,

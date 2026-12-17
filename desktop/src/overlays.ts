@@ -3,7 +3,8 @@ import { icon as uiIcon } from './icons';
  * overlays.ts — Full-screen overlay UIs (reconnect, kicked, viewer, reclaim, master approval).
  * Extracted from main.ts. Uses callback injection for main-loop functions to avoid circular deps.
  */
-import { t } from './i18n';
+import { t, getLanguage } from './i18n';
+import { failureReason } from './ssh-failure';
 import { escapeHtml, StatusBar } from './status-bar';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
@@ -59,6 +60,7 @@ export function showConnectingPlaceholder(label: string): void {
   }
   const placeholder = document.createElement('div');
   placeholder.id = 'ssh-connecting-placeholder';
+  placeholder.role = 'status';
   placeholder.className = 'ssh-connecting-placeholder';
   placeholder.innerHTML =
     `<div class="ssh-connecting-spinner"></div>` +
@@ -108,10 +110,6 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   // Attach overlay directly to the terminal container (not parentElement).
   // This ensures the overlay is scoped to exactly this terminal, not the whole panel.
   const parent = mt?.container ?? _terminalPanelEl;
-  if (parent !== _terminalPanelEl) {
-    parent.style.position = 'relative'; // ensure absolute overlay is scoped here
-  }
-
   // Don't duplicate
   if (parent.querySelector(`.ssh-reconnect-overlay[data-session-id="${sessionId}"]`)) return;
 
@@ -121,11 +119,13 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
   const iconEl = document.createElement('div');
   iconEl.className = 'ssh-reconnect-icon';
-  iconEl.innerHTML = uiIcon('unplug', 32);
+  iconEl.innerHTML = uiIcon('unplug', 18);
 
   const msgEl = document.createElement('div');
   msgEl.className = 'ssh-reconnect-msg';
-  msgEl.textContent = `${config.username}@${config.host} ${t('disconnected')}`;
+  msgEl.role = 'status';
+  msgEl.textContent = `${config.username}@${config.host}:${config.port || 22} · ${t('disconnected')}`;
+  msgEl.title = msgEl.textContent;
 
   const btn = document.createElement('button');
   btn.className = 'ssh-reconnect-btn';
@@ -135,6 +135,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
   const errorEl = document.createElement('div');
   errorEl.className = 'ssh-reconnect-error';
+  errorEl.role = 'alert';
 
   overlay.appendChild(iconEl);
   overlay.appendChild(msgEl);
@@ -170,6 +171,8 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     if (reconnecting || !current()) return;
     onlineRetries.get(sessionId)?.cancel();
     reconnecting = true;
+    btn.ariaBusy = 'true';
+    btn.disabled = true;
     btn.classList.add('is-reconnecting');
     btn.querySelector('span')!.textContent = t('connecting') || 'Connecting...';
     overlay.classList.add('reconnecting');
@@ -199,9 +202,11 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
       if (!current()) return;
       btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-      errorEl.textContent = String(err);
-      if (focused()) StatusBar.setError(`${t('sshFailed')}: ${String(err)}`);
+      errorEl.textContent = failureReason(String(err), getLanguage() === 'zh');
+      if (focused()) StatusBar.setConnection('disconnected', `${config.username}@${config.host}`);
     } finally {
+      btn.ariaBusy = 'false';
+      btn.disabled = false;
       reconnecting = false;
     }
   };

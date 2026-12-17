@@ -101,7 +101,7 @@ function iconButton(svg: string, label: string, onClick: (el: HTMLButtonElement)
   b.innerHTML = svg;
   b.title = label;
   b.setAttribute('aria-label', label);
-  b.setAttribute('aria-haspopup', 'menu');
+  if (svg === MORE_ICON) b.setAttribute('aria-haspopup', 'menu');
   b.onclick = () => onClick(b);
   return b;
 }
@@ -131,41 +131,47 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   searchInput.placeholder = L('筛选连接…', 'Filter connections…');
   searchInput.setAttribute('aria-label', searchInput.placeholder);
   if (supportsConnectionWorkflow) {
-    searchInput.type = 'button';
-    searchInput.value = L('搜索', 'Search');
-    searchInput.setAttribute('aria-label', t('globalSearch'));
-    searchInput.onclick = () => document.dispatchEvent(new Event('open-global-search'));
-    searchInput.addEventListener('filter-connections', event => {
-      const query = (event as CustomEvent<string>).detail;
-      searchInput.dataset.filter = query;
-      if (library) { category = 'all'; groupFilter = ''; picked = []; anchor = null; }
-      searchInput.value = query || L('搜索', 'Search');
-      clear.hidden = !query;
-      renderList();
+    searchInput.placeholder = L('名称、地址或分组', 'Name, host or group');
+    searchInput.title = searchInput.placeholder + (isMacPlatform ? ' · ⌘F' : ' · Ctrl+F');
+    searchInput.autocomplete = 'off';
+    searchInput.spellcheck = false;
+    const clear = iconButton(icon('x', 13), L('清除筛选', 'Clear filter'), () => {
+      searchInput.value = '';
+      searchInput.dispatchEvent(new Event('input'));
+      searchInput.focus();
     });
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.hidden = true;
     clear.className = 'hcm-clear';
-    clear.innerHTML = icon('x', 13);
-    clear.title = L('清除筛选', 'Clear filter');
-    clear.onclick = () => searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
+    clear.hidden = true;
     searchWrap.append(searchInput, clear);
+    searchInput.addEventListener('input', () => {
+      clear.hidden = !searchInput.value;
+      picked = [];
+      anchor = null;
+      renderList();
+      list.scrollTop = 0;
+      if (browsing()) right.scrollTop = 0;
+    });
+    searchInput.addEventListener('filter-connections', event => {
+      category = 'all';
+      groupFilter = '';
+      searchInput.value = (event as CustomEvent<string>).detail;
+      searchInput.dispatchEvent(new Event('input'));
+    });
+    brand.append(iconButton(icon('search'), t('globalSearch') + ' · ' +
+      shortcutLabel('search', settings?.shortcuts, isMacPlatform),
+      () => document.dispatchEvent(new Event('open-global-search'))));
   } else searchWrap.appendChild(searchInput);
-  if (supportsConnectionWorkflow) searchInput.title = t('globalSearch') + ' · ' + shortcutLabel('search', settings?.shortcuts, isMacPlatform);
-  // New connection / new group live behind one "+" so the list starts higher.
+  const newGroup = () => showGroupModal('', '', (name, color) => {
+    createGroup(name);
+    if (color) setGroupColor(name, color);
+    announce();
+  });
   const addBtn = iconButton(icon('plus'), L('新建', 'New'), (el) => {
     showActionMenu(el, [
       { label: L('新建 SSH 连接', 'New SSH connection'), onPick: () => { void open(null, { draft: {} }); } },
       {
         label: L('新建分组', 'New group'),
-        onPick: () => {
-          showGroupModal('', '', (name, color) => {
-            createGroup(name);
-            if (color) setGroupColor(name, color);
-            announce();
-          });
-        },
+        onPick: newGroup,
       },
     ]);
   });
@@ -174,8 +180,11 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   const sortBtn = iconButton(icon('sort'), t('connectionSort'), (el) => {
     showGroupSortMenu(el, [...loadGroupOrder(), UNGROUPED_GROUP], announce);
   });
+  addBtn.setAttribute('aria-haspopup', 'menu');
+  sortBtn.setAttribute('aria-haspopup', 'menu');
   sortBtn.classList.add('hcm-sort-btn');
-  brand.append(sortBtn, addBtn);
+  brand.append(sortBtn);
+  if (!supportsConnectionWorkflow || !refreshOverview) brand.append(addBtn);
   toolbar.append(searchWrap);
   left.appendChild(toolbar);
 
@@ -311,11 +320,13 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   function choose(next: typeof category, group = '') {
     category = next;
     groupFilter = group;
+    right.scrollTop = 0;
     picked = [];
     anchor = null;
     renderList();
   }
   function renderFilters() {
+    const restore = filters.contains(document.activeElement);
     filters.replaceChildren();
     const add = (name: string, value: typeof category, group = '') => {
       const btn = document.createElement('button');
@@ -334,8 +345,15 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     add(L('最近访问', 'Recent'), 'recent');
     const label = document.createElement('small');
     label.textContent = L('分组', 'Groups');
+    label.append(iconButton(icon('plus'), L('新建分组', 'New group'), newGroup));
     filters.append(label);
-    const groups = new Set([...loadGroupOrder(), ...Object.values(loadGroupMap()).map(visibleGroupName)]);
+    const assignments = loadGroupMap();
+    const groups = new Set([...loadGroupOrder(), ...Object.values(assignments).map(visibleGroupName)]);
+    const sizes = new Map<string, number>();
+    for (const connection of items()) {
+      const group = visibleGroupName(assignments[connection.key]) || UNGROUPED_GROUP;
+      sizes.set(group, (sizes.get(group) ?? 0) + 1);
+    }
     if (category === 'group' && !groups.has(groupFilter) && groupFilter !== UNGROUPED_GROUP) category = 'all';
     groups.add(UNGROUPED_GROUP);
     for (const g of groups) {
@@ -343,6 +361,10 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       const btn = add(g === UNGROUPED_GROUP ? t('homeGroupUngrouped') : g, 'group', g);
       btn.classList.add('home-side-group');
       btn.dataset.group = g;
+      const count = document.createElement('span');
+      count.className = 'library-count';
+      count.textContent = String(sizes.get(g) ?? 0);
+      btn.append(count);
       btn.oncontextmenu = e => {
         e.preventDefault();
         if (g === UNGROUPED_GROUP) showGroupSortMenu(btn, g, announce);
@@ -350,6 +372,8 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       };
     }
     homeNav.classList.toggle('active', category === 'all');
+    homeNav.setAttribute('aria-current', category === 'all' ? 'page' : 'false');
+    if (restore) (filters.querySelector<HTMLElement>('[aria-pressed=true]') ?? homeNav).focus({ preventScroll: true });
   }
 
   const renderList = (): void => {
@@ -364,7 +388,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     const pins = table && category === 'pins' ? loadPinned() : null;
     const recent = table && category === 'recent' ? new Set(loadRecentConnections().map(c => sshKey(c.name))) : null;
     const scrollTop = list.scrollTop;
-    renderSidebarList(list, table ? null : groupHeader, supportsConnectionWorkflow ? searchInput.dataset.filter ?? '' : searchInput.value.trim(), {
+    renderSidebarList(list, table ? null : groupHeader, searchInput.value.trim(), {
       library: table ? {
         matches: (item, group) => category === 'group' ? groupFilter === group
           : pins ? pins.has(item.key) : recent ? recent.has(item.key) : true,
@@ -404,8 +428,15 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
         columns.append(cell);
       }
       const title = startContent.querySelector('h1');
-      if (title) title.textContent = filters.querySelector('[aria-pressed=true]')?.textContent || t('connectionLibrary');
+      if (title) title.textContent = filters.querySelector('[aria-pressed=true] span')?.textContent || t('connectionLibrary');
       if (visible.size) list.prepend(columns);
+      const empty = list.querySelector('.home-side-empty');
+      if (empty && !searchInput.value.trim()) {
+        if (category === 'pins') empty.lastChild!.textContent = L('点击连接旁的星标即可收藏', 'Use the star beside a connection to add it here');
+        if (category === 'recent') empty.lastChild!.textContent = L('连接过的服务器会显示在这里', 'Servers you connect to will appear here');
+        if (category === 'group' && groupFilter !== UNGROUPED_GROUP) empty.lastChild!.textContent =
+          L('从全部连接拖到左侧分组即可添加', 'Drag a connection from All connections onto this group');
+      }
     }
     list.scrollTop = scrollTop;
     updateBatchButton();
@@ -624,12 +655,22 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   if (!supportsConnectionWorkflow) searchInput.addEventListener('input', renderList);
   searchInput.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (supportsConnectionWorkflow) {
-      if (e.key === 'Escape') searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
-      return;
+    if (e.key === 'Escape' && searchInput.value) {
+      e.preventDefault();
+      e.stopPropagation();
+      searchInput.value = '';
+      searchInput.dispatchEvent(new Event('input'));
     }
-    if (e.key === 'Escape') { searchInput.value = ''; renderList(); }
-    if (e.key === 'ArrowDown') { e.preventDefault(); list.focus(); moveCursor(1); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      list.focus();
+      moveCursor(e.key === 'ArrowDown' ? 1 : -1);
+    }
+    if (e.key === 'Enter' && searchInput.value.trim() && browsing() && !e.repeat) {
+      const key = visibleRowKeys()[0];
+      const item = key && itemFor(key);
+      if (item) { e.preventDefault(); connect(item, e.shiftKey); }
+    }
   });
   homeNav.onclick = () => { if (browsing()) choose('all'); else void open(null); };
 
@@ -646,10 +687,16 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   };
   list.addEventListener('keydown', (e) => {
     if (e.isComposing || e.target !== list) return;
+    if (e.key === 'Escape' && searchInput.value && !picked.length) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       moveCursor(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Enter' && picked.length === 1) {
+    } else if (e.key === 'Enter' && !e.repeat && picked.length === 1) {
       const item = itemFor(picked[0]);
       if (item && visibleRowKeys().includes(item.key)) { e.preventDefault(); connect(item, e.shiftKey); }
     } else if (e.key === 'Escape' && picked.length > 0) {

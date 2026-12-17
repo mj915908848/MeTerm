@@ -27,104 +27,71 @@
   justify-content: center;
   height: 100%;
   gap: 16px;
-  color: #aaa;
-  font-family: ui-monospace, 'SF Mono', Monaco, 'Cascadia Code', monospace;
-  font-size: 13px;
+  color: var(--text-primary);
+  font: 13px var(--ui-font-stack);
+  overflow-wrap: anywhere;
 }
 .ssh-connecting-spinner {
-  width: 24px;
-  height: 24px;
-  border: 2px solid rgba(255,255,255,0.15);
-  border-top-color: #3b82f6;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border-primary);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: ssh-spin 0.8s linear infinite;
 }
 @keyframes ssh-spin {
   to { transform: rotate(360deg); }
 }
-.ssh-connecting-label {
-  opacity: 0.7;
-}
-[data-theme="light"] .ssh-connecting-placeholder {
-  color: #666;
-}
-[data-theme="light"] .ssh-connecting-spinner {
-  border-color: rgba(0,0,0,0.1);
-  border-top-color: #3b82f6;
-}
 
-/* SSH reconnect overlay */
+/* Keep the final lines of output readable after a disconnect. */
 .ssh-reconnect-overlay {
   position: absolute;
-  inset: 0;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 50;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
-  animation: reconnect-fade-in 0.3s ease-out forwards;
-  border-radius: 0 0 8px 8px;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-primary);
+  box-shadow: 0 3px 14px #0002;
+  border-radius: 10px;
+  font: 13px var(--ui-font-stack);
+  color: var(--text-heading);
+  animation: reconnect-fade-in .14s ease-out;
 }
-.ssh-reconnect-overlay.reconnecting {
-  pointer-events: none;
-}
-.ssh-reconnect-overlay.fade-out {
-  animation: reconnect-fade-out 0.4s ease-in forwards;
-}
-.ssh-reconnect-icon svg {
-  width: 32px;
-  height: 32px;
-  color: #6b7280;
-}
-.ssh-reconnect-msg {
-  font-family: ui-monospace, 'SF Mono', Monaco, 'Cascadia Code', monospace;
-  font-size: 13px;
-  color: #9ca3af;
-}
+.ssh-reconnect-icon { display: flex; color: var(--text-secondary); }
+.ssh-reconnect-msg { overflow-wrap: anywhere; margin-right: 4px; }
 .ssh-reconnect-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 0 16px;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.08);
-  color: #e5e7eb;
-  font-family: ui-monospace, 'SF Mono', Monaco, 'Cascadia Code', monospace;
-  font-size: var(--fs-md);
+  min-height: 28px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--action);
+  color: var(--on-accent);
+  font: 500 13px var(--ui-font-stack);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.1s;
-  height: var(--ctl-lg);
 }
-.ssh-online-retry[hidden] { display: none; }
-.ssh-reconnect-overlay.reconnecting .ssh-online-retry { display: none; }
-.ssh-reconnect-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
-.ssh-reconnect-btn:active {
-  transform: scale(0.97);
-}
-.ssh-reconnect-btn svg {
-  width: 14px;
-  height: 14px;
-}
-.ssh-reconnect-btn.is-reconnecting {
-  pointer-events: none;
-  opacity: 0.6;
-}
-.ssh-reconnect-btn.is-reconnecting svg {
-  animation: ssh-spin 0.8s linear infinite;
-}
-.ssh-reconnect-error {
-  font-family: ui-monospace, 'SF Mono', Monaco, 'Cascadia Code', monospace;
-  font-size: 11px;
-  color: #f87171;
-  max-width: 300px;
-  text-align: center;
-}
+.ssh-online-retry { background: var(--fill); color: var(--text-heading); }
+.ssh-online-retry[hidden], .ssh-reconnect-overlay.reconnecting .ssh-online-retry { display: none; }
+.ssh-reconnect-btn:hover:enabled { filter: brightness(.92); }
+.ssh-reconnect-btn:disabled { cursor: progress; opacity: .8; }
+.ssh-reconnect-btn.is-reconnecting svg { animation: ssh-spin .8s linear infinite; }
+.ssh-reconnect-error { flex-basis: 100%; text-align: center; overflow-wrap: anywhere; }
+.ssh-reconnect-error:empty { display: none; }
 @keyframes reconnect-fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -133,21 +100,7 @@
   from { opacity: 1; }
   to   { opacity: 0; }
 }
-[data-theme="light"] .ssh-reconnect-overlay {
-  background: rgba(255, 255, 255, 0.75);
-}
-[data-theme="light"] .ssh-reconnect-msg {
-  color: #6b7280;
-}
-[data-theme="light"] .ssh-reconnect-btn {
-  border-color: rgba(0,0,0,0.15);
-  background: rgba(0,0,0,0.06);
-  color: #374151;
-}
-[data-theme="light"] .ssh-reconnect-btn:hover {
-  background: rgba(0,0,0,0.1);
-  border-color: rgba(0,0,0,0.25);
-}
+
 
 /* Kicked overlay */
 .kicked-overlay {

@@ -162,11 +162,34 @@ export function renderTabs(): void {
     const focusedConfig = focusedSessionId ? sshConfigMap.get(focusedSessionId) : undefined;
     const displayTitle = resolveSshTabTitle(tab.title, focusedConfig, sshTabTitleMode);
     const isSSH = tabLeaves.some((l) => sshConfigMap.has(l.sessionId));
-    const sshIconSvg = isSSH ? icon('ssh', 12, 'tab-ssh-icon') : '';
-    const hasIcon = isSSH;
-    const iconArea = hasIcon ? `<span class="tab-icon-area">${sshIconSvg}</span>` : '';
+    const symbol = tab.status === 'disconnected' ? 'circleAlert'
+      : tab.status === 'connecting' ? 'loaderCircle'
+      : tab.splitRoot.type === 'branch' ? (tab.splitRoot.direction === 'horizontal' ? 'columns' : 'rows')
+      : isSSH ? 'ssh' : 'terminal';
+    const sessionIcon = icon(symbol, 14, 'tab-session-icon');
+    node.dataset.status = tab.status;
+    node.setAttribute('aria-pressed', String(isActive));
+    node.setAttribute('aria-haspopup', 'menu');
+    const iconArea = `<span class="tab-icon-area">${sessionIcon}</span>`;
     node.innerHTML = `${iconArea}<span class="title-tab-track"><span class="title-tab-track-inner"><span class="title-tab-text primary">${escapeHtml(displayTitle)}</span><span class="title-tab-text duplicate" aria-hidden="true">${escapeHtml(displayTitle)}</span></span></span>`;
     node.title = `${displayTitle} · ${statusLabel(tab.status)}`;
+    node.setAttribute('aria-label', node.title);
+    node.onkeydown = e => {
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault();
+        const rect = node.getBoundingClientRect();
+        _showTabContextMenu(new MouseEvent('contextmenu', { clientX: rect.left, clientY: rect.bottom }),
+          tab, TabManager.tabs.indexOf(tab));
+      } else if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) && !e.altKey && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        const index = TabManager.tabs.indexOf(tab);
+        const last = TabManager.tabs.length - 1;
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? last
+          : Math.max(0, Math.min(last, index + (e.key === 'ArrowLeft' ? -1 : 1)));
+        if (e.shiftKey) TabManager.reorderTab(index, next);
+        toolbarTabsEl.querySelectorAll<HTMLButtonElement>('.title-tab')[next]?.focus();
+      }
+    };
     node.onclick = async () => {
       TabManager.activate(tab.id);
       await activateTab(tab.id);
@@ -177,6 +200,7 @@ export function renderTabs(): void {
 
     const close = document.createElement('span');
     close.className = 'tab-close';
+    close.title = t('tabMenuCloseTab');
     close.innerHTML = icon('x', 13);
     close.onclick = async (e) => {
       e.stopPropagation();

@@ -73,25 +73,27 @@ class TabManagerClass {
     this.listeners.forEach((listener) => listener());
   }
 
+  // Local and transferred transports remember their original tab. After a
+  // join or extraction, route events by session and ignore background panes.
+  private focusedOwner(tabId: string, sessionId: string): Tab | undefined {
+    const tab = this.tabs.find(t => t.id === tabId);
+    if (tab && findLeafById(tab.splitRoot, tab.focusedPaneId)?.sessionId === sessionId) return tab;
+    const owner = this.locateSession(sessionId);
+    return owner && owner.paneId === owner.tab.focusedPaneId ? owner.tab : undefined;
+  }
+
   updateStatus(tabId: string, sessionId: string, status: SessionStatus): void {
-    const tab = this.tabs.find((t) => t.id === tabId);
+    const tab = this.focusedOwner(tabId, sessionId);
     if (!tab) return;
-    // Only update tab-level status if this is the focused session
-    const focusedLeaf = findLeafById(tab.splitRoot, tab.focusedPaneId);
-    if (focusedLeaf && focusedLeaf.sessionId === sessionId) {
-      tab.status = status;
-      this.notify();
-    }
+    tab.status = status;
+    this.notify();
   }
 
   updateTitle(tabId: string, sessionId: string, title: string): void {
-    const tab = this.tabs.find((t) => t.id === tabId);
+    const tab = this.focusedOwner(tabId, sessionId);
     if (!tab) return;
-    const focusedLeaf = findLeafById(tab.splitRoot, tab.focusedPaneId);
-    if (focusedLeaf && focusedLeaf.sessionId === sessionId) {
-      tab.title = title || tab.title;
-      this.notify();
-    }
+    tab.title = title || tab.title;
+    this.notify();
   }
 
   addPendingTab(kind: 'ssh', title: string): Tab {
@@ -321,6 +323,26 @@ class TabManagerClass {
     this.notify();
   }
 
+  /** Join two standalone sessions without tearing down either transport. */
+  joinTabs(first: Tab, second: Tab, direction: SplitDirection): boolean {
+    if (first === second || !this.tabs.includes(first) || !this.tabs.includes(second)
+      || first.splitRoot.type !== 'leaf' || second.splitRoot.type !== 'leaf'
+      || first.splitRoot.sessionId === second.splitRoot.sessionId
+      || [first, second].some(tab => tab.status !== 'connected')) return false;
+    const other = { ...second.splitRoot, id: generatePaneId() };
+    first.paneNumbers.set(other.id, first.paneCounterNext++);
+    first.splitRoot = { type: 'branch', id: generatePaneId(), direction, ratio: 0.5,
+      children: [first.splitRoot, other] };
+    if (this.activeTabId === second.id) {
+      first.focusedPaneId = other.id;
+      first.title = second.title;
+    }
+    this.tabs.splice(this.tabs.indexOf(second), 1);
+    this.activeTabId = first.id;
+    this.notify();
+    return true;
+  }
+
   /**
    * Extract a pane out of its tab into a brand-new standalone tab, keeping the
    * session alive. No-op when the tab has only one pane. Returns the new tab id.
@@ -381,8 +403,11 @@ class TabManagerClass {
   /** Swap two panes' sessions (drop on a pane's CENTER → replace). */
   swapPanes(tabId: string, paneA: string, paneB: string): void {
     const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab || paneA === paneB) return;
+    if (!tab || paneA === paneB || !findLeafById(tab.splitRoot, paneA) || !findLeafById(tab.splitRoot, paneB)) return;
     tab.splitRoot = swapLeafSessions(tab.splitRoot, paneA, paneB);
+    // Keep keyboard input and the status bar attached to the same session.
+    if (tab.focusedPaneId === paneA) tab.focusedPaneId = paneB;
+    else if (tab.focusedPaneId === paneB) tab.focusedPaneId = paneA;
     this.notify();
   }
 

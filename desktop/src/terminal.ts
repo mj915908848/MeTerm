@@ -511,8 +511,8 @@ class TerminalRegistryClass {
 
     const mt: ManagedTerminal = {
       id: sessionId,
-      title: `Terminal ${this.terminals.size + 1}`,
-      shellTitle: `Terminal ${this.terminals.size + 1}`,
+      title: `${t('responseSession')} ${this.terminals.size + 1}`,
+      shellTitle: `${t('responseSession')} ${this.terminals.size + 1}`,
       hasOscTitle: false,
       terminal,
       thumbnailTerminal,
@@ -1254,8 +1254,8 @@ class TerminalRegistryClass {
 
     const mt: ManagedTerminal = {
       id: sessionId,
-      title: `Terminal ${this.terminals.size + 1}`,
-      shellTitle: `Terminal ${this.terminals.size + 1}`,
+      title: `${t('responseSession')} ${this.terminals.size + 1}`,
+      shellTitle: `${t('responseSession')} ${this.terminals.size + 1}`,
       hasOscTitle: false,
       terminal,
       thumbnailTerminal,

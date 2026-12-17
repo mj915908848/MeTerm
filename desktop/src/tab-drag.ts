@@ -7,7 +7,7 @@ import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { type SplitNode, getAllLeaves, findLeafById, generatePaneId } from './split-pane';
+import { type SplitNode, getAllLeaves, generatePaneId } from './split-pane';
 import { settings } from './app-state';
 import { createWindowAtPosition } from './window-utils';
 
@@ -79,6 +79,7 @@ export interface SingleTabDragLeavePayload {
 interface DragState {
   sessionId: string;
   tabElement: HTMLElement;
+  pointerId: number;
   startX: number;
   startY: number;
   ghost: HTMLElement | null;
@@ -488,7 +489,7 @@ function isInsideCurrentWindow(clientX: number, clientY: number): boolean {
 }
 
 function onPointerMove(event: PointerEvent): void {
-  if (!dragState) return;
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
 
   const dx = event.clientX - dragState.startX;
   const dy = event.clientY - dragState.startY;
@@ -624,8 +625,16 @@ function onPointerMove(event: PointerEvent): void {
   }
 }
 
+function cancelTabDrag(event: KeyboardEvent) {
+  if (dragState?.isDragging && event.key === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    void onPointerUp(new PointerEvent('pointercancel', { pointerId: dragState.pointerId }));
+  }
+}
+
 async function onPointerUp(event: PointerEvent): Promise<void> {
-  if (!dragState) return;
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
 
   // Save all needed state BEFORE cleanup
   const state = { ...dragState };
@@ -659,12 +668,14 @@ async function onPointerUp(event: PointerEvent): Promise<void> {
   dragState = null;
   document.removeEventListener('pointermove', onPointerMove);
   document.removeEventListener('pointerup', onPointerUp as unknown as EventListener);
+  document.removeEventListener('pointercancel', onPointerUp);
+  document.removeEventListener('keydown', cancelTabDrag, true);
 
   // Hide (do NOT close) the reusable tear-off overlay — closing a webview window
   // mid-composite races WebKit's layer-tree commit and can crash.
   hideDragPreview();
 
-  if (!wasDragging) return;
+  if (!wasDragging || event.type === 'pointercancel') return;
 
   const inside = isInsideCurrentWindow(event.clientX, event.clientY);
   console.log('[TAB-DRAG] inside current window:', inside);
@@ -811,6 +822,7 @@ export function initTabDrag(tabElement: HTMLElement, sessionId: string): void {
 
     dragState = {
       sessionId,
+      pointerId: event.pointerId,
       tabElement,
       startX: event.clientX,
       startY: event.clientY,
@@ -825,6 +837,8 @@ export function initTabDrag(tabElement: HTMLElement, sessionId: string): void {
     tabElement.setPointerCapture(event.pointerId);
     document.addEventListener('pointermove', onPointerMove);
     document.addEventListener('pointerup', onPointerUp as unknown as EventListener);
+    document.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('keydown', cancelTabDrag, true);
   });
 
   // Suppress click after drag
@@ -900,27 +914,8 @@ export function setupTabTransferListener(
       TerminalRegistry.attachFromTransfer(
         sess.sessionId,
         sess.clientId,
-        (status) => {
-          const existingTab = TabManager.tabs.find((t) => t.id === newTabId);
-          if (existingTab) {
-            // Only update tab status from focused session
-            const focusedLeaf = findLeafById(existingTab.splitRoot, existingTab.focusedPaneId);
-            if (focusedLeaf && focusedLeaf.sessionId === sess.sessionId) {
-              existingTab.status = status;
-              TabManager.notify();
-            }
-          }
-        },
-        (title) => {
-            const existingTab = TabManager.tabs.find((t) => t.id === newTabId);
-            if (existingTab) {
-              const focusedLeaf = findLeafById(existingTab.splitRoot, existingTab.focusedPaneId);
-              if (focusedLeaf && focusedLeaf.sessionId === sess.sessionId) {
-                existingTab.title = title || existingTab.title;
-                TabManager.notify();
-              }
-            }
-          },
+        status => TabManager.updateStatus(newTabId, sess.sessionId, status),
+        title => TabManager.updateTitle(newTabId, sess.sessionId, title),
       );
 
 

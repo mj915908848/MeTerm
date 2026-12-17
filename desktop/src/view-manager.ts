@@ -34,6 +34,7 @@ import {
   type ViewMode,
   sshConfigMap, sessionProgressMap,
 } from './app-state';
+import { connecting } from './ssh-failure';
 import { renderSSHFailure } from './ssh-failure-panel';
 
 // ── DOM elements (lazily cached) ──
@@ -107,8 +108,15 @@ export async function activateTab(tabId: string): Promise<void> {
       return;
     }
     if (tab.status === 'connecting') {
+      const target = connecting.get(tab);
+      if (target) {
+        showSSHConnectingPlaceholder(target);
+        _renderToolbarActions();
+        return;
+      }
       const placeholder = document.createElement('div');
       placeholder.id = 'ssh-connecting-placeholder';
+      placeholder.role = 'status';
       placeholder.className = 'ssh-connecting-placeholder';
       placeholder.innerHTML =
         `<div class="ssh-connecting-spinner"></div>` +

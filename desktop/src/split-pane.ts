@@ -408,7 +408,17 @@ class SplitPaneManagerClass {
         dropZone = null;
       }
     };
+    const cancel = () => { targetPaneId = null; onUp(); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancel();
+    };
     const onUp = (): void => {
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('pointercancel', cancel);
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
       document.body.classList.remove('pane-dragging');
@@ -420,6 +430,9 @@ class SplitPaneManagerClass {
         }));
       }
     };
+    window.addEventListener('blur', cancel);
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('pointercancel', cancel);
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
   }

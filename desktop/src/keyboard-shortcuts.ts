@@ -52,6 +52,16 @@ export function setupKeyboardShortcuts(): void {
     }
 
     const key = event.key.toLowerCase();
+    if (isHomeView && supportsConnectionWorkflow && key === 'f' && !event.shiftKey && !event.altKey
+      && !event.isComposing && !document.querySelector('[role="dialog"], .qs-panel, .ssh-modal')) {
+      const filter = document.querySelector<HTMLInputElement>('.library-open #hcm-search');
+      if (filter?.offsetParent) {
+        event.preventDefault();
+        filter.focus();
+        filter.select();
+        return;
+      }
+    }
     const action = resolveShortcut(event, supportsConnectionWorkflow ? settings?.shortcuts : undefined, isMac);
     if (action && event.repeat && (isMac || event.shiftKey)) {
       event.preventDefault();

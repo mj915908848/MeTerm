@@ -1,3 +1,4 @@
+import { failureReason } from '../src/ssh-failure.ts';
 import * as symbols from '../src/icons.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ const js = ts.transpile(readFileSync(new URL('../src/overlays.ts', import.meta.u
   { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
 
 class Element {
-  className = ''; style = {}; dataset = {}; hidden = false;
+  className = ''; style = {}; dataset = {}; hidden = false; disabled = false; ariaBusy = ''; textContent = '';
   classList = { add() {}, remove() {} };
   children: Element[] = [];
   parentElement?: Element;
@@ -24,7 +25,7 @@ class Element {
   }
 }
 
-function setup(t, platform = 'mac') {
+function setup(t, platform = 'mac', failure = '') {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const window = Object.assign(new EventTarget(), { navigator: { onLine: false } });
   const document = Object.assign(new EventTarget(), {
@@ -43,8 +44,9 @@ function setup(t, platform = 'mac') {
     './terminal': { TerminalRegistry: { get: () => mt } },
     './tabs': { TabManager: { findTabBySessionId: () => ({id:'tab'}), getActiveSessionId: () => null } },
     './drawer': { DrawerManager: {notifyDisconnect() {}} },
-    './i18n': { t: key => key },
-    './ssh-saved-session': { createSSHSessionForConfig: async config => { attempts.push(config.host); return 'new'; } },
+    './i18n': { t: key => key, getLanguage: () => 'zh' },
+    './ssh-failure': { failureReason },
+    './ssh-saved-session': { createSSHSessionForConfig: async config => { attempts.push(config.host); if (failure) throw new Error(failure); return 'new'; } },
     './session-manager': {
       attachRemoteSession: (_tab, _old, id) => { attached.push(id); return false; },
       releaseSession: id => released.push(id),
@@ -56,6 +58,7 @@ function setup(t, platform = 'mac') {
   const overlay = mt.container.children[0];
   return {
     attempts, attached, released, dispose: () => dispose('a'), remove: () => api.removeReconnectOverlay('a'),
+    error: overlay.children.find(el => el.className === 'ssh-reconnect-error')!,
     manual: overlay.children.find(el => el.className === 'ssh-reconnect-btn')!,
     wait: overlay.children.find(el => el.className.includes('ssh-online-retry')),
     network(on: boolean) {
@@ -126,4 +129,15 @@ test('manual login consumes the request and wake recovery wins an in-flight race
 
 test('unsupported platforms do not offer an online login', t => {
   assert.equal(setup(t, 'other').wait, undefined);
+});
+
+test('failed retry restores the button and shows only an actionable reason', async t => {
+  const w = setup(t, 'mac', 'permission denied (private details)');
+  const login = w.manual.click();
+  assert.equal(w.manual.disabled, true);
+  await login;
+  assert.equal(w.manual.disabled, false);
+  assert.equal(w.manual.ariaBusy, 'false');
+  assert.equal(w.error.textContent, '认证失败，请检查账号和凭据。');
+  assert.deepEqual(w.attached, []);
 });

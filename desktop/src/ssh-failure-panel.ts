@@ -44,7 +44,7 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
       if (failures.get(tab) !== failure) return;
       failure.target = failedTarget(saved);
       refresh();
-      tab.title = '⚠ ' + (saved.name || saved.host) + ' (SSH)';
+      tab.title = (saved.name || saved.host) + ' (SSH)';
       TabManager.notify();
     }, async saved => {
       const { handleSSHConnect } = await import('./ssh-handler');
