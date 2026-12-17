@@ -14,7 +14,6 @@ import { renderTerminalTools, type ToolButtons } from './terminal-tools';
 import { TabManager } from './tabs';
 import { icon } from './icons';
 import { t } from './i18n';
-import { invoke } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -119,19 +118,6 @@ export function showWindowsToolbarMenu(anchor: HTMLElement): void {
 
   const addDivider = (): void => {
     menu.appendChild(document.createElement('div')).className = 'custom-context-menu-divider';
-  };
-
-  const addCheckItem = (label: string, checked: boolean, onClick: () => void | Promise<void>): HTMLButtonElement => {
-    const item = document.createElement('button');
-    item.className = 'custom-context-menu-item';
-    item.type = 'button';
-    item.textContent = checked ? `✓ ${label}` : `    ${label}`;
-    item.onclick = () => {
-      cleanup();
-      void onClick();
-    };
-    menu.appendChild(item);
-    return item;
   };
 
   addItem(t('appMenuNewWindow'), async () => {

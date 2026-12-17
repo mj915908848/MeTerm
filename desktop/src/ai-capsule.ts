@@ -23,11 +23,8 @@ import { TabStateRegistry, resolveTabIdForSession } from './ai-capsule-tab-state
 import { setSessionMetaProvider } from './ai-agent-session-meta';
 import {
   toggleChatHistory as toggleChatHistoryFn,
-  openChatHistory as openChatHistoryFn,
   closeChatHistory as closeChatHistoryFn,
-  renderChatHistoryList as renderChatHistoryListFn,
   handleDeleteConversation as handleDeleteConversationFn,
-  reloadChatHistoryWithFilter as reloadChatHistoryWithFilterFn,
   type ChatHistoryPopupHost,
 } from './ai-capsule-chat-history-popup';
 import {
@@ -56,10 +53,9 @@ import {
   updateButtonHighlight as updateButtonHighlightFn, updateChatTitle as updateChatTitleFn,
   appendUserMessage as appendUserMessageFn, showAgentPulse as showAgentPulseFn,
   hideAgentPulse as hideAgentPulseFn, sinkAgentPulse as sinkAgentPulseFn,
-  beginAssistantMessage as beginAssistantMessageFn, ensureStreamBubble as ensureStreamBubbleFn,
-  appendStreamToken as appendStreamTokenFn, collapseActiveThinking as collapseActiveThinkingFn,
-  appendReasoningToken as appendReasoningTokenFn, finalizeMessage as finalizeMessageFn,
-  finalizeThinking as finalizeThinkingFn, showError as showErrorFn,
+  beginAssistantMessage as beginAssistantMessageFn,
+  collapseActiveThinking as collapseActiveThinkingFn,
+  finalizeMessage as finalizeMessageFn,
   appendSystemNotice as appendSystemNoticeFn, buildAgentCallbacks as buildAgentCallbacksFn,
 } from './ai-capsule-chat-ui';
 import {
@@ -76,10 +72,8 @@ import {
   syncBarInputHeight,
 } from './ai-capsule-bar-dom';
 import {
-  createChatPanel as createChatPanelFn,
   openChat as openChatFn,
   minimizeChat as minimizeChatFn,
-  closeChatAndSave as closeChatAndSaveFn,
   sendToLLMFrom as sendToLLMFromFn,
   restoreConversation as restoreConversationFn,
   getSideInputCallbacks as getSideInputCallbacksFn,
@@ -347,10 +341,6 @@ class AICapsuleManagerClass {
     minimizeChatFn(instance, this.getChatOpsHost());
   }
 
-  private closeChatAndSave(instance: AICapsuleInstance): void {
-    closeChatAndSaveFn(instance, this.getChatOpsHost());
-  }
-
   // ─── Public: toolbar "agent" button entry point ──────────────
   // Toggle the chat side panel for a session (defaults to the active one).
   // Independent of the bottom bar's collapsed state.
@@ -523,35 +513,12 @@ class AICapsuleManagerClass {
     beginAssistantMessageFn(instance);
   }
 
-  private ensureStreamBubble(instance: AICapsuleInstance): HTMLDivElement | null {
-    return ensureStreamBubbleFn(instance);
-  }
-
-  private appendStreamToken(instance: AICapsuleInstance, token: string): void {
-    appendStreamTokenFn(instance, token);
-  }
-
   private collapseActiveThinking(instance: AICapsuleInstance): void {
     collapseActiveThinkingFn(instance);
   }
 
-  private appendReasoningToken(instance: AICapsuleInstance, token: string): void {
-    appendReasoningTokenFn(instance, token);
-  }
-
   private finalizeMessage(instance: AICapsuleInstance, fullText: string): void {
     finalizeMessageFn(instance, fullText, this._chatUiDeps());
-  }
-
-  private finalizeThinking(instance: AICapsuleInstance, text: string): void {
-    finalizeThinkingFn(instance, text, {
-      addHistory: (i, cmd, src) => this.addHistory(i, cmd, src),
-      bindCommandButtons: (i, c) => this.bindCommandButtons(i, c),
-    });
-  }
-
-  private showError(instance: AICapsuleInstance, message: string): void {
-    showErrorFn(instance, message);
   }
 
   private injectUserMessage(instance: AICapsuleInstance, text: string): void {
@@ -902,16 +869,8 @@ class AICapsuleManagerClass {
     toggleChatHistoryFn(instance, this.getChatHistoryPopupHost(), fromSidePanel);
   }
 
-  private openChatHistory(instance: AICapsuleInstance, fromSidePanel = false): void {
-    openChatHistoryFn(instance, this.getChatHistoryPopupHost(), fromSidePanel);
-  }
-
   private closeChatHistory(instance: AICapsuleInstance): void {
     closeChatHistoryFn(instance, this.getChatHistoryPopupHost());
-  }
-
-  private async renderChatHistoryList(instance: AICapsuleInstance): Promise<void> {
-    await renderChatHistoryListFn(instance, this.getChatHistoryPopupHost());
   }
 
   private renderChatHistoryListFromCache(instance: AICapsuleInstance, convs: ConversationSummary[], filter?: string): void {
@@ -933,11 +892,6 @@ class AICapsuleManagerClass {
       this.getChatHistoryPopupHost(),
       () => Date.now() < this._deleteSkipUntil,
     );
-  }
-
-  // 重新加载对话列表并保持当前搜索筛选
-  private async reloadChatHistoryWithFilter(instance: AICapsuleInstance): Promise<void> {
-    await reloadChatHistoryWithFilterFn(instance, this.getChatHistoryPopupHost());
   }
 
   private confirmDeleteConversation(): Promise<boolean> {
