@@ -143,14 +143,12 @@ pub(crate) const HOST_IDENTITY_CMD: &str = "__meterm_id=\"$(cat /etc/machine-id 
 
 /// Ask the connection, rather than the screen, which host is on the other end.
 ///
-/// `None` means "there is nothing to ask" and is **not** an error. A local or
-/// JumpServer session has no exec channel at all, and a probe that fails for any
+/// `None` means "there is nothing to ask" and is **not** an error. A local
+/// session has no exec channel at all, and a probe that fails for any
 /// other reason degrades to the same answer, so the caller injects unguarded —
 /// exactly the behaviour that shipped before this guard existed. An unavailable
 /// guard must never become a missing feature.
 pub async fn probe_host_identity(session: &Session) -> Option<String> {
-    // Only a real SSH session has an exec channel on the dialled connection; a
-    // JumpServer session is SSH to Koko, which never granted us one.
     let exec_type = session.executor_type.lock().unwrap().clone();
     if exec_type != "ssh" {
         return None;
@@ -185,22 +183,6 @@ pub async fn handle_server_info(session: &Session, payload: &[u8]) -> Vec<u8> {
 
     let exec_type = session.executor_type.lock().unwrap().clone();
     if exec_type != "ssh" {
-        // A JumpServer session is a real SSH connection, but to Koko, and Koko
-        // never granted us an exec channel (the file browser multiplexes an SFTP
-        // subsystem on the authenticated connection instead). Answering with
-        // handle_local_server_info() here would label THIS machine's hostname and
-        // OS as the remote asset's — say so instead.
-        if exec_type == "jumpserver" {
-            let err = serde_json::json!({
-                "type": "error",
-                "code": "SERVER_INFO_UNSUPPORTED",
-                "message": "server info is not available over a JumpServer session",
-            });
-            return protocol::encode_message(
-                protocol::MSG_SERVER_INFO,
-                serde_json::to_vec(&err).unwrap_or_default().as_slice(),
-            );
-        }
         // Local session — return local info
         return handle_local_server_info(&req_type);
     }

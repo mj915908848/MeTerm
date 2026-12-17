@@ -1,17 +1,31 @@
-export type IconName = 'home' | 'settings' | 'plus' | 'terminal' | 'gallery' | 'ssh' | 'server' | 'chevronLeft' | 'chevronRight' | 'jumpserver' | 'pin' | 'sort';
+const glyph = (path: string, frame = '') =>
+  `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${frame}<path d="${path}"/></svg>`;
+const panel = '<rect x="2" y="4" width="20" height="16" rx="3"/>';
+const ring = '<circle cx="12" cy="12" r="9.5"/>';
 
-const icons: Record<IconName, string> = {
-  home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V20h11V10.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.1a7.8 7.8 0 0 0 0-2.2l2-1.5-2-3.4-2.4.8a8.2 8.2 0 0 0-1.9-1.1L14.7 3h-5.4l-.4 2.7a8.2 8.2 0 0 0-1.9 1.1l-2.4-.8-2 3.4 2 1.5a7.8 7.8 0 0 0 0 2.2l-2 1.5 2 3.4 2.4-.8a8.2 8.2 0 0 0 1.9 1.1l.4 2.7h5.4l.4-2.7a8.2 8.2 0 0 0 1.9-1.1l2.4.8 2-3.4-2-1.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
-  terminal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.2" ry="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 10l3 2.5L7 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.5 15H17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  gallery: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 6.5l1.5 1.3L5.5 9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 6.5l1.5 1.3L16 9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 17l1.5 1.3-1.5 1.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 17l1.5 1.3-1.5 1.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  ssh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 11l2.5 2L8 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 15h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  server: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="18" height="7" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7" cy="6.5" r="1" fill="currentColor"/><circle cx="7" cy="17.5" r="1" fill="currentColor"/><path d="M11 6.5h6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M11 17.5h6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M12 10v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
-  chevronLeft: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  chevronRight: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  jumpserver: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 12L3 7M12 12l9-5M12 12v10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="9" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 14h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
-  pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 7h2v2H6v-2h2l1-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 14v7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+const icons = {
+  home: glyph('M3 10 12 3l9 7v9q0 2-2 2h-5v-7h-4v7H5q-2 0-2-2Z'),
+  settings: glyph('M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0'),
+  plus: glyph('M4 12h16M12 4v16'),
+  terminal: glyph('M7 9l3 3-3 3m6 0h4', panel),
+  gallery: glyph('M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z'),
+  ssh: glyph('M7 8h10M7 16h5M15 13l4 3-4 3', panel),
+  server: glyph('M7 8h.1M7 16h.1M3 12h18', panel),
+  chevronLeft: glyph('m15 5-7 7 7 7'),
+  chevronRight: glyph('m9 5 7 7-7 7'),
+  pin: glyph('M8 3h8l-1 8 4 4H5l4-4zM12 15v6'),
+  star: glyph('m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9Z'),
+  recent: glyph('M3 4v6h6M3.4 10a9 9 0 1 1 1 7M12 7v5l3 2'),
+  folder: glyph('M3 18V6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2ZM3 10h18'),
+  workspace: glyph('m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5'),
+  search: glyph('m16 16 5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0'),
+  monitor: glyph('M2 12h5l3-8 4 16 3-8h5'),
+  ai: glyph('M10 5Q11 13 19 14Q11 15 10 23Q9 15 1 14Q9 13 10 5ZM18 1v8M14 5h8'),
+  more: glyph('M5 12h.1M12 12h.1M19 12h.1'),
+  window: glyph('M2 9h20M6 6.5h.1M9 6.5h.1', panel),
+  shortcuts: glyph('M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8', panel),
+  about: glyph('M12 11v5m0-9v.2', ring),
+  appearance: glyph('M12 3v18M12 7l3-3M12 12l6-6M12 17l8-8M14 21l7-7', ring),
   // Three rounded bars sharing a left edge, longest on top: the conventional
   // "sort" affordance. Deliberately direction-neutral — the menu it opens carries
   // the sort modes and marks the active one, so the button itself does not claim
@@ -25,6 +39,8 @@ const icons: Record<IconName, string> = {
   // The viewBox and the CSS size in `.hcm-sort-btn svg` have to stay in step.
   sort: '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="2" rx="1" fill="currentColor"/><rect x="2" y="6" width="7" height="2" rx="1" fill="currentColor"/><rect x="2" y="10" width="4" height="2" rx="1" fill="currentColor"/></svg>',
 };
+
+export type IconName = keyof typeof icons;
 
 export function icon(name: IconName): string {
   return icons[name];

@@ -14,7 +14,6 @@ import { waitForMeTerm } from './connection';
 import { TabManager } from './tabs';
 import { DrawerManager } from './drawer';
 import { getDefaultShellPath } from './context-menu';
-import { connectToAsset } from './jumpserver-handler';
 import { SplitPaneManager } from './split-pane';
 import { StatusBar } from './status-bar';
 import { invoke } from '@tauri-apps/api/core';
@@ -25,7 +24,6 @@ import {
   port, authToken, metermReady, setPort, setAuthToken, setMetermReady,
   settings,
   sshConfigMap,
-  jumpServerConfigMap,
 } from './app-state';
 
 // ── Late-bound callbacks ──
@@ -43,15 +41,8 @@ export function setSessionActionsCallbacks(cbs: {
 
 // ── Exported functions ──
 
-// Always go through the normal connection workflow. JumpServer metadata
-// cannot be used as credentials for a direct SSH login.
 export async function duplicateSession(id: string): Promise<void> {
   if (!id || id.startsWith('pending-') || !TabManager.findTabBySessionId(id)) return;
-  const jump = jumpServerConfigMap.get(id);
-  if (jump) {
-    await connectToAsset(jump.config, jump.asset, jump.account);
-    return;
-  }
   const config = sshConfigMap.get(id);
   if (config) {
     document.dispatchEvent(new CustomEvent('ssh-clone-session', { detail: config }));
@@ -89,7 +80,7 @@ export async function createNewSession(shell?: string, cwd?: string): Promise<vo
  * the old `setConnection('connected', 'Local')` here left the home view
  * advertising a live local connection before any session existed. Callers that go
  * on to open a session announce their own label straight away
- * (createNewSession(), handleSSHConnect(), the JumpServer handlers), and they all
+ * (createNewSession(), handleSSHConnect()), and they all
  * await this first — so nothing is lost by staying quiet. Only a genuine boot
  * failure still talks to the bar, because nothing else would surface it.
  */

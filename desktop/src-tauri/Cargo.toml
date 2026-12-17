@@ -35,7 +35,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 time = { version = "0.3", features = ["formatting"] }
-reqwest = { version = "0.12", features = ["json", "cookies", "rustls-tls-native-roots"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls-native-roots"] }
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["compat", "io"] }
 tokio-socks = "0.5"

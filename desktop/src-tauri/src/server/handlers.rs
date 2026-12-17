@@ -188,7 +188,7 @@ pub(super) async fn connect_and_start_ssh_session(
 
         // Initialize SFTP in background — does not block terminal usability.
         // Same dual-strategy + fallback as the Tauri create_ssh_session path:
-        // multiplex on the existing channel for JumpServer; otherwise prefer a
+        // multiplex on the existing channel when requested; otherwise prefer a
         // dedicated session but fall back to multiplex when the server refuses
         // a second auth (e.g. private-key rate limiting, MaxAuthTries=1).
         let session_bg = session.clone();

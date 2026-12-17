@@ -31,9 +31,6 @@ const STAR_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" stroke="curren
 import { isPinned, togglePin } from './connection-pins';
 export { isPinned, loadPinned, togglePin } from './connection-pins';
 
-export const connTypeIcon = (type: ConnectionItem['type']): 'ssh' | 'jumpserver' =>
-  type === 'jumpserver' ? 'jumpserver' : 'ssh';
-
 export interface SidebarListDeps {
   isCurrent?: (item: ConnectionItem) => boolean;
   library?: {
@@ -125,6 +122,11 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
     const empty = document.createElement('div');
     empty.className = 'home-side-empty';
     empty.textContent = query ? L('无匹配连接', 'No matching connections') : L('暂无连接，点上方按钮新建', 'No connections yet — add one above');
+    if (library) {
+      empty.innerHTML = icon('server');
+      empty.append(query || matches.length ? L('当前筛选下没有连接', 'No connections match this filter')
+        : L('还没有保存的连接', 'No saved connections yet'));
+    }
     listEl.appendChild(empty);
     return;
   }
@@ -199,7 +201,7 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
       const status = item.sessions?.length ? 'connected' : item.attempt?.status;
       const label = item.sessions?.length ? t('connected') + ' · ' + item.sessions.length : item.attempt?.label;
       const name = `<span class="hsr-name" title="${escapeHtml(item.detail)}">${escapeHtml(item.name)}</span>`;
-      row.innerHTML = `<span class="hsr-icon">${icon(connTypeIcon(item.type))}</span>`
+      row.innerHTML = `<span class="hsr-icon">${icon('ssh')}</span>`
         + (supportsConnectionWorkflow
           ? `<span class="hsr-identity">${name}<bdi dir="ltr" class="hsr-address" title="${escapeHtml(item.detail)}">${escapeHtml(item.detail)}</bdi></span>`
           : name)
@@ -217,8 +219,9 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
         const details = document.createElement('button');
         details.type = 'button';
         details.className = 'library-details';
-        details.textContent = '···';
+        details.innerHTML = icon('more');
         details.title = L('连接详情', 'Connection details');
+        details.setAttribute('aria-label', details.title);
         details.onclick = e => { e.stopPropagation(); library.details(item); };
         if (!status || !label) {
           const idle = document.createElement('span');

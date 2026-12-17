@@ -225,7 +225,6 @@ fn validate_utility_window_request(
 ) -> Result<(), String> {
     let allowed_url = match label {
         "about" => url == "?window=about",
-        "jumpserver-browser" => url == "?window=jumpserver-browser",
         "editor" => url == "?window=editor",
         "settings" => {
             url == "?window=settings"
@@ -529,7 +528,6 @@ mod tests {
     fn utility_windows_only_accept_known_bundled_pages() {
         for (label, url) in [
             ("about", "?window=about"),
-            ("jumpserver-browser", "?window=jumpserver-browser"),
             ("editor", "?window=editor"),
             ("settings", "?window=settings"),
             ("settings", "?window=settings&tab=sharing_2"),

@@ -1,3 +1,4 @@
+import appIconUrl from '../src-tauri/icons/icon.svg';
 import { shortcutLabel } from './shortcuts';
 /**
  * home-connection-manager.ts — the home page's saved-connection manager.
@@ -25,7 +26,6 @@ import { createOverlayScrollbar } from './overlay-scrollbar';
 import { loadPinned, renderSidebarList } from './home-side';
 import {
   collectAllConnections,
-  createAssetHistoryRow,
   renderStartLists,
   setStartEditDelegate,
   editConnection,
@@ -40,7 +40,6 @@ import {
 import {
   assignConnectionsToGroup,
   createGroup,
-  getJSAssetHistoryByFrequency,
   loadGroupMap,
   loadGroupOrder,
   setGroupColor,
@@ -53,7 +52,6 @@ import { icon } from './icons';
 import { showGroupSortMenu } from './group-sort-menu';
 import { UNGROUPED_GROUP } from './connection-sort';
 import { createEmbeddedSSHForm, loadRecentConnections, type SSHConnectionConfig } from './ssh';
-import type { JumpServerConfig } from './jumpserver-api';
 
 /** Bilingual text for strings that are not in the i18n table or carry a count. */
 const L = (zh: string, en: string): string => (settings?.language === 'zh' ? zh : en);
@@ -116,11 +114,16 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   const left = document.createElement('div');
   left.className = 'hcm-list-pane';
 
+  const brand = document.createElement('div');
+  brand.className = 'library-brand';
+  brand.innerHTML = `<img src="${appIconUrl}" width="24" height="24" alt="" draggable="false"><strong>MeTerm</strong>`;
+  left.append(brand);
+
   const toolbar = document.createElement('div');
   toolbar.className = 'hcm-toolbar';
   const searchWrap = document.createElement('div');
   searchWrap.className = 'home-side-search hcm-search';
-  searchWrap.innerHTML = `<span class="home-side-search-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span>`;
+  searchWrap.innerHTML = `<span class="home-side-search-icon">${icon('search')}</span>`;
   const searchInput = document.createElement('input');
   searchInput.className = 'home-side-search-input';
   searchInput.type = 'text';
@@ -129,14 +132,14 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   searchInput.setAttribute('aria-label', searchInput.placeholder);
   if (supportsConnectionWorkflow) {
     searchInput.type = 'button';
-    searchInput.value = L('全局搜索…', 'Search all…');
+    searchInput.value = L('搜索', 'Search');
     searchInput.setAttribute('aria-label', t('globalSearch'));
     searchInput.onclick = () => document.dispatchEvent(new Event('open-global-search'));
     searchInput.addEventListener('filter-connections', event => {
       const query = (event as CustomEvent<string>).detail;
       searchInput.dataset.filter = query;
       if (library) { category = 'all'; groupFilter = ''; picked = []; anchor = null; }
-      searchInput.value = query || L('全局搜索…', 'Search all…');
+      searchInput.value = query || L('搜索', 'Search');
       clear.hidden = !query;
       renderList();
     });
@@ -172,7 +175,8 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     showGroupSortMenu(el, [...loadGroupOrder(), UNGROUPED_GROUP], announce);
   });
   sortBtn.classList.add('hcm-sort-btn');
-  toolbar.append(searchWrap, sortBtn, addBtn);
+  brand.append(sortBtn, addBtn);
+  toolbar.append(searchWrap);
   left.appendChild(toolbar);
 
   // The way back to the start content once a connection is selected. Drawn as
@@ -335,15 +339,18 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     const add = (name: string, value: typeof category, group = '') => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = name;
+      btn.innerHTML = icon(value === 'pins' ? 'star' : value === 'recent' ? 'recent' : 'folder');
+      const label = document.createElement('span');
+      label.textContent = name;
+      btn.append(label);
       btn.className = 'library-filter';
       btn.setAttribute('aria-pressed', String(category === value && group === groupFilter));
       btn.onclick = () => choose(value, group);
       filters.append(btn);
       return btn;
     };
-    add(L('☆　收藏', '☆  Favorites'), 'pins');
-    add(L('◷　最近访问', '◷  Recent'), 'recent');
+    add(L('收藏', 'Favorites'), 'pins');
+    add(L('最近访问', 'Recent'), 'recent');
     const label = document.createElement('small');
     label.textContent = L('分组', 'Groups');
     filters.append(label);
@@ -415,7 +422,9 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
         cell.textContent = text;
         columns.append(cell);
       }
-      list.prepend(columns);
+      const title = startContent.querySelector('h1');
+      if (title) title.textContent = filters.querySelector('[aria-pressed=true]')?.textContent || t('connectionLibrary');
+      if (visible.size) list.prepend(columns);
     }
     list.scrollTop = scrollTop;
     updateWorkspaceButton();
@@ -432,7 +441,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     if (kind) {
       const tile = document.createElement('div');
       tile.className = `hcm-detail-icon hcm-detail-icon-${kind}`;
-      tile.innerHTML = icon(kind === 'jumpserver' ? 'jumpserver' : 'ssh');
+      tile.innerHTML = icon('ssh');
       el.appendChild(tile);
     }
     const text = document.createElement('div');
@@ -581,35 +590,6 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     requestAnimationFrame(() => embedded.el.querySelector<HTMLInputElement>('input')?.focus());
   };
 
-  const showJumpServer = (item: ConnectionItem): void => {
-    const config = item.raw as JumpServerConfig;
-    body.appendChild(header(item.name, `${config.username}@${config.sshHost}:${config.sshPort}`, [
-      button(t('sshConnectBtn'), () => connect(item), 'primary'),
-      button(t('homeEditConnection'), () => editConnection(item, announce)),
-      iconButton(MORE_ICON, L('更多', 'More'), (el) => {
-        showActionMenu(el, [{ label: t('sshDeleteConnection'), danger: true, onPick: () => deleteKeys([item.key]) }]);
-      }),
-    ], 'jumpserver'));
-    const facts = factList();
-    facts.add('API', config.baseUrl);
-    facts.add(L('用户', 'User'), config.username);
-    facts.add(L('认证', 'Auth'), config.authMethod === 'token' ? 'Token' : L('密码', 'Password'));
-    facts.add(L('分组', 'Group'), visibleGroupName(loadGroupMap()[item.key]) ?? t('homeGroupUngrouped'));
-    body.appendChild(facts.el);
-
-    const history = getJSAssetHistoryByFrequency(config.name).slice(0, 8);
-    if (history.length > 0) {
-      const title = document.createElement('div');
-      title.className = 'hcm-section-title';
-      title.textContent = L('常用资产（单击连接）', 'Frequent assets (click to connect)');
-      body.appendChild(title);
-      const box = document.createElement('div');
-      box.className = 'hcm-assets';
-      for (const entry of history) box.appendChild(createAssetHistoryRow(entry, config));
-      body.appendChild(box);
-    }
-  };
-
   const renderDetail = (): void => {
     if (library && browsing() !== root.classList.contains('library-open')) renderList();
     const key = draft ? `draft:${draft.prefill?.name ?? ''}` : `${editing ? 'edit:' : ''}${shown ?? ''}`;
@@ -648,7 +628,6 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     body.appendChild(back);
     if (draft) showNewSsh(draft.prefill);
     else if (item?.type === 'ssh') showSsh(item);
-    else if (item?.type === 'jumpserver') showJumpServer(item);
   };
 
   const render = (): void => {

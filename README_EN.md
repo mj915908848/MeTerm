@@ -4,7 +4,7 @@
 
 # MeTerm
 
-**Cross-platform terminal for local, SSH and JumpServer sessions**
+**Cross-platform terminal for local and SSH sessions**
 
 [![CI](https://github.com/mj915908848/MeTerm/actions/workflows/ci.yml/badge.svg)](https://github.com/mj915908848/MeTerm/actions/workflows/ci.yml)
 [![Build macOS](https://github.com/mj915908848/MeTerm/actions/workflows/build-macos.yml/badge.svg)](https://github.com/mj915908848/MeTerm/actions/workflows/build-macos.yml)
@@ -22,13 +22,9 @@
 
 ![MeTerm](docs/images/terminal.png)
 
-| SFTP File Manager | Home Search |
+| SFTP File Manager | Connections |
 |:---:|:---:|
-| ![file-manager](docs/images/file-manager.png) | ![home-search](docs/images/home-search.png) |
-
-| JumpServer Asset Browser | JumpServer Terminal | JumpServer File Manager |
-|:---:|:---:|:---:|
-| ![jumpserver-browser](docs/images/jumpserver-3.png) | ![jumpserver-terminal](docs/images/jumpserver-2.png) | ![jumpserver-files](docs/images/jumpserver-1.png) |
+| ![file-manager](docs/images/file-manager.png) | ![connections](docs/images/connections.png) |
 
 | AI Assistant | Settings |
 |:---:|:---:|
@@ -84,7 +80,6 @@ Each workspace supports up to 64 tabs. Layouts, directories and connection ident
 
 - **Local** sessions open the recorded directory in the default shell.
 - **SSH** uses saved connections. Directory restore is off by default. Enable the shell hook and select the directory option in the workspace panel to let MeTerm try `cd` at the first Bash or Zsh prompt.
-- **JumpServer** checks the asset and account again and may ask you to sign in.
 
 ### Batch commands
 
@@ -112,7 +107,6 @@ You can keep editing during a save. If you save again, the editor queues the lat
 
 - **Local Terminal** — Out-of-the-box local shell sessions
 - **SSH Remote** — Password/key authentication to remote servers
-- **JumpServer** — Browse and connect bastion host assets (tested v2 & v4, supports MFA authentication)
 
 To bring in existing SSH hosts, open **Settings › Connections › Import & Export › Import OpenSSH config** and select your `~/.ssh/config`. The importer previews named hosts with a `User` setting and skips saved names. It accepts `Host`, `HostName`, `User`, `Port`, and one `IdentityFile` per host. Entries that require a jump host or multiple identity files are skipped. `Include` and `Match` are currently unsupported.
 
@@ -139,7 +133,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 - **Personal preferences (Windows / macOS)** — In Settings › AI › Personal Preferences, save reply preferences, workflow habits and reminders (500 characters each). Sharing is off by default. Turn it on to include them in AI chats across hosts on this device with the current model. Turn it off to keep the text locally, or clear it to delete it. Avoid secrets. Reminders do not change Agent permissions.
 - **Suggested lessons (Windows / macOS)** — After multiple steps and a successful check in the same pane, the Agent may suggest one troubleshooting or deployment lesson with its final reply. Verify the host and content, then edit, dismiss or save it under Experience in host notes. Saving requires a click even in automatic mode. No separate model request is needed. Turn suggestions off in Settings › AI › Host Notes.
 - SFTP File Manager — Breadcrumb navigation, keyboard nav, file search, multi-select, remote copy/move, chmod, bookmarks, speed limit, transfer notifications, drag-and-drop, resume, parallel high-speed transfers via adaptive SFTP pipeline
-- **SFTP batch downloads (macOS and Windows)** — In the sidebar or drawer, use Cmd-click (Ctrl-click on Windows) or Shift-click, then right-click and choose Download. For multiple files, duplicate names are numbered. Select folders alone or with files to preserve the directory tree in a new local folder or save a .tar.gz archive. Regular downloads fall back to recursive SFTP on JumpServer or when tar is unavailable. Set upload and download concurrency separately from 1 to 3 per session.
+- **SFTP batch downloads (macOS and Windows)** — In the sidebar or drawer, use Cmd-click (Ctrl-click on Windows) or Shift-click, then right-click and choose Download. For multiple files, duplicate names are numbered. Select folders alone or with files to preserve the directory tree in a new local folder or save a .tar.gz archive. Regular downloads fall back to recursive SFTP when tar is unavailable. Set upload and download concurrency separately from 1 to 3 per session.
 - On macOS and Windows, press Enter in sidebar search to reveal the first match. Drawer filters survive sorting and refresh, clear on folder changes, and exclude hidden results from batch selections.
 - Built-in Editor — Remote file editing, Markdown preview, image preview, word wrap, multi-format formatting (JSON/XML/HTML/CSS), [line-by-line comparison](#compare-file-changes)
 - Shell Hook Integration — OSC 7766/7768 semantic prompts: click-to-move cursor, drag-select-to-edit in command area; automatic fallback when hook is unavailable
@@ -158,7 +152,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 
 - Windows right-click menu integration (Open in MeTerm)
 - Clickable file paths in terminal output (open files/folders directly)
-- SSH proxy support — SOCKS5 / HTTP CONNECT, independent proxy config per JumpServer
+- SSH proxy support — SOCKS5 / HTTP CONNECT
 - OSC enhancements — OSC 52 clipboard passthrough, OSC 8 hyperlinks, image display protocol
 - Chrome-style tab switching shortcuts (Ctrl/Cmd 1-9)
 - Window always-on-top pin button
@@ -314,7 +308,7 @@ show the exact normalized path. A desktop key-ladder grant copies no production
 secret bytes and writes only a fresh authority marker after owner confirmation.
 
 Normal startup also does not open Keychain for old localStorage/name-keyed SSH,
-Remote, JumpServer, or settings credentials. It only inspects Web Storage and
+Remote, or settings credentials. It only inspects Web Storage and
 records redacted pending/manual/complete states or a non-secret presence cache.
 Re-save the corresponding connection/settings when needed. Until the formal,
 owner-confirmed recovery UI is implemented, old credentials are not claimed as
@@ -381,11 +375,10 @@ MeTerm/
 │   └── src-tauri/        #   Rust backend
 │       └── src/
 │           ├── commands/  #     Tauri IPC commands (terminal Channel, session, window, menu, AI, etc.)
-│           └── server/    #     In-process backend (session manager, PTY/SSH, local HTTP for JumpServer)
+│           └── server/    #     In-process backend (session manager, PTY/SSH)
 │               ├── session/    # Session state machine & manager
 │               ├── terminal/   # Cross-platform PTY (Unix/Windows/WSL/SSH)
 │               ├── executor/   # Local & SSH executors
-│               ├── jumpserver/ # JumpServer asset browser
 │               ├── dispatch/   # Binary protocol message routing
 │               ├── file_handler/ # File transfer (SFTP adaptive pipeline)
 │               ├── auth        # Bearer token & loopback origin authentication

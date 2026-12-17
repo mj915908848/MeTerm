@@ -6,7 +6,6 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { emitTo, listen } from '@tauri-apps/api/event';
 import { revealAfterPaint } from './window-utils';
 import { confirm } from '@tauri-apps/plugin-dialog';
-import { loadSettings, resolveIsDark } from './themes';
 import { t } from './i18n';
 import { EditorView, basicSetup } from 'codemirror';
 import { EditorState, Compartment, type Text, type Extension } from '@codemirror/state';
@@ -85,13 +84,7 @@ interface TabInfo {
   wrapCompartment: Compartment; // compartment for dynamic wrap reconfigure
 }
 
-function resolveThemeAttr(colorScheme: string): string {
-  if (colorScheme === 'darker') return 'darker';
-  if (colorScheme === 'navy') return 'navy';
-  if (colorScheme === 'light') return 'light';
-  if (colorScheme === 'auto') return resolveIsDark('auto') ? 'dark' : 'light';
-  return 'dark';
-}
+const editorTheme = new Compartment();
 
 const tabs: Map<string, TabInfo> = new Map();
 let activeTabId: string | null = null;
@@ -265,7 +258,7 @@ function buildExtensions(tab: TabInfo): Extension[] {
       if (update.docChanged && tab.previewOpen) refreshMdPreview(tab);
     }),
     tab.wrapCompartment.of(tab.wrapLines ? EditorView.lineWrapping : []),
-    ...(isDark ? [oneDark] : []),
+    editorTheme.of(isDark ? oneDark : []),
   ];
 }
 
@@ -1197,8 +1190,16 @@ async function installEditorEventListeners(): Promise<void> {
 
 export async function initEditorContent(): Promise<void> {
   purgeLegacyEditorStorage(localStorage);
-  const settings = loadSettings();
-  isDark = resolveThemeAttr(settings.colorScheme) !== 'light';
+  // Reconfigure live views without losing unsaved edits, undo or selection.
+  isDark = document.documentElement.dataset.theme !== 'light';
+  new MutationObserver(() => {
+    const dark = document.documentElement.dataset.theme !== 'light';
+    if (dark === isDark) return;
+    isDark = dark;
+    for (const tab of tabs.values()) {
+      tab.editorView?.dispatch({ effects: editorTheme.reconfigure(dark ? oneDark : []) });
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   import('./styles/file-editor.css');
 

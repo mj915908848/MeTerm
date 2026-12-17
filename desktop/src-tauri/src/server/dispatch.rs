@@ -259,7 +259,7 @@ pub async fn dispatch_message(
             let session = session.clone();
             let payload = payload.to_vec();
             if let Some(sftp) = sftp {
-                // SFTP (SSH / JumpServer): async recursive read_dir walk.
+                // SFTP (SSH): async recursive read_dir walk.
                 tokio::spawn(async move {
                     super::file_search::handle_sftp_file_search(
                         &payload,

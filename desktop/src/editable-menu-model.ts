@@ -47,7 +47,7 @@ export interface FieldMenuContext {
   hasText: boolean;
   /**
    * Neither readOnly nor disabled. Cut and paste only make sense on a field that
-   * accepts edits; a read-only field (a JumpServer credential prompt shows one)
+   * accepts edits; a read-only field
    * must still offer copy.
    */
   editable: boolean;

@@ -1,11 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { confirm, message } from '@tauri-apps/plugin-dialog';
-import { isMacPlatform, isWindowsPlatform, authToken, port, settings, sshConfigMap, jumpServerConfigMap } from './app-state';
+import { isMacPlatform, isWindowsPlatform, authToken, port, settings, sshConfigMap } from './app-state';
 import { knownShellType } from './ai-tools-core';
 import { DrawerManager } from './drawer';
 import { t, tf } from './i18n';
-import { getAccounts, getAssets, loadJumpServerConfigs } from './jumpserver-api';
-import { createBoundJumpServerSshSession, ensureJSAuthenticated, jumpSessionMetadata } from './jumpserver-handler';
 import { showToast } from './notify';
 import { ensureMeTermReady } from './session-actions';
 import { createRemoteTerminal, releaseSession } from './session-manager';
@@ -26,14 +24,6 @@ export function snapshot(name: string): Workspace {
   function target(id: string): Target {
     const mt = TerminalRegistry.get(id);
     if (!mt || mt.ended || id.startsWith('pending-')) throw new Error(t('wsNotReady'));
-    const jump = jumpServerConfigMap.get(id);
-    if (jump) {
-      const { config, asset, account } = jump;
-      return {
-        kind: 'jump', name: config.name, host: config.sshHost, username: config.username,
-        assetId: asset.id, address: asset.address, accountId: account.id, account: account.username,
-      };
-    }
     const { cwd, hookInjected } = mt.shellState;
     const info = sshConfigMap.get(id) ?? DrawerManager.getServerInfo(id);
     if (!info) return { kind: 'local', cwd: validDirectory(cwd) ? cwd : '' };
@@ -93,35 +83,17 @@ async function connect(target: Target, directories: boolean): Promise<Prepared> 
       },
     };
   }
-  if (target.kind === 'ssh') {
-    const saved = loadSavedConnections().find(c => c.name === target.name
-      && c.host === target.host && c.port === target.port && c.username === target.username);
-    if (!saved) throw new Error(t('wsMissing') + ' · ' + target.name);
-    const config = { ...saved, skipShellHook: !settings.shellHookInjection };
-    const id = await createSSHSessionForConfig(config, port, authToken);
-    return {
-      id, title: config.name + ' (SSH)',
-      attach() {
-        createRemoteTerminal(id, config);
-        if (directories && !config.skipShellHook) restoreDirectory(id, target.cwd);
-      },
-    };
-  }
-  const config = loadJumpServerConfigs().find(c => c.name === target.name
-    && c.sshHost === target.host && c.username === target.username);
-  if (!config) throw new Error(t('wsMissing') + ' · ' + target.name);
-  await invoke('set_proxy_mode', { mode: config.bypassProxy !== false ? 'direct' : 'system' });
-  if (!(await ensureJSAuthenticated(config))) throw new Error(t('jsLoginRequired'));
-  const result = await getAssets(config.baseUrl, { search: target.address, pageSize: 100 });
-  const asset = result.assets?.find(a => a.id === target.assetId && a.address === target.address);
-  if (!asset) throw new Error(t('wsMissing') + ' · ' + target.address);
-  const accounts = await getAccounts(config.baseUrl, asset.id);
-  const account = accounts.accounts?.find(a => a.id === target.accountId && a.username === target.account);
-  if (!account) throw new Error(t('wsMissing') + ' · ' + target.account);
-  const id = await createBoundJumpServerSshSession(config, asset, account);
+  const saved = loadSavedConnections().find(c => c.name === target.name
+    && c.host === target.host && c.port === target.port && c.username === target.username);
+  if (!saved) throw new Error(t('wsMissing') + ' · ' + target.name);
+  const config = { ...saved, skipShellHook: !settings.shellHookInjection };
+  const id = await createSSHSessionForConfig(config, port, authToken);
   return {
-    id, title: asset.name || asset.address,
-    attach() { createRemoteTerminal(id, jumpSessionMetadata(config, asset, account), { config, asset, account }); },
+    id, title: config.name + ' (SSH)',
+    attach() {
+      createRemoteTerminal(id, config);
+      if (directories && !config.skipShellHook) restoreDirectory(id, target.cwd);
+    },
   };
 }
 

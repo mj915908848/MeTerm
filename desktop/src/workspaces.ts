@@ -94,7 +94,7 @@ export function openWorkspaces(): void {
         thumb.append(preview(item.tabs[item.active]));
         const hosts = [...new Set(paneList.map(p => p.kind === 'local' ? t('statusLocal') : p.name))];
         details.textContent = item.tabs.length + ' ' + t('wsTabs') + ' · ' + hosts.join(', ');
-        desc.title = paneList.map(p => p.kind === 'jump' ? p.account + '@' + p.address :
+        desc.title = paneList.map(p =>
           (p.kind === 'local' ? t('statusLocal') : p.username + '@' + p.host) + ' ' + p.cwd).join('\n');
         row.append(thumb, desc, button(t('wsOpen'), () => {
           dialog.close();

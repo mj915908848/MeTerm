@@ -19,15 +19,6 @@
 | `GET` | `/api/ping` | 无凭据健康检查 |
 | `POST` | `/api/sessions/ssh/saved` | 用已保存连接创建 SSH 会话（凭据在 Rust 内部读取） |
 | `POST` | `/api/sessions/ssh/saved/test` | 按连接 ID 测试已保存连接；只返回结果/主机密钥挑战，不返回 secret |
-| `POST` | `/api/jumpserver/auth` | JumpServer 密码登录 |
-| `POST` | `/api/jumpserver/mfa` | JumpServer MFA |
-| `POST` | `/api/jumpserver/token-auth` | JumpServer API token 登录 |
-| `GET` | `/api/jumpserver/assets` | 资产列表 |
-| `GET` | `/api/jumpserver/nodes` | 节点树 |
-| `GET` | `/api/jumpserver/accounts` | 资产账号 |
-| `POST` | `/api/jumpserver/test` | 测试 JumpServer 连接 |
-| `POST` | `/api/jumpserver/ssh-session` | Rust 创建并消费 Koko 连接凭据，打开 SSH 会话 |
-| `POST` | `/api/sessions/:id/refresh-sftp` | 为会话已绑定的 JumpServer 目标创建新凭据并重建 SFTP；body 不接受 username/password/目标 |
 
 本机 shell 会话、会话列表/删除、终端读写、文件与传输都走 Tauri 命令，不经过 HTTP。
 

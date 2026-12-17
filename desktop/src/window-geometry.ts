@@ -46,7 +46,7 @@ let saveGeneration = 0;
 /**
  * Logical size is what `setSize(new LogicalSize())` consumes, so physical values
  * read back from the window are converted with the same factor the rest of the
- * app already uses (see jumpserver-panel.ts).
+ * app already uses.
  */
 function deviceFactor(): number {
   return window.devicePixelRatio || 1;

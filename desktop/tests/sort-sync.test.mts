@@ -53,10 +53,10 @@ test('null addresses the ungrouped bucket the list actually keys', () => {
   );
 });
 
-test('SSH and JumpServer configs both carry their date added in raw.addedAt', () => {
+test('SSH configs carry their date added in raw.addedAt', () => {
   assert.deepEqual(
-    connectionSortFields({ name: 'js', raw: { sshHost: '10.0.0.9', sshPort: 2222, addedAt: 5 } }),
-    { name: 'js', addedAt: 5 },
+    connectionSortFields({ name: 'ssh', raw: { host: '10.0.0.9', port: 2222, addedAt: 5 } }),
+    { name: 'ssh', addedAt: 5 },
   );
   assert.deepEqual(connectionSortFields({ name: 'old', raw: { host: '10.0.0.1' } }), { name: 'old', addedAt: undefined });
   assert.deepEqual(

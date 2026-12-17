@@ -518,7 +518,6 @@ export interface Translations {
   aboutAckXterm: string;
   aboutAckTauri: string;
   aboutAckConpty: string;
-  aboutAckJumpserver: string;
   aboutAckTldr: string;
   aboutAckSearxng: string;
   aboutAckCodemirror: string;
@@ -554,7 +553,6 @@ export interface Translations {
   kickedOverlayMsg: string;
   closeTab: string;
   enableTerminalNotifications: string;
-  jsBypassProxy: string;
   aiChatHistory: string;
   aiChatHistoryEmpty: string;
   aiChatHistoryTitle: string;
@@ -707,69 +705,6 @@ export interface Translations {
   shellHookEnable: string;
   shellHookHint: string;
   settingsGroupCommandAssist: string;
-  // JumpServer
-  jsEditServer: string;
-  jsAddServer: string;
-  jsName: string;
-  jsBaseUrl: string;
-  jsSshHost: string;
-  jsSshHostPlaceholder: string;
-  jsAuthMethod: string;
-  jsAuthPassword: string;
-  jsAuthToken: string;
-  jsApiToken: string;
-  jsOrgId: string;
-  jsOrgIdPlaceholder: string;
-  jsTestConnection: string;
-  jsTesting: string;
-  jsTestSuccess: string;
-  jsTestFailed: string;
-  jsSave: string;
-  jsFieldsRequired: string;
-  jsInvalidUrl: string;
-  jsMfaTitle: string;
-  jsMfaDesc: string;
-  jsMfaCodePlaceholder: string;
-  jsMfaVerify: string;
-  jsAssetBrowser: string;
-  jsSearchAssets: string;
-  jsLoading: string;
-  jsAllAssets: string;
-  jsAssetsTotal: string;
-  jsNoAssets: string;
-  jsAssetName: string;
-  jsAssetAddress: string;
-  jsAssetPlatform: string;
-  jsAssetComment: string;
-  jsAssetProtocols: string;
-  jsAssetActions: string;
-  jsConnect: string;
-  jsConnectingAuth: string;
-  jsConnectingToken: string;
-  jsConnectingAsset: string;
-  jsLoadingAccounts: string;
-  jsNoAccounts: string;
-  jsSelectAccount: string;
-  // ── JumpServer session expiration / logout ──
-  jsSessionExpired: string;
-  jsSessionExpiredDesc: string;
-  jsReconnectAction: string;
-  jsLogoutAction: string;
-  jsLogoutConfirm: string;
-  jsLoginRequired: string;
-  jsReloginFailed: string;
-  jsItemActionsTitle: string;
-  jsCredentialPromptTitle: string;
-  jsCredentialPromptDesc: string;
-  jsCredentialPromptUsername: string;
-  jsCredentialPromptPassword: string;
-  jsCredentialPromptApiToken: string;
-  jsCredentialPromptSubmit: string;
-  jsCredentialStoredHint: string;
-  jsCredentialAuthorityChanged: string;
-  jsReturnToMainWindow: string;
-  homeNewJumpServer: string;
-  jsSaveAndConnect: string;
   globalSearch: string;
   homeSearchPlaceholder: string;
   homeGroupUngrouped: string;
@@ -1413,7 +1348,6 @@ const translations: Record<Language, Translations> = {
     kickedOverlayMsg: 'You have been disconnected by the host.',
     closeTab: 'Close Tab',
     enableTerminalNotifications: 'Allow Programs to Send Notifications',
-    jsBypassProxy: 'Bypass system proxy (for internal JumpServer)',
     aiChatHistory: 'Chat History',
     aiChatHistoryEmpty: 'No chat history',
     aiChatHistoryTitle: 'Chat History',
@@ -1537,68 +1471,6 @@ const translations: Record<Language, Translations> = {
     fileLinkConfirmOpen: 'Open',
     fileLinkSkipConfirmSetting: 'Confirm Before Opening File Links',
     autoNewSession: 'Open a Local Terminal on Startup',
-    // JumpServer
-    jsEditServer: 'Edit JumpServer',
-    jsAddServer: 'Add JumpServer',
-    jsName: 'Name',
-    jsBaseUrl: 'Server URL',
-    jsSshHost: 'SSH Host',
-    jsSshHostPlaceholder: 'Koko SSH host (default: same as server)',
-    jsAuthMethod: 'Auth Method',
-    jsAuthPassword: 'Password',
-    jsAuthToken: 'API Token',
-    jsApiToken: 'API Token',
-    jsOrgId: 'Organization ID',
-    jsOrgIdPlaceholder: 'Optional, leave empty for default',
-    jsTestConnection: 'Test',
-    jsTesting: 'Testing…',
-    jsTestSuccess: 'Connection successful',
-    jsTestFailed: 'Connection failed',
-    jsSave: 'Save',
-    jsFieldsRequired: 'Name and Server URL are required',
-    jsInvalidUrl: 'Invalid URL format',
-    jsMfaTitle: 'Multi-Factor Authentication',
-    jsMfaDesc: 'Enter the verification code',
-    jsMfaCodePlaceholder: 'Verification code',
-    jsMfaVerify: 'Verify',
-    jsAssetBrowser: 'Asset Browser',
-    jsSearchAssets: 'Search assets…',
-    jsLoading: 'Loading…',
-    jsAllAssets: 'All Assets',
-    jsAssetsTotal: 'assets',
-    jsNoAssets: 'No assets found',
-    jsAssetName: 'Name',
-    jsAssetAddress: 'Address',
-    jsAssetPlatform: 'Platform',
-    jsAssetComment: 'Comment',
-    jsAssetProtocols: 'Protocols',
-    jsAssetActions: 'Actions',
-    jsConnect: 'Connect',
-    jsConnectingAuth: 'Authenticating with JumpServer...',
-    jsConnectingToken: 'Requesting connection token...',
-    jsConnectingAsset: 'Connecting to {name}...',
-    jsLoadingAccounts: 'Loading accounts…',
-    jsNoAccounts: 'No accounts available',
-    jsSelectAccount: 'Select Account',
-    jsSessionExpired: 'JumpServer session expired',
-    jsSessionExpiredDesc: 'Please sign in again to continue. Existing terminal sessions are not affected.',
-    jsReconnectAction: 'Sign in again',
-    jsLogoutAction: 'Sign out',
-    jsLogoutConfirm: 'Sign out of {name}? Existing terminal sessions will be preserved.',
-    jsLoginRequired: 'Please sign in to JumpServer first',
-    jsReloginFailed: 'Sign-in failed. Check your credentials and try again.',
-    jsItemActionsTitle: 'Actions',
-    jsCredentialPromptTitle: 'Sign in to JumpServer',
-    jsCredentialPromptDesc: 'Credentials required for {name}. None found in Keychain — please enter them again.',
-    jsCredentialPromptUsername: 'Username',
-    jsCredentialPromptPassword: 'Password',
-    jsCredentialPromptApiToken: 'API Token',
-    jsCredentialPromptSubmit: 'Sign in',
-    jsCredentialStoredHint: 'Saved securely — leave blank to keep it',
-    jsCredentialAuthorityChanged: 'Server, account, or proxy changed. Re-enter the primary credential before saving.',
-    jsReturnToMainWindow: 'Return to main window',
-    homeNewJumpServer: 'JumpServer',
-    jsSaveAndConnect: 'Save & Connect',
     globalSearch: 'Search hosts, workspaces, settings and commands',
     homeSearchPlaceholder: 'Search connections, commands or docs',
     homeGroupUngrouped: 'Ungrouped',
@@ -1648,7 +1520,6 @@ const translations: Record<Language, Translations> = {
     aboutAckXterm: 'Terminal emulator',
     aboutAckTauri: 'Desktop framework',
     aboutAckConpty: 'Windows ConPTY',
-    aboutAckJumpserver: 'Bastion host API',
     aboutAckTldr: 'Command documentation',
     aboutAckSearxng: 'Web search API',
     aboutAckCodemirror: 'Code editor',
@@ -2298,7 +2169,6 @@ const translations: Record<Language, Translations> = {
     kickedOverlayMsg: '你已被主机断开连接。',
     closeTab: '关闭标签',
     enableTerminalNotifications: '允许程序发送系统通知',
-    jsBypassProxy: '绕过系统代理（内网 JumpServer）',
     aiChatHistory: '对话历史',
     aiChatHistoryEmpty: '暂无对话历史',
     aiChatHistoryTitle: '对话历史',
@@ -2422,68 +2292,6 @@ const translations: Record<Language, Translations> = {
     fileLinkConfirmOpen: '打开',
     fileLinkSkipConfirmSetting: '打开文件链接前确认',
     autoNewSession: '启动时新建本地终端',
-    // JumpServer
-    jsEditServer: '编辑 JumpServer',
-    jsAddServer: '添加 JumpServer',
-    jsName: '名称',
-    jsBaseUrl: '服务器地址',
-    jsSshHost: 'SSH 主机',
-    jsSshHostPlaceholder: 'Koko SSH 主机（默认与服务器相同）',
-    jsAuthMethod: '认证方式',
-    jsAuthPassword: '密码',
-    jsAuthToken: 'API 令牌',
-    jsApiToken: 'API 令牌',
-    jsOrgId: '组织 ID',
-    jsOrgIdPlaceholder: '可选，留空使用默认组织',
-    jsTestConnection: '测试',
-    jsTesting: '测试中…',
-    jsTestSuccess: '连接成功',
-    jsTestFailed: '连接失败',
-    jsSave: '保存',
-    jsFieldsRequired: '名称和服务器地址为必填项',
-    jsInvalidUrl: 'URL 格式无效',
-    jsMfaTitle: '多因素认证',
-    jsMfaDesc: '请输入验证码',
-    jsMfaCodePlaceholder: '验证码',
-    jsMfaVerify: '验证',
-    jsAssetBrowser: '资产浏览器',
-    jsSearchAssets: '搜索资产…',
-    jsLoading: '加载中…',
-    jsAllAssets: '全部资产',
-    jsAssetsTotal: '个资产',
-    jsNoAssets: '未找到资产',
-    jsAssetName: '名称',
-    jsAssetAddress: '地址',
-    jsAssetPlatform: '平台',
-    jsAssetComment: '备注',
-    jsAssetProtocols: '协议',
-    jsAssetActions: '操作',
-    jsConnect: '连接',
-    jsConnectingAuth: '正在向 JumpServer 认证...',
-    jsConnectingToken: '正在获取连接令牌...',
-    jsConnectingAsset: '正在连接到 {name}...',
-    jsLoadingAccounts: '加载账户中…',
-    jsNoAccounts: '没有可用账户',
-    jsSelectAccount: '选择账户',
-    jsSessionExpired: 'JumpServer 会话已过期',
-    jsSessionExpiredDesc: '请重新登录以继续使用资产浏览器。已打开的终端会话不受影响。',
-    jsReconnectAction: '重新登录',
-    jsLogoutAction: '退出登录',
-    jsLogoutConfirm: '退出登录 {name}？已打开的终端会话会保留。',
-    jsLoginRequired: '请先重新登录 JumpServer',
-    jsReloginFailed: '登录失败，请检查凭据后重试。',
-    jsItemActionsTitle: '操作',
-    jsCredentialPromptTitle: '登录 JumpServer',
-    jsCredentialPromptDesc: '需要凭据以连接 {name}。Keychain 中暂无该连接凭据，请重新输入。',
-    jsCredentialPromptUsername: '用户名',
-    jsCredentialPromptPassword: '密码',
-    jsCredentialPromptApiToken: 'API Token',
-    jsCredentialPromptSubmit: '登录',
-    jsCredentialStoredHint: '已安全保存，留空可保留原凭据',
-    jsCredentialAuthorityChanged: '服务器、账户或代理已变更，请重新输入主凭据后再保存。',
-    jsReturnToMainWindow: '返回主窗口',
-    homeNewJumpServer: 'JumpServer',
-    jsSaveAndConnect: '保存并连接',
     globalSearch: '搜索主机、工作区、设置和命令',
     homeSearchPlaceholder: '搜索连接、指令或文档',
     homeGroupUngrouped: '未分组',
@@ -2533,7 +2341,6 @@ const translations: Record<Language, Translations> = {
     aboutAckXterm: '终端模拟器',
     aboutAckTauri: '桌面应用框架',
     aboutAckConpty: 'Windows 伪控制台',
-    aboutAckJumpserver: '堡垒机 API',
     aboutAckTldr: '命令文档',
     aboutAckSearxng: '网络搜索 API',
     aboutAckCodemirror: '代码编辑器',

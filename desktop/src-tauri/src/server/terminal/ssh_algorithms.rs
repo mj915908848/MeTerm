@@ -13,7 +13,7 @@ use russh::keys::Algorithm;
 /// The upstream default table shifts between releases, and every shift
 /// silently changes which servers we can still reach. Concretely: russh 0.46
 /// did not offer the `ssh-rsa` host key algorithm, so connecting to a
-/// JumpServer Koko bastion — whose RSA host key is announced under exactly
+/// legacy SSH server — whose RSA host key is announced under exactly
 /// that one name — failed during key exchange with an error that carried no
 /// algorithm class at all, leaving nothing to diagnose. Upstream added it back
 /// in 0.61.
@@ -87,16 +87,15 @@ pub(super) fn preferred_algorithms() -> russh::Preferred {
 mod tests {
     use super::*;
 
-    /// The regression this whole module exists for: a JumpServer Koko bastion
+    /// The regression this whole module exists for: a legacy SSH server
     /// announces its RSA host key as `ssh-rsa` and nothing else, so dropping
     /// that name makes every such bastion unreachable.
     #[test]
-    fn offers_ssh_rsa_host_key_for_jumpserver_bastions() {
+    fn offers_ssh_rsa_host_key_for_legacy_servers() {
         let preferred = preferred_algorithms();
         assert!(
             preferred.key.contains(&Algorithm::Rsa { hash: None }),
-            "ssh-rsa must stay in the host key offer; without it JumpServer \
-             Koko bastions fail key exchange. Offered: {:?}",
+            "ssh-rsa must stay in the host key offer; without it some legacy servers fail key exchange. Offered: {:?}",
             preferred.key
         );
     }

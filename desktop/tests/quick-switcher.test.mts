@@ -81,7 +81,6 @@ const items = [
   { type: 'ssh', key: 'ssh:prod-web', name: 'prod-web', detail: 'root@10.0.0.1:22', raw: {} },
   { type: 'ssh', key: 'ssh:db', name: 'db', detail: 'root@10.0.0.2:22', raw: {} },
   { type: 'ssh', key: 'ssh:staging-prod', name: 'staging-prod', detail: 'root@10.0.0.3:22', raw: {} },
-  { type: 'jumpserver', key: 'jumpserver:jump', name: 'jump', detail: 'me@jump:2222', raw: {} },
 ];
 
 function boot(opts: { desktop?: boolean; pinned?: string[]; recent?: string[] } = {}) {
@@ -201,12 +200,10 @@ test('opening focuses the search box; toggling again closes and hands focus back
 });
 
 test('with no query: favourites, then recent, then the rest, then the actions', () => {
-  const h = boot({ pinned: ['ssh:db'], recent: ['jump', 'prod-web', 'db', 'gone'] });
+  const h = boot({ pinned: ['ssh:db'], recent: ['prod-web', 'db', 'gone'] });
   h.mod.openQuickSwitcher();
   assert.deepEqual(sectionTitles(h), ['收藏', '最近使用', '其他连接']);
-  // Pinned db; then recent prod-web ("jump" is a JumpServer config, not an SSH
-  // recent; db is already shown; "gone" is no longer saved); then the rest.
-  assert.deepEqual(rowNames(h), ['db', 'prod-web', 'staging-prod', 'jump', '新建 SSH 连接…', '去首页管理连接']);
+  assert.deepEqual(rowNames(h), ['db', 'prod-web', 'staging-prod', '新建 SSH 连接…', '去首页管理连接']);
 });
 
 test('typing ranks names that start with the query first', () => {

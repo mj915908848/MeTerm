@@ -4,7 +4,6 @@
  */
 import type { AppSettings } from './themes';
 import type { SSHConnectionConfig } from './ssh';
-import type { JumpServerConfig, JumpServerAsset, JumpServerAccount } from './jumpserver-api';
 
 // ── Core connection state ──
 export let port = 0;
@@ -33,17 +32,6 @@ export function setIsQuitFlowRunning(v: boolean): void { isQuitFlowRunning = v; 
 // ── Session maps ──
 export const sshConfigMap = new Map<string, SSHConnectionConfig>();
 export const sessionProgressMap = new Map<string, { state: number; percent: number }>();
-export const jumpServerConfigMap = new Map<string, {
-  config: JumpServerConfig;
-  asset: JumpServerAsset;
-  account: JumpServerAccount;
-}>();
-// Active (authenticated) JumpServer connections — keyed by config name
-export const activeJumpServers = new Map<string, JumpServerConfig>();
-
-// ── Last-focused main window tracking (for JumpServer multi-window routing) ──
-export let lastFocusedMainWindowLabel = 'main';
-export function setLastFocusedMainWindowLabel(label: string): void { lastFocusedMainWindowLabel = label; }
 
 // ── Platform detection ──
 export const ua = navigator.userAgent.toLowerCase();

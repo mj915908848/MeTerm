@@ -71,8 +71,7 @@ export interface SSHConnectionConfig {
   passphrase?: string;
   skipShellHook?: boolean;
   /** Run SFTP on a sub-channel of the existing terminal session instead
-   *  of opening a separate authenticated SSH connection. Required for
-   *  JumpServer Koko whose tokens are protocol-scoped & single-use. */
+   *  of opening a separate authenticated SSH connection. */
   multiplexSftp?: boolean;
   proxyType?: string;      // 'socks5' | 'http' | '' (direct)
   proxyHost?: string;
@@ -125,14 +124,13 @@ export function isInlinePrivateKey(privateKey?: string): boolean {
  * Drop fields that describe a *live session* rather than the connection.
  *
  * `skipShellHook` is derived, not chosen: `handleSSHConnect()` fills it
- * from the global "SSH/远程会话自动注入 Shell Hook" setting, and
- * JumpServer sessions set it in memory at connect time. It used to be
+ * from the global "SSH/远程会话自动注入 Shell Hook" setting. It used to be
  * persisted with the saved record, which made it win over the setting
  * forever — the connection form only ever prefilled from the record and
  * has no control for it, so an entry saved while the toggle was off
  * could never get the hook again. Stripping it on write (and again on
  * read, for records already on disk) hands authority back to the
- * setting; JumpServer keeps setting it explicitly at connect time.
+ * setting.
  */
 function stripRuntimeOnlyFields(config: SSHConnectionConfig): SSHConnectionConfig {
   const stripped = { ...config };

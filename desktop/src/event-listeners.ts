@@ -17,8 +17,7 @@ import { AICapsuleManager } from './ai-capsule';
 import { loadSettings } from './themes';
 import { hydrateSettingsSecretPresenceFromStorage } from './settings-secrets';
 import { changedSettingKeys, isLiveAppearanceOnly } from './settings-sync';
-import { applyWindowOpacity, applyAiBarOpacity, applyVibrancy, resolveThemeAttr, applyColorScheme, applyBackgroundImage } from './appearance';
-import { applyUiFont } from './fonts';
+import { applyWindowOpacity, applyAiBarOpacity, applyVibrancy, applyColorScheme, applyBackgroundImage } from './appearance';
 import { setHomeViewSettings } from './home';
 import { updateGalleryView, setGalleryViewSettings } from './gallery';
 import { t } from './i18n';
@@ -67,10 +66,8 @@ import {
   isHomeView, isGalleryView, supportsConnectionWorkflow,
   sshConfigMap, sessionProgressMap,
   isMacPlatform, isWindowsPlatform,
-  setLastFocusedMainWindowLabel,
 } from './app-state';
 import { flushMainWindowGeometry, trackMainWindowGeometry } from './window-geometry';
-import { restoreActiveJumpServersFromStorage } from './jumpserver-handler';
 import { requestEditorCloseBeforeLastMainWindow } from './last-main-editor-close';
 import { waitForEditorReady } from './file-editor-bridge';
 import {
@@ -448,30 +445,15 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     return event.target_window === currentWindowLabel || event.target_window === 'all';
   };
 
-  // ── Last-focused main window tracking (for JumpServer multi-window routing) ──
-  // When this window gains focus, broadcast to all windows
   void getCurrentWindow().listen('tauri://focus', () => {
-    setLastFocusedMainWindowLabel(currentWindowLabel);
-    void emit('main-window-focused', { label: currentWindowLabel });
     // Normal app foregrounding does not necessarily fire visibilitychange.
     // Repair only xterm's macOS renderer here; PTY/TUI SIGWINCH recovery stays
     // scoped to actual sleep/lock.
     if (isMacPlatform && metermReady) {
       TerminalRegistry.refreshRenderingAfterFocus();
     }
-  });
-  // When another main window broadcasts its focus
-  void listen<{ label: string }>('main-window-focused', (event) => {
-    setLastFocusedMainWindowLabel(event.payload.label);
-  });
 
-  // ── Sync activeJumpServers state across windows ──
-  // When another window authenticates a JumpServer, re-read from localStorage
-  void listen('jumpserver-state-changed', () => {
-    restoreActiveJumpServersFromStorage();
-    renderToolbarActions();
   });
-
   // Handle individual window close (red X button)
   // Must be registered BEFORE ensureMeTermReady() so windows can always be closed
   void listen<{ target_window: string }>('window-close-requested', async (event) => {
@@ -519,7 +501,7 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     if (TabManager.tabs.length > 0) await closeAllSessions();
     // Close auxiliary windows when the last main window is closing.
     if (mainWindowCount <= 1) {
-      for (const label of ['jumpserver-browser', 'about']) {
+      for (const label of ['about']) {
         const w = await WebviewWindow.getByLabel(label);
         if (w) void w.close();
       }
@@ -730,15 +712,10 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     applyAiBarOpacity(settings.aiBarOpacity);
     applyBackgroundImage(settings, terminalPanelEl);
     void applyVibrancy(settings.enableVibrancy);
-    applyUiFont(settings.uiFontFamily);
     void TerminalRegistry.setSettings(settings);
     void syncTrayLanguage();
     renderTabs();
     renderToolbarActions();
-
-    // Update native window title bar theme
-    const nativeTheme = resolveThemeAttr(settings.colorScheme) === 'light' ? 'light' as const : 'dark' as const;
-    void getCurrentWindow().setTheme(nativeTheme);
 
     if (isHomeView) {
       hideHomeView();

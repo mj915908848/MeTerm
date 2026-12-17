@@ -22,7 +22,7 @@ import { AppSettings, getTheme, getColorSchemeBg, hexToRgba } from './themes';
 import { loadFont, getFontFamily, getEffectiveFontWeight } from './fonts';
 import { DrawerManager } from './drawer';
 import { registerFileLinkProvider, getSSHDirProbe, clearSSHDirProbe } from './terminal-file-link';
-import { isMacPlatform, isWindowsPlatform, supportsCommandTracking, jumpServerConfigMap } from './app-state';
+import { isMacPlatform, isWindowsPlatform, supportsCommandTracking } from './app-state';
 import type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 export type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 import { patchCanvasBgOpacity, patchOverlayScrollbar, patchCanvasTextRendering, patchCanvasSharpness } from './terminal-patches';
@@ -230,7 +230,6 @@ class TerminalRegistryClass {
         isMacPlatform || isWindowsPlatform ? prefix => {
           if (mt.shellState.hookInjected && mt.shellState.phase !== 'ready') return null;
           const key = getHistoryKey(mt.id);
-          if (key === 'local' && jumpServerConfigMap.has(mt.id)) return null;
           return suggestCommand(prefix, mt.shellState.cwd, loadHistory(key), () =>
             this.settings?.tldrEnabled ? globalCompletionIndex.getMatches(prefix, 1, 'tldr')[0]?.text ?? null : null);
         } : undefined,

@@ -1,7 +1,6 @@
 import {
   loadSettings,
   type AppSettings,
-  resolveIsDark,
   getEffectiveTheme,
   updateSettings,
   flushSettingsSecrets,
@@ -13,25 +12,12 @@ import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 import { revealAfterPaint } from './window-utils';
 import { readText as clipboardReadText } from '@tauri-apps/plugin-clipboard-manager';
-import { applyVibrancy } from './appearance';
+import { applyVibrancy, applyWindowTheme } from './appearance';
 import { changedSettingKeys, createTrailingThrottle, SETTINGS_PANEL_KEYS } from './settings-sync';
 
 const ua = navigator.userAgent.toLowerCase();
 const isWindowsPlatform = ua.includes('windows');
 const needsCustomControls = isWindowsPlatform;
-
-function resolveThemeAttr(colorScheme: string): string {
-  if (colorScheme === 'darker') return 'darker';
-  if (colorScheme === 'navy') return 'navy';
-  if (colorScheme === 'light') return 'light';
-  if (colorScheme === 'auto') return resolveIsDark('auto') ? 'dark' : 'light';
-  return 'dark';
-}
-
-function applyTheme(settings: AppSettings): void {
-  document.documentElement.dataset.theme = resolveThemeAttr(settings.colorScheme);
-  document.documentElement.dataset.accent = settings.accentColor;
-}
 
 function createCustomTitleBar(): HTMLElement {
   const titleBar = document.createElement('div');
@@ -78,7 +64,7 @@ export function initSettingsWindow(): void {
   initLanguage();
   let settings = loadSettings();
   setLanguage(settings.language);
-  applyTheme(settings);
+  applyWindowTheme(settings);
 
   // Platform class for CSS
   document.documentElement.classList.toggle('platform-windows', isWindowsPlatform);
@@ -134,16 +120,12 @@ export function initSettingsWindow(): void {
       initialTab: previousTab ?? urlTab,
       onSettingsChange: (newSettings) => {
         settings = newSettings;
-        applyTheme(settings);
+        applyWindowTheme(settings);
 
         const effectiveTheme = getEffectiveTheme(settings);
         if (effectiveTheme !== settings.theme) {
           settings = updateSettings({ theme: effectiveTheme });
         }
-
-        // Update native window title bar theme
-        const nativeTheme = resolveThemeAttr(settings.colorScheme) === 'light' ? 'light' as const : 'dark' as const;
-        void getCurrentWindow().setTheme(nativeTheme);
 
         // Update vibrancy for this window
         void applyVibrancy(settings.enableVibrancy);
@@ -208,7 +190,7 @@ export function initSettingsWindow(): void {
     if (!shown) return;
     if (isEditingText()) { resyncPending = true; return; }
     setLanguage(settings.language);
-    applyTheme(settings);
+    applyWindowTheme(settings);
     renderPanel();
   };
   void listen('settings-changed', resync);
@@ -219,7 +201,7 @@ export function initSettingsWindow(): void {
       if (!resyncPending || isEditingText()) return;
       resyncPending = false;
       setLanguage(settings.language);
-      applyTheme(settings);
+      applyWindowTheme(settings);
       renderPanel();
     });
   });

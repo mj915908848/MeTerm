@@ -44,6 +44,7 @@ test('invalid or oversized data cannot trigger restore', () => {
     raw(layout()).replace('"focused":false', '"focused":true'),
     raw(layout()).replace('"active":0', '"active":1'),
     raw(layout()).replace('"version":1', '"version":2'),
+    raw(layout()).replace('"kind":"ssh"', '"kind":"unsupported"'),
     raw(layout()).replace('"port":22', '"port":-1'),
     JSON.stringify({version: 1, name: 'big', active: 0, tabs: Array(22).fill(layout())}),
   ]) assert.equal(decodeWorkspace(bad), null);

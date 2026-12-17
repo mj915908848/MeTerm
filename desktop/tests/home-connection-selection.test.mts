@@ -99,7 +99,6 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
     './home-side': { renderSidebarList: (_l: El, _h: El, query: string, deps: any) => { h.renderCalls.push({ query, deps }); } },
     './home-dashboard-left': {
       collectAllConnections: () => ITEMS,
-      createAssetHistoryRow: () => new El(),
       renderStartLists: () => {},
       setStartEditDelegate: () => {},
       editConnection: () => {},
@@ -113,13 +112,13 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
     './connection-groups': {
       assignConnectionsToGroup: (keys: string[], group: string | null) => { h.moved.push({ keys: [...keys], group }); },
       createGroup: () => {},
-      getJSAssetHistoryByFrequency: () => [],
       loadGroupMap: () => ({}),
       loadGroupOrder: () => ['prod'],
       setGroupColor: () => {},
       sshKey: (name: string) => `ssh:${name}`,
       visibleGroupName: (s: string | undefined) => s ?? null,
     },
+    '../src-tauri/icons/icon.svg': { default: 'icon.svg' },
     './icons': { icon: (name: string) => `<svg data-icon="${name}"></svg>` },
     './group-sort-menu': { showGroupSortMenu: () => {} },
     './connection-sort': { UNGROUPED_GROUP: '__ungrouped__' },

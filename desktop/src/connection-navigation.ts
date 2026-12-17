@@ -1,5 +1,5 @@
 import { connecting, failures } from './ssh-failure';
-import { sshConfigMap, jumpServerConfigMap, settings, supportsConnectionWorkflow } from './app-state';
+import { sshConfigMap, settings, supportsConnectionWorkflow } from './app-state';
 import { sameConnection } from './connection-identity';
 import { setSessionLookup, type OpenSession } from './home-dashboard-left';
 import { TabManager } from './tabs';
@@ -22,14 +22,14 @@ export function installConnectionNavigation(): void {
   setSessionLookup(config => {
     const matches: OpenSession[] = [];
     for (const [session, target] of sshConfigMap) {
-      if (jumpServerConfigMap.has(session) || !sameConnection(config, target)) continue;
+      if (!sameConnection(config, target)) continue;
       const pane = livePane(session);
       if (!pane) continue;
       matches.push({
         id: session, order: visits.get(session) ?? 0, label: pane.label,
         focus() {
           const currentConfig = sshConfigMap.get(session);
-          if (currentConfig && !jumpServerConfigMap.has(session) && sameConnection(config, currentConfig)) pane.focus();
+          if (currentConfig && sameConnection(config, currentConfig)) pane.focus();
         },
       });
     }
@@ -65,7 +65,7 @@ function livePane(session: string) {
   const number = TabManager.tabs.indexOf(owner.tab) + 1;
   const pane = owner.tab.paneNumbers.get(owner.paneId);
   return {
-    name: jumpServerConfigMap.get(session)?.asset.name || sshConfigMap.get(session)?.name || terminal.title || owner.tab.title,
+    name: sshConfigMap.get(session)?.name || terminal.title || owner.tab.title,
     label: (zh ? '标签 ' : 'Tab ') + number + (getAllLeaves(owner.tab.splitRoot).length > 1
       ? (zh ? ' · 窗格 ' : ' · Pane ') + pane : ''),
     focus() {

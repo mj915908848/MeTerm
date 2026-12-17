@@ -1,5 +1,5 @@
 import { confirm } from '@tauri-apps/plugin-dialog';
-import { jumpServerConfigMap, settings, sshConfigMap, supportsConnectionWorkflow } from './app-state';
+import { settings, sshConfigMap, supportsConnectionWorkflow } from './app-state';
 import { TerminalRegistry } from './terminal';
 import { TabManager } from './tabs';
 import { sameConnection } from './connection-identity';
@@ -75,7 +75,7 @@ export function openBatchCommands(items: ConnectionItem[]): void {
       const live = sshConfigMap.get(id);
       return !duplicate && !!pane && readyForBatch(mt) && mt === TerminalRegistry.get(id)
         && mt.transport === transport && mt.ws === ws && mt.shellState.lastUserInputAt === lastInput
-        && !!TabManager.locateSession(id) && !jumpServerConfigMap.has(id) && !!live && sameConnection(config, live);
+        && !!TabManager.locateSession(id) && !!live && sameConnection(config, live);
     };
     const reason = duplicate ? L('重复目标', 'Duplicate target') : !mt ? L('未连接', 'Disconnected')
       : !mt.shellState.hookInjected ? L('需要 Shell Hook', 'Shell hook required')

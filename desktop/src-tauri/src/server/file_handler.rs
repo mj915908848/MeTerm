@@ -48,7 +48,7 @@ pub(crate) fn is_sftp_auth_error(err_msg: &str) -> bool {
 }
 
 /// 若响应字节包含 SFTP 认证失败的错误信息，则将其替换为带有结构化
-/// `SFTP_AUTH_FAILED` code 的 MSG_ERROR，以便前端透明刷新 JumpServer 凭据。
+/// `SFTP_AUTH_FAILED` code 的 MSG_ERROR。
 /// 对于格式异常或非认证错误的输入，直接原样返回。
 ///
 /// 覆盖的 JSON 形状：
@@ -121,7 +121,7 @@ fn find_error_field(v: &serde_json::Value) -> Option<&str> {
 }
 
 /// 向客户端发送 SFTP 错误响应，若错误内容表明认证失败则自动升级为
-/// `SFTP_AUTH_FAILED` MSG_ERROR，以便前端透明刷新 JumpServer 凭据。
+/// `SFTP_AUTH_FAILED` MSG_ERROR。
 pub(crate) fn send_sftp_error(session: &super::session::Session, client_id: &str, resp: Vec<u8>) {
     let resp = maybe_upgrade_sftp_auth_error(resp);
     session.send_to_client(client_id, resp);

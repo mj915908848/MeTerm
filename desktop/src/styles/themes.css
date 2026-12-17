@@ -385,9 +385,6 @@ html.vibrancy-active .settings-window-mode {
 html.vibrancy-active .about-container {
   background: rgba(var(--vibrancy-bg), var(--vibrancy-tint)) !important;
 }
-html.vibrancy-active .js-browser-window {
-  background: rgba(var(--vibrancy-bg), var(--vibrancy-tint)) !important;
-}
 /* Lighten form controls in vibrancy mode so they don't look like black holes */
 html.vibrancy-active .settings-select,
 html.vibrancy-active .settings-input {

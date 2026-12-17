@@ -8,7 +8,7 @@ import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
 import { type SplitNode, getAllLeaves, findLeafById, generatePaneId } from './split-pane';
-import { jumpServerConfigMap, settings } from './app-state';
+import { settings } from './app-state';
 import { createWindowAtPosition } from './window-utils';
 
 interface WindowGeometry {
@@ -27,12 +27,6 @@ export interface TabTransferSessionInfo {
   isSSH: boolean;
   sshInfo?: { host: string; username: string; port: number };
   bufferContent?: string;
-  isJumpServer?: boolean;
-  jumpServerInfo?: {
-    config: import('./jumpserver-api').JumpServerConfig;
-    asset: import('./jumpserver-api').JumpServerAsset;
-    account: import('./jumpserver-api').JumpServerAccount;
-  };
 }
 
 export interface TabTransferPayload {
@@ -66,7 +60,6 @@ function summarizeTabTransfer(payload: TabTransferPayload): Record<string, strin
     targetWindow: payload.targetWindow,
     tabId: payload.tabId,
     sessionCount: sessions.length,
-    hasJumpServerSessions: sessions.some((session) => session.isJumpServer === true),
   };
 }
 
@@ -378,7 +371,6 @@ function buildTransferPayload(tabId: string, targetLabel: string): TabTransferPa
     if (mt) mt._transferGrace = true;
     const isSSH = DrawerManager.has(leaf.sessionId);
     const sshInfo = isSSH ? DrawerManager.getServerInfo(leaf.sessionId) : undefined;
-    const jsInfo = jumpServerConfigMap.get(leaf.sessionId);
     const info: TabTransferSessionInfo = {
       sessionId: leaf.sessionId,
       clientId: mt?.clientId || null,
@@ -387,8 +379,6 @@ function buildTransferPayload(tabId: string, targetLabel: string): TabTransferPa
       isSSH,
       sshInfo: sshInfo || undefined,
       bufferContent: TerminalRegistry.serializeBuffer(leaf.sessionId) || undefined,
-      isJumpServer: !!jsInfo,
-      jumpServerInfo: jsInfo || undefined,
     };
     // Close source connection immediately after capturing data to prevent
     // overlap with the target window's new connection (which would cause
@@ -921,11 +911,7 @@ export function setupTabTransferListener(
             }
           }
         },
-        sess.isJumpServer
-          ? () => {
-            // JumpServer sessions: keep asset name as tab title, ignore terminal title updates
-          }
-          : (title) => {
+        (title) => {
             const existingTab = TabManager.tabs.find((t) => t.id === newTabId);
             if (existingTab) {
               const focusedLeaf = findLeafById(existingTab.splitRoot, existingTab.focusedPaneId);
@@ -937,10 +923,6 @@ export function setupTabTransferListener(
           },
       );
 
-      // Restore JumpServer config map so the icon renders correctly
-      if (sess.isJumpServer && sess.jumpServerInfo) {
-        jumpServerConfigMap.set(sess.sessionId, sess.jumpServerInfo);
-      }
 
       // Recreate drawer for SSH sessions
       if (sess.isSSH) {

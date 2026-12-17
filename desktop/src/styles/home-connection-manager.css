@@ -162,11 +162,10 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: rgba(59, 130, 246, 0.12);
-  color: #3b82f6;
+  background: var(--fill);
+  color: var(--text-secondary);
 }
 .hcm-detail-icon svg { width: 24px; height: 24px; }
-.hcm-detail-icon-jumpserver { background: rgba(245, 158, 11, 0.14); color: #f59e0b; }
 .hcm-detail-title { flex: 1; min-width: 0; }
 .hcm-detail-name {
   font-size: 18px;
@@ -189,12 +188,12 @@
 /* The one thing this page is for: a solid button, not a tinted one. */
 .hcm-detail-actions .ssh-btn-primary,
 [data-theme="light"] .hcm-detail-actions .ssh-btn-primary {
-  background: var(--accent);
-  color: #fff;
+  background: var(--action);
+  color: var(--on-accent);
   box-shadow: none;
 }
 .hcm-detail-actions .ssh-btn-primary:hover,
-[data-theme="light"] .hcm-detail-actions .ssh-btn-primary:hover { filter: brightness(1.08); background: var(--accent); }
+[data-theme="light"] .hcm-detail-actions .ssh-btn-primary:hover { filter: brightness(1.08); background: var(--action); }
 .hcm-detail-actions .ssh-btn { padding: 0 16px; }
 
 /* The SSH form outside its modal. */
@@ -223,12 +222,6 @@
   margin-bottom: 6px;
   font-size: 11px;
   color: var(--text-muted);
-}
-.hcm-assets {
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  overflow: hidden;
-  margin-bottom: 24px;
 }
 
 .hcm-batch-list {

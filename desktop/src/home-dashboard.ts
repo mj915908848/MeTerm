@@ -18,10 +18,9 @@ const GITHUB_URL = 'https://github.com/paidaxingyo666/MeTerm';
 const GITEE_URL = 'https://gitee.com/paidaxingy666/me-term';
 
 /** Short labels for the pills beside the search box; the tooltip has the full one. */
-const QUICK_LABELS: Record<'local' | 'ssh' | 'jumpserver', () => string> = {
+const QUICK_LABELS: Record<'local' | 'ssh', () => string> = {
   local: () => (settings?.language === 'zh' ? '本地终端' : 'Local'),
   ssh: () => settings.language === 'zh' ? '新建连接' : 'New connection',
-  jumpserver: () => 'JumpServer',
 };
 
 const escapeLabel = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -86,7 +85,7 @@ export function createDashboardHomeView(): HTMLDivElement {
     btn.type = 'button';
     btn.dataset.kind = action.kind;
     btn.title = t(action.labelKey);
-    btn.innerHTML = `<span class="home-dash-quick-icon">${icon(action.iconName)}</span>`
+    btn.innerHTML = `<span class="home-dash-quick-icon">${icon(action.kind === 'ssh' ? 'plus' : action.iconName)}</span>`
       + `<span class="home-dash-quick-label">${escapeLabel(QUICK_LABELS[action.kind]())}</span>`;
     btn.onclick = () => runNewConnectionAction(action.kind);
     if (action.ctxMenu) {
@@ -140,6 +139,8 @@ export function createDashboardHomeView(): HTMLDivElement {
     footer.appendChild(sep);
     footer.appendChild(createFooterLink(label, url));
   }
+  const stats = scroll.querySelector('.home-stats');
+  if (stats) footer.prepend(stats);
   container.appendChild(footer);
 
   // The bundled version is read asynchronously; until it lands the footer shows

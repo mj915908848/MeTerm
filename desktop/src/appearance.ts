@@ -3,6 +3,7 @@
  * Extracted from main.ts.
  */
 import { AppSettings, resolveIsDark, getEffectiveTheme, loadSettings, updateSettings } from './themes';
+import { applyUiFont } from './fonts';
 import { TerminalRegistry } from './terminal';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -59,10 +60,20 @@ export function resolveThemeAttr(colorScheme: string): string {
   return 'dark';
 }
 
-export function applyColorScheme(s: AppSettings): void {
-  Object.assign(s, loadSettings());
+// Apply chrome consistently without reloading settings or touching terminal sessions.
+export function applyWindowTheme(s: AppSettings): void {
   document.documentElement.dataset.theme = resolveThemeAttr(s.colorScheme);
   document.documentElement.dataset.accent = s.accentColor;
+  applyUiFont(s.uiFontFamily);
+  // Leaving an explicit native override in place prevents WebKit from
+  // reporting future system changes when switching back to Automatic.
+  const native = s.colorScheme === 'auto' ? null : s.colorScheme === 'light' ? 'light' : 'dark';
+  void getCurrentWindow().setTheme(native).catch(error => console.warn('Window theme', error));
+}
+
+export function applyColorScheme(s: AppSettings): void {
+  Object.assign(s, loadSettings());
+  applyWindowTheme(s);
 
   const effectiveTheme = getEffectiveTheme(s);
   if (effectiveTheme !== s.theme) {

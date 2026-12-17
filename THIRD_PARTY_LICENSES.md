@@ -51,17 +51,6 @@ MeTerm 使用了以下开源项目，感谢它们的作者和贡献者。
 
 ---
 
-## JumpServer
-
-- **Project**: https://github.com/jumpserver/jumpserver
-- **Integration**: Remote REST API calls to user-configured JumpServer instances
-- **License**: [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html)
-- **Usage**: MeTerm connects to JumpServer instances via their public REST API for asset browsing, authentication, and SSH session creation through the Koko proxy. No JumpServer source code is included or distributed.
-
-> MeTerm does not embed, modify, or distribute JumpServer software. It only communicates with JumpServer instances via their public HTTP/SSH API.
-
----
-
 ## xterm.js
 
 - **Project**: https://github.com/xtermjs/xterm.js

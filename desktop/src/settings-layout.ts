@@ -12,18 +12,17 @@ export interface SettingsPage {
   searchable: boolean;
 }
 
-const svg = (body: string) =>
-  `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+import { icon } from './icons';
 
 export const SETTINGS_ICONS = {
-  appearance: svg('<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor" stroke="none"/>'),
-  terminal: svg('<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6.5 6.5 8l-2 1.5M8 10h3.5"/>'),
-  files: svg('<path d="M1.5 4.5a1 1 0 0 1 1-1h3.2l1.5 1.5h6.3a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/>'),
-  window: svg('<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 5.5h13M4 4h.01M6 4h.01"/>'),
-  connections: svg('<path d="M6.5 9.5 9.5 6.5"/><path d="M7.5 4.5 9 3a2.5 2.5 0 0 1 3.5 3.5L11 8M8.5 11.5 7 13a2.5 2.5 0 0 1-3.5-3.5L5 8"/>'),
-  ai: svg('<path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6z"/>'),
-  shortcuts: svg('<rect x="1" y="3" width="14" height="10" rx="2"/><path d="M4 6h.3M7.8 6h.3M11.6 6h.3M4 8h.3M7.8 8h.3M11.6 8h.3M5 10.5h6"/>'),
-  about: svg('<circle cx="8" cy="8" r="6.5"/><path d="M8 7.2V11M8 5h.01"/>'),
+  appearance: icon('appearance'),
+  terminal: icon('terminal'),
+  files: icon('folder'),
+  window: icon('window'),
+  connections: icon('server'),
+  ai: icon('ai'),
+  shortcuts: icon('shortcuts'),
+  about: icon('about'),
 };
 
 /** A titled group of rows. Missing rows are skipped. */

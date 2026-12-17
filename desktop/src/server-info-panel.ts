@@ -43,12 +43,7 @@ const PROCESS_EVERY_TICKS = PROCESS_INTERVAL_MS / SYSINFO_INTERVAL_MS;
 
 /**
  * Server info needs a real remote exec channel, which only a plain SSH session
- * has:
- *   - a local session has no remote side at all;
- *   - a JumpServer session is an SSH connection too, but to Koko, and Koko
- *     never granted us an exec channel — its file browser works over a
- *     multiplexed SFTP subsystem on the authenticated terminal connection
- *     instead (see UPDATE.md, "JumpServer SFTP 无法初始化").
+ * has.
  *
  * `executorType` is resolved once per session by DrawerManager.create(), so this
  * is the same field the drawer and the file manager run on. The toolbar renders
@@ -223,9 +218,7 @@ class ServerInfoPanelClass {
     // the panel stayed on screen above the dashboard. Both views belong to the
     // "nothing to describe" case below.
     if (isHomeView || isGalleryView || !sessionId || !hasRemoteServerInfo(sessionId)) {
-      // Nothing to describe: home/gallery has no session at all, and local /
-      // JumpServer sessions have no remote exec channel to describe. Keep this
-      // tab's open state so its panel returns when this tab is shown again.
+      // Keep this tab's open state so its panel returns when this tab is shown again.
       this.stopPolling();
       if (this.panel) this.panel.style.display = 'none';
       TerminalRegistry.resizeAll();
@@ -359,7 +352,7 @@ class ServerInfoPanelClass {
     // still open (see syncToActiveSession) — nothing of it is on screen.
     if (isHomeView || isGalleryView) return false;
     if (this.panel && this.panel.style.display === 'none') return false;
-    // Also covers a null session, and a local / JumpServer one: no remote exec
+    // Also covers a null session, and a local one: no remote exec
     // channel means nothing to ask.
     return hasRemoteServerInfo(this.sessionId);
   }

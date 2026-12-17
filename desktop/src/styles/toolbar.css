@@ -306,9 +306,6 @@ html[data-theme="light"] .win-close-btn:hover {
 .tab-ssh-icon {
   flex-shrink: 0;
 }
-.tab-js-icon {
-  flex-shrink: 0;
-}
 
 .title-tab-track {
   display: inline-flex;
@@ -570,4 +567,3 @@ html[data-theme="light"] .win-close-btn:hover {
     transform: translateX(calc(-1 * var(--marquee-shift, 100%)));
   }
 }
-

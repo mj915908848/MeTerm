@@ -468,7 +468,7 @@ function resolveClickPositions(terminal: Terminal, screenEl: HTMLElement, e: Mou
 
 // ---------------------------------------------------------------------------
 // Hookless mode helpers — fallback when shell hook (OSC 7768) is unavailable
-// (Windows SSH, WSL, JumpServer, etc.)
+// (Windows SSH, WSL, etc.)
 // ---------------------------------------------------------------------------
 
 /**

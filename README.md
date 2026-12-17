@@ -4,7 +4,7 @@
 
 # MeTerm
 
-**支持本地、SSH 与 JumpServer 会话的跨平台终端**
+**支持本地与 SSH 会话的跨平台终端**
 
 [![CI](https://github.com/mj915908848/MeTerm/actions/workflows/ci.yml/badge.svg)](https://github.com/mj915908848/MeTerm/actions/workflows/ci.yml)
 [![Build macOS](https://github.com/mj915908848/MeTerm/actions/workflows/build-macos.yml/badge.svg)](https://github.com/mj915908848/MeTerm/actions/workflows/build-macos.yml)
@@ -22,13 +22,9 @@
 
 ![MeTerm](docs/images/terminal.png)
 
-| SFTP 文件管理 | 主页搜索 |
+| SFTP 文件管理 | 连接列表 |
 |:---:|:---:|
-| ![file-manager](docs/images/file-manager.png) | ![home-search](docs/images/home-search.png) |
-
-| JumpServer 资产浏览 | JumpServer 终端 | JumpServer 文件管理 |
-|:---:|:---:|:---:|
-| ![jumpserver-browser](docs/images/jumpserver-3.png) | ![jumpserver-terminal](docs/images/jumpserver-2.png) | ![jumpserver-files](docs/images/jumpserver-1.png) |
+| ![file-manager](docs/images/file-manager.png) | ![connections](docs/images/connections.png) |
 
 | AI 助手 | 设置面板 |
 |:---:|:---:|
@@ -84,7 +80,6 @@ Windows 和 macOS 上，点击终端右侧图标可切换 AI、文件管理、�
 
 - **本地**使用默认 Shell 打开已记录的目录。
 - **SSH** 使用已保存的连接。目录恢复默认关闭。开启 Shell Hook 后，可在工作区面板勾选目录恢复。MeTerm 会在 Bash 或 Zsh 的首个提示符尝试执行 `cd`。
-- **JumpServer** 会重新验证资产和账号，必要时需要重新登录。
 
 ### 批量操作
 
@@ -112,7 +107,6 @@ Windows 和 macOS 上，点击终端右侧图标可切换 AI、文件管理、�
 
 - **本地终端** — 开箱即用的本地 Shell 会话
 - **SSH 远程连接** — 密码/密钥认证，连接远程服务器
-- **JumpServer 堡垒机** — 浏览并连接堡垒机资产（已测试 v2 与 v4，支持 MFA 认证）
 
 在「设置 › 连接 › 导入导出 › 导入 OpenSSH 配置」选择 `~/.ssh/config`，即可预览并导入已设置 `User` 的命名主机。同名连接会被跳过。支持 `Host`、`HostName`、`User`、`Port` 和每台主机一个 `IdentityFile`。依赖跳板或配置多把密钥的主机会跳过，目前暂不支持含 `Include` 或 `Match` 的文件。
 
@@ -139,7 +133,7 @@ Windows 和 macOS 上，点击终端右侧图标可切换 AI、文件管理、�
 - **个人偏好（Windows / macOS）** — 在「设置 › AI › 个人偏好」填写回复方式、工作习惯和操作提醒，每栏最多 500 字符。先保存，再打开跨主机共享。默认关闭，开启后本机各主机的 AI 对话都会把偏好发送给当前模型。关闭后保留本地内容，清空可删除。请勿填写密钥。操作提醒不会修改 Agent 权限。
 - **经验建议（Windows / macOS）** — Agent 在同一窗格执行多步操作并取得成功的检查结果后，可在最终回复下方建议一条排障或部署经验。核对目标主机和内容后，可编辑、忽略或保存到主机备忘的「经验」分类。自动模式也需手动保存。不会为总结单独请求模型。可在「设置 › AI › 主机备忘」关闭建议。
 - SFTP 文件管理 — 面包屑导航、键盘导航、文件搜索、多选操作、远程复制/移动、chmod 权限修改、书签收藏、限速控制、传输通知、拖拽上传、断点续传、SFTP 自适应流水线高速并行传输
-- **SFTP 批量下载（macOS 和 Windows）** — 在侧栏或抽屉用 ⌘（Windows 用 Ctrl）多选，或用 Shift 连选，右键选择「下载」。只选多个文件时，同名文件自动编号。选中目录时可混选文件，默认下载到新建的本地目录并保留目录结构，也可另存为 .tar.gz。普通下载在远端缺少 tar 或使用 JumpServer 时会自动改用逐项 SFTP 传输。每个会话的上传和下载并发数可分别设置为 1–3。
+- **SFTP 批量下载（macOS 和 Windows）** — 在侧栏或抽屉用 ⌘（Windows 用 Ctrl）多选，或用 Shift 连选，右键选择「下载」。只选多个文件时，同名文件自动编号。选中目录时可混选文件，默认下载到新建的本地目录并保留目录结构，也可另存为 .tar.gz。普通下载在远端缺少 tar 时会自动改用逐项 SFTP 传输。每个会话的上传和下载并发数可分别设置为 1–3。
 - 在 macOS 和 Windows 的文件侧栏搜索后，按 Enter 定位首项。底部抽屉筛选会在排序和刷新后保留，切换目录时清空。被筛选隐藏的文件会移出多选范围。
 - 内置编辑器 — 远程文件直接编辑、Markdown 渲染预览、图片预览、自动换行、多格式化支持（JSON/XML/HTML/CSS）、[查看修改](#对比文件修改)
 - Shell Hook 注入 — 基于 OSC 7766/7768 语义提示符：点击移动光标、拖拽选中编辑命令区；无 Hook 时自动回退
@@ -158,7 +152,7 @@ Windows 和 macOS 上，点击终端右侧图标可切换 AI、文件管理、�
 
 - Windows 右键菜单集成（在 MeTerm 中打开）
 - 终端内文件路径可点击（直接打开文件/文件夹）
-- SSH 代理支持 — SOCKS5 / HTTP CONNECT，JumpServer 可独立配置代理
+- SSH 代理支持 — SOCKS5 / HTTP CONNECT
 - OSC 增强 — OSC 52 剪贴板穿透、OSC 8 超链接、图片显示协议
 - Chrome 风格标签切换快捷键（Ctrl/Cmd 1-9）
 - 窗口置顶按钮
@@ -293,7 +287,7 @@ METERM_DEV_SIGNER_CN='Apple Development: you@example.com (XXXXXXXXXX)' make desk
 实际路径；ssh-agent/默认私钥授权不读取生产密钥字节，只在 owner confirmation 后写入新的 authority
 marker。
 
-旧 localStorage/name-keyed SSH、Remote、JumpServer 与设置凭据也不会在普通启动时自动打开钥匙串；
+旧 localStorage/name-keyed SSH、Remote 与设置凭据也不会在普通启动时自动打开钥匙串；
 启动只检查 Web Storage，并记录脱敏的 pending/manual/complete 状态或非敏感 presence cache。
 需要时请在对应连接/设置界面重新保存；正式、经本机身份确认的 recovery UI 落地前，不宣称分发包
 能够恢复这些旧凭据。
@@ -359,11 +353,10 @@ MeTerm/
 │   └── src-tauri/        #   Rust 后端
 │       └── src/
 │           ├── commands/  #     Tauri IPC 命令（终端 Channel、会话、窗口、菜单、AI 等）
-│           └── server/    #     进程内后端（会话管理、PTY/SSH、JumpServer 本机 HTTP）
+│           └── server/    #     进程内后端（会话管理、PTY/SSH）
 │               ├── session/    # 会话状态机与管理器
 │               ├── terminal/   # 跨平台 PTY（Unix/Windows/WSL/SSH）
 │               ├── executor/   # 本地与 SSH 执行器
-│               ├── jumpserver/ # JumpServer 资产浏览
 │               ├── dispatch/   # 二进制协议消息路由
 │               ├── file_handler/ # 文件传输（SFTP 自适应流水线）
 │               ├── auth        # Bearer token 与回环来源鉴权

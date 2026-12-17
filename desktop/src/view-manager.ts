@@ -32,7 +32,7 @@ import {
 import {
   isHomeView, isGalleryView, setIsHomeView, setIsGalleryView,
   type ViewMode,
-  sshConfigMap, sessionProgressMap, jumpServerConfigMap,
+  sshConfigMap, sessionProgressMap,
 } from './app-state';
 import { renderSSHFailure } from './ssh-failure-panel';
 
@@ -219,8 +219,6 @@ export function syncPaneStatusBar(): void {
 
 /** Label the status bar's connection capsule shows for a session. */
 export function connectionLabelFor(sessionId: string | null): string {
-  const js = sessionId ? jumpServerConfigMap.get(sessionId) : undefined;
-  if (js) return `${js.account.username}@${js.asset.address}`;
   const ssh = sessionId ? sshConfigMap.get(sessionId) : undefined;
   if (ssh) return `${ssh.username}@${ssh.host}`;
   return t('statusLocal');
@@ -410,4 +408,3 @@ export async function openEditorWindow(): Promise<void> {
     console.error('Failed to create editor window:', e);
   }
 }
-

@@ -45,7 +45,6 @@ export interface UtilityWindowOptions {
 
 const UTILITY_WINDOW_URLS: Readonly<Record<string, RegExp>> = {
   about: /^\?window=about$/,
-  'jumpserver-browser': /^\?window=jumpserver-browser$/,
   editor: /^\?window=editor$/,
   settings: /^\?window=settings(?:&tab=[A-Za-z0-9_-]{1,64})?$/,
 };

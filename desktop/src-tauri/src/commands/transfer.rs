@@ -285,7 +285,7 @@ async fn cleanup_sftp_part_file(
 
 /// The SFTP client a transfer should use, or `None` for a local session.
 ///
-/// SSH and JumpServer sessions both transfer over the session's own russh SFTP
+/// SSH sessions transfer over the session's own russh SFTP
 /// client, so no second login is made per transfer. An SSH session sets that
 /// client up in the background right after connecting; a transfer started in
 /// that window waits for it rather than failing.

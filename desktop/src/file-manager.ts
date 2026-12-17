@@ -25,9 +25,10 @@ import {
   handleFileReadResponse,
   handleSaveResponse,
 } from './file-editor-bridge';
+import { showToast } from './notify';
+import { t } from './i18n';
 import { SessionQueue } from './file-queue-panel';
 import { isMacPlatform, isWindowsPlatform } from './app-state';
-import { refreshJumpServerSftp } from './jumpserver-sftp-refresh';
 import { encodeMessage, validateFileName, formatSize } from './file-utils';
 import { PathAutocomplete } from './file-autocomplete';
 import { TransferHistoryManager } from './file-transfer-history';
@@ -131,14 +132,13 @@ export class FileManager {
   private pendingStatCallback: ((response: any) => void) | null = null;
   private pendingMkdirResolve: (() => void) | null = null;
   onServerInfo: ((data: ServerInfoResponse) => void) | null = null;
-  onFirstLoad: ((files: FileInfo[], path: string) => void) | null = null;
   /**
    * Path-changed observers. Multiple subscribers — breadcrumb updater,
    * sidebar follower, etc. — coexist on the same FileManager. Previously
    * this was a single `onPathChanged` slot, which led to subtle bugs:
    * the sidebar replaced the breadcrumb's callback and used a brittle
    * "prevCallback chain" that self-unsubscribed after one fire, so the
-   * JumpServer auto-cd (second loadDirectory in the same connect) never
+   * a second loadDirectory during connect never
    * reached the tree root.
    *
    * Use `addPathListener(cb)` to subscribe; the returned function
@@ -165,7 +165,6 @@ export class FileManager {
   }
   selectedFiles: Set<string> = new Set();
   lastClickedFile: string | null = null;
-  suppressListErrors = false;
   private _batchFileAction: 'overwrite' | 'skip' | null = null;
   private _batchDirAction: 'merge' | 'skip' | null = null;
   private _batchUploadCount: number = 0;
@@ -563,7 +562,7 @@ export class FileManager {
    *      collapse → re-expand in the tree.
    *   2. Carries the same `soft_limit` (5000 entries) the drawer's
    *      loadDirectory uses. Without it, expanding into a huge directory
-   *      (or auto-following a JumpServer CWD change) drags every entry
+   *      (or auto-following a CWD change) drags every entry
    *      over the SFTP channel. The renderer already paginates at
    *      TREE_PAGE_SIZE (200), so 5000 is well past the visible window.
    *
@@ -721,11 +720,6 @@ export class FileManager {
         this.pendingRequestId = null;
         console.log('✅ 目录加载完成，状态已重置');
 
-        if (this.onFirstLoad) {
-          const cb = this.onFirstLoad;
-          this.onFirstLoad = null;
-          cb(this.files, this.currentPath);
-        }
       }
     }
   }
@@ -782,15 +776,7 @@ export class FileManager {
         return;
       }
 
-      // SFTP auth expired (JumpServer connection token timeout).
-      // Silently refresh credentials and recover: directory loads auto-retry;
-      // in-flight transfers are marked failed — user retries after the toast.
       if (error.code === 'SFTP_AUTH_FAILED') {
-        console.warn('[file-manager] SFTP auth failed, refreshing credentials:', error.message);
-
-        // Capture BEFORE clearing state — the async .then() runs after the clears below.
-        const wasLoadingDirectory = this.isLoadingDirectory || this._rawDirCallbacks.size > 0;
-
         // If the error has a transferId, mark that transfer as failed immediately.
         if (errorTransferId !== undefined) {
           const up = this.activeUploads.get(errorTransferId);
@@ -817,22 +803,7 @@ export class FileManager {
           this.isLoadingDirectory = false;
           if (this.loadingTimeout) { clearTimeout(this.loadingTimeout); this.loadingTimeout = null; }
         }
-
-        // Kick off the refresh (deduped). Use the captured bool to avoid reading
-        // cleared state inside the async callback (both conditions are false by then).
-        void refreshJumpServerSftp(this.sessionId).then((ok) => {
-          if (ok) {
-            console.log('[file-manager] SFTP refreshed successfully');
-            // If the current directory view was loading or had pending callbacks when
-            // the auth error arrived, retry loading it after the credential swap.
-            if (wasLoadingDirectory) {
-              this.loadDirectory(this.currentPath);
-            }
-          } else {
-            console.warn('[file-manager] SFTP refresh failed; user must manually reconnect terminal');
-          }
-        });
-
+        showToast({ title: 'SFTP · ' + t('sshAuthFailedTitle'), body: error.message });
         return;
       }
 
@@ -896,10 +867,6 @@ export class FileManager {
       let userMessage = error.message;
       const msgLower = error.message.toLowerCase();
       if (error.code === 'SFTP_NOT_AVAILABLE') {
-        if (this.suppressListErrors) {
-          console.warn('⏭️ JumpServer SFTP 不可用，已静默:', error.message);
-          return;
-        }
         // 保留后端 detail（含 fallback 双失败信息或服务器认证拒绝原因），
         // 仅在 detail 是占位符 "not ready yet, please retry" 时回退到通用文案。
         const looksLikePlaceholder = msgLower.includes('not ready') || msgLower.includes('please retry') || !error.message.trim();
@@ -907,10 +874,6 @@ export class FileManager {
           ? 'SSH 文件系统未就绪\n请确保已成功连接到 SSH 服务器'
           : `SSH 文件系统不可用\n${error.message}`;
       } else if (error.code === 'LIST_FAILED') {
-        if (this.suppressListErrors) {
-          console.warn('⏭️ JumpServer SFTP 列目录错误已静默:', error.message);
-          return;
-        }
         userMessage = '无法列出目录\n' + error.message;
       } else if (error.code === 'TOO_MANY_FILES' || error.code === 'LIST_FAILED') {
         // Non-fatal for uploads — don't show alert during upload
@@ -1316,7 +1279,7 @@ export class FileManager {
     // ("/dir/foo.txt"). `validateFileName` rejects anything containing
     // "/", so we must validate the *basename* — not the raw input —
     // otherwise every absolute path fails as "Invalid filename" and the
-    // rename silently aborts (this was the JumpServer-tree rename bug).
+    // rename silently aborts.
     const basename = newName.startsWith('/')
       ? (newName.split('/').pop() || '')
       : newName;

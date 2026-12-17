@@ -1,6 +1,6 @@
 .ai-skills.ai-run-stats { width: min(840px, 92vw); }
 .ai-run-stats nav { margin: 18px 0 12px; flex-wrap: wrap; }
-.ai-run-stats button[aria-pressed=true] { background: var(--accent); color: white; border-color: transparent; }
+.ai-run-stats button[aria-pressed=true] { background: var(--action); color: var(--on-accent); border-color: transparent; }
 .ai-run-stats section > div { overflow: auto; max-height: 48vh; border: 1px solid var(--border-primary); border-radius: 8px; }
 .ai-run-stats table { border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; white-space: nowrap; user-select: text; }
 .ai-run-stats :is(th, td) { padding: 10px; text-align: right; }

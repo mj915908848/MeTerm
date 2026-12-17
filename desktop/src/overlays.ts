@@ -17,12 +17,8 @@ import { notifyUser } from './notify';
 import {
   port, authToken, isMacPlatform, isWindowsPlatform,
   isHomeView, isGalleryView,
-  sshConfigMap, jumpServerConfigMap,
-  activeJumpServers,
+  sshConfigMap,
 } from './app-state';
-import { isSessionExpired, markSessionExpired } from './jumpserver-auth-state';
-import { createBoundJumpServerSshSession, ensureJSAuthenticated } from './jumpserver-handler';
-import { isJumpServerSessionExpired } from './jumpserver-errors';
 
 // ── Callback injection (set from main.ts init) ──
 let _activateTab: (tabId: string) => Promise<void> = async () => {};
@@ -51,10 +47,7 @@ export function showSSHConnectingPlaceholder(config: SSHConnectionConfig): void 
 }
 
 /**
- * Show a connecting placeholder with an arbitrary label. Used by the
- * JumpServer flow to surface multi-stage progress (auth → token → SSH)
- * *before* we have a real SSH config to format. Safe to call repeatedly
- * — the existing placeholder is reused and its label updated in place,
+ * The existing placeholder is reused and its label updated in place,
  * which avoids re-mounting the spinner element and the resulting flash.
  */
 export function showConnectingPlaceholder(label: string): void {
@@ -153,11 +146,9 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
   const focused = () => !isHomeView && !isGalleryView && TabManager.getActiveSessionId() === sessionId;
   let reconnecting = false;
-  let retriedAuth = false;
-  const jsConfig = jumpServerConfigMap.get(sessionId);
-  const ordinarySSH = (isMacPlatform || isWindowsPlatform) && !jsConfig;
+  const ordinarySSH = (isMacPlatform || isWindowsPlatform);
   const current = () => overlay.parentElement === parent && TerminalRegistry.get(sessionId) === mt
-    && sshConfigMap.get(sessionId) === config && jumpServerConfigMap.get(sessionId) === jsConfig
+    && sshConfigMap.get(sessionId) === config
     && !!TabManager.findTabBySessionId(sessionId);
   if (mt && ordinarySSH) {
     const wait = document.createElement('button');
@@ -185,38 +176,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     if (focused()) StatusBar.setConnection('connecting', `${config.username}@${config.host}`);
 
     try {
-      // JumpServer session expired or logged out → can't create a new connection token.
-      // Prompt re-login before asking the fixed broker to reconnect.
-      if (jsConfig) {
-        const cfgName = jsConfig.config.name;
-        if (isSessionExpired(cfgName) || !activeJumpServers.has(cfgName)) {
-          btn.classList.remove('is-reconnecting');
-          overlay.classList.remove('reconnecting');
-          btn.querySelector('span')!.textContent = t('jsReconnectAction');
-          errorEl.textContent = t('jsLoginRequired');
-          if (focused()) StatusBar.setConnection('disconnected', '');
-
-          const ok = await ensureJSAuthenticated(jsConfig.config, true);
-          if (!current()) return;
-          if (ok) {
-            errorEl.textContent = '';
-            btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-            // User must click reconnect again — intentional to avoid chained retries
-          }
-          return;
-        }
-      }
-
-      const reconnectConfig = jsConfig
-        ? { ...config, username: jsConfig.account.username, password: '', skipShellHook: true }
-        : config;
-      const newSessionId = jsConfig
-        ? await createBoundJumpServerSshSession(
-          jsConfig.config,
-          jsConfig.asset,
-          jsConfig.account,
-        )
-        : await createSSHSessionForConfig(reconnectConfig, port, authToken);
+      const newSessionId = await createSSHSessionForConfig(config, port, authToken);
       // Wake recovery can reattach the original terminal during an SSH login.
       // In that case the reconnect overlay has already been dismissed.
       if (!current()) {
@@ -224,11 +184,11 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
         return;
       }
       const owner = TabManager.findTabBySessionId(sessionId);
-      if (!attachRemoteSession(owner?.id ?? tabId, sessionId, newSessionId, reconnectConfig, jsConfig)) return;
+      if (!attachRemoteSession(owner?.id ?? tabId, sessionId, newSessionId, config)) return;
       if (owner && isVisibleTab(owner.id)) {
         await _activateTab(owner.id);
         if (isVisibleTab(owner.id) && TabManager.getActiveSessionId() === newSessionId) {
-          StatusBar.setConnection(owner.status, `${reconnectConfig.username}@${jsConfig?.asset.address ?? reconnectConfig.host}`);
+          StatusBar.setConnection(owner.status, `${config.username}@${config.host}`);
         }
       }
       _renderTabs();
@@ -237,31 +197,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
       overlay.classList.remove('reconnecting');
 
       if (!current()) return;
-      // JumpServer 会话过期（Rust fixed broker 在所有候选 body 均返回
-      // 401/403 时给出 SESSION_EXPIRED）→ 自动重认证 + 重试一次。
-      if (jsConfig && !retriedAuth && isJumpServerSessionExpired(err)) {
-        markSessionExpired(jsConfig.config.name);
-        errorEl.textContent = '';
-        btn.querySelector('span')!.textContent = t('jsReconnectAction');
-        if (focused()) StatusBar.setConnection('connecting', `JumpServer: ${jsConfig.config.name}`);
-
-        const ok = await ensureJSAuthenticated(jsConfig.config, true);
-        if (!current()) return;
-        if (!ok) {
-          btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-          errorEl.textContent = t('jsLoginRequired');
-          if (focused()) StatusBar.setConnection('disconnected', '');
-          return;
-        }
-        // 认证成功 → 再次触发 reconnect 完整流程（此时 isSessionExpired 已清除）
-        btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-        retriedAuth = true;
-        queueMicrotask(() => btn.click());
-        return;
-      }
-
       btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-      retriedAuth = false;
       errorEl.textContent = String(err);
       if (focused()) StatusBar.setError(`${t('sshFailed')}: ${String(err)}`);
     } finally {

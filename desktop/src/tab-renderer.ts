@@ -28,7 +28,6 @@ import { activateTab, showHomeView, statusLabel, connectionLabelFor } from './vi
 import {
   isHomeView, isGalleryView,
   sshConfigMap, sessionProgressMap,
-  jumpServerConfigMap,
 } from './app-state';
 
 // ── DOM elements (lazily cached) ──
@@ -159,15 +158,13 @@ export function renderTabs(): void {
     const isActive = tab.id === TabManager.activeTabId && !isHomeView && !isGalleryView;
     node.className = `title-tab${isActive ? ' active' : ''}${hasPendingRequest && !isActive ? ' tab-breathing' : ''}`;
     node.type = 'button';
-    const isJumpServer = tabLeaves.some((l) => jumpServerConfigMap.has(l.sessionId));
     const focusedSessionId = (tabLeaves.find(leaf => leaf.id === tab.focusedPaneId) ?? tabLeaves[0])?.sessionId;
     const focusedConfig = focusedSessionId ? sshConfigMap.get(focusedSessionId) : undefined;
     const displayTitle = resolveSshTabTitle(tab.title, focusedConfig, sshTabTitleMode);
-    const isSSH = !isJumpServer && tabLeaves.some((l) => sshConfigMap.has(l.sessionId));
-    const jsIconSvg = isJumpServer ? '<svg class="tab-js-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5Z"/><path d="M12 12L3 7M12 12l9-5M12 12v10" stroke-width="1.5"/></svg>' : '';
+    const isSSH = tabLeaves.some((l) => sshConfigMap.has(l.sessionId));
     const cloudIconSvg = isSSH ? '<svg class="tab-ssh-icon" width="12" height="12" viewBox="0 0 24 24" fill="#3b82f6"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>' : '';
-    const hasIcon = isSSH || isJumpServer;
-    const iconArea = hasIcon ? `<span class="tab-icon-area">${jsIconSvg}${cloudIconSvg}</span>` : '';
+    const hasIcon = isSSH;
+    const iconArea = hasIcon ? `<span class="tab-icon-area">${cloudIconSvg}</span>` : '';
     node.innerHTML = `${iconArea}<span class="title-tab-track"><span class="title-tab-track-inner"><span class="title-tab-text primary">${escapeHtml(displayTitle)}</span><span class="title-tab-text duplicate" aria-hidden="true">${escapeHtml(displayTitle)}</span></span></span>`;
     node.title = `${displayTitle} · ${statusLabel(tab.status)}`;
     node.onclick = async () => {

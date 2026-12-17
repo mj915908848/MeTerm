@@ -23,7 +23,7 @@ class Element {
   }
 }
 
-function setup(t, platform = 'mac', jump = false) {
+function setup(t, platform = 'mac') {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const window = Object.assign(new EventTarget(), { navigator: { onLine: false } });
   const document = Object.assign(new EventTarget(), {
@@ -32,19 +32,10 @@ function setup(t, platform = 'mac', jump = false) {
   const mt = { container: new Element() };
   const attempts: string[] = [], attached: string[] = [], released: string[] = [];
   let dispose;
-  const broker = {
-    createBoundJumpServerSshSession: async () => { attempts.push('broker'); return 'jump-new'; },
-    ensureJSAuthenticated: async () => true,
-  };
   const deps = {
-    './jumpserver-handler': broker,
-    './jumpserver-auth-state': { isSessionExpired: () => false, markSessionExpired() {} },
-    './jumpserver-errors': { isJumpServerSessionExpired: () => true },
     './app-state': {
       isMacPlatform: platform === 'mac', isWindowsPlatform: platform === 'windows',
       sshConfigMap: new Map([['a', {host: 'example', username:'tester'}]]),
-      activeJumpServers: new Map([['jump', {}]]),
-      jumpServerConfigMap: jump ? new Map([['a', { config: { name: 'jump' }, asset: {}, account: { username: 'user' } }]]) : new Map(),
     },
     './ssh-online-retry': { watchOnlineRetry },
     './terminal-session-lifecycle': { onTerminalSessionDisposed: fn => { dispose = fn; } },
@@ -63,7 +54,7 @@ function setup(t, platform = 'mac', jump = false) {
   api.showReconnectOverlay('a', 'tab');
   const overlay = mt.container.children[0];
   return {
-    broker, attempts, attached, released, dispose: () => dispose('a'), remove: () => api.removeReconnectOverlay('a'),
+    attempts, attached, released, dispose: () => dispose('a'), remove: () => api.removeReconnectOverlay('a'),
     manual: overlay.children.find(el => el.className === 'ssh-reconnect-btn')!,
     wait: overlay.children.find(el => el.className.includes('ssh-online-retry')),
     network(on: boolean) {
@@ -132,44 +123,6 @@ test('manual login consumes the request and wake recovery wins an in-flight race
   assert.deepEqual(w.released, ['new']);
 });
 
-test('JumpServer and unsupported platforms do not offer an online login', t => {
-  assert.equal(setup(t, 'mac', true).wait, undefined);
-  t.mock.timers.reset();
+test('unsupported platforms do not offer an online login', t => {
   assert.equal(setup(t, 'other').wait, undefined);
-});
-
-test('wake recovery keeps the original JumpServer terminal and releases a late session', async t => {
-  const w = setup(t, 'mac', true);
-  const login = w.manual.click();
-  w.remove();
-  await login;
-  assert.deepEqual(w.attempts, ['broker']);
-  assert.deepEqual(w.attached, []);
-  assert.deepEqual(w.released, ['jump-new']);
-});
-
-test('removing the overlay during JumpServer authentication prevents another login', async t => {
-  const w = setup(t, 'windows', true);
-  w.broker.createBoundJumpServerSshSession = async () => {
-    w.attempts.push('expired');
-    throw new Error('SESSION_EXPIRED');
-  };
-  w.broker.ensureJSAuthenticated = async () => { w.remove(); return true; };
-  await w.manual.click();
-  await Promise.resolve();
-  assert.deepEqual(w.attempts, ['expired']);
-});
-
-test('a current JumpServer pane can still retry once after reauthentication', async t => {
-  const w = setup(t, 'mac', true);
-  const login = w.broker.createBoundJumpServerSshSession;
-  w.broker.createBoundJumpServerSshSession = async () => {
-    w.attempts.push('expired');
-    w.broker.createBoundJumpServerSshSession = login;
-    throw new Error('SESSION_EXPIRED');
-  };
-  await w.manual.click();
-  await Promise.resolve();
-  assert.deepEqual(w.attempts, ['expired', 'broker']);
-  assert.deepEqual(w.attached, ['jump-new']);
 });

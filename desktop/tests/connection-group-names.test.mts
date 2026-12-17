@@ -119,7 +119,7 @@ test('a reserved name really is unreachable — which is why it is refused', () 
 test('the reserved namespace is exactly what the app compares by value', () => {
   // The predicate has to cover every sentinel the rest of the feature compares
   // against, or a chosen name slips past the refusal and hits the harm above.
-  for (const sentinel of ['__ungrouped__', '__type:ssh', '__type:remote', '__type:jumpserver']) {
+  for (const sentinel of ['__ungrouped__', '__type:ssh', '__type:remote']) {
     assert.equal(isReservedGroupName(sentinel), true, `${sentinel} is an internal id`);
   }
   // And the consumers still spell them this way — a rename there without one

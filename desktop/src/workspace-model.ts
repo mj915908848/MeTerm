@@ -5,8 +5,7 @@ import type { Tab } from './tabs';
 // commands, terminal titles, scrollback, broadcast state, or runtime IDs.
 export type Target =
   | { kind: 'local'; cwd: string }
-  | { kind: 'ssh'; name: string; host: string; port: number; username: string; cwd: string }
-  | { kind: 'jump'; name: string; host: string; username: string; assetId: string; address: string; accountId: string; account: string };
+  | { kind: 'ssh'; name: string; host: string; port: number; username: string; cwd: string };
 
 export type Layout =
   | { type: 'leaf'; focused: boolean; target: Target }
@@ -46,7 +45,7 @@ function validTarget(t: Target): boolean {
   if (![t.name, t.host, t.username].every(v => validText(v)) || !t.name || !t.host) return false;
   if (t.kind === 'ssh') return Number.isInteger(t.port) && t.port > 0 && t.port <= 65535
     && (t.cwd === '' || validDirectory(t.cwd));
-  return t.kind === 'jump' && [t.assetId, t.address, t.accountId, t.account].every(v => validText(v) && !!v);
+  return false;
 }
 
 export function decodeWorkspace(raw: string): Workspace | null {

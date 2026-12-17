@@ -3,7 +3,7 @@
  *
  * Editing a connection happens in the connections window, right on top of the
  * list the user is working in — greying that list out is pure loss. The darkening
- * also had to go in every other window (the main window's SSH/JumpServer dialogs
+ * also had to go in every other window (the main window's SSH dialogs
  * reuse the same overlay class), so these guards are about the class, not a
  * window.
  *
@@ -20,7 +20,7 @@ const readSource = (name: string): string =>
   fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
 
 /** The overlays the connection dialogs mount. */
-const OVERLAYS = ['ssh-modal-overlay', 'js-asset-browser-overlay'];
+const OVERLAYS = ['ssh-modal-overlay'];
 
 /** Every `selector { body }` rule in a stylesheet. */
 function* rules(css: string): Generator<{ selector: string; body: string }> {
@@ -72,18 +72,11 @@ test('no stylesheet dims a connection dialog overlay', () => {
 });
 
 test('the overlays still exist, so the dialogs stay dismissable', () => {
-  // The SSH dialog and every JumpServer dialog share this class.
   const ssh = readSource('ssh.ts');
   assert.match(ssh, /overlay\.className = 'ssh-modal-overlay'/, 'the SSH overlay was removed');
   assert.ok(
     ssh.includes('e.target === overlay'),
     'the click-outside handler was removed, so the dialog could not be dismissed',
-  );
-
-  assert.match(
-    readSource('jumpserver-ui.ts'),
-    /overlay\.className = 'ssh-modal-overlay'/,
-    'the JumpServer dialogs rely on the shared SSH overlay class',
   );
 });
 

@@ -2,7 +2,7 @@
  * Utility windows must never answer a right-click with WKWebView's own menu.
  *
  * This keeps coming back one window at a time: the connection window showed
- * "Reload / Inspect Element", then the editor window, then the 添加 JumpServer
+ * "Reload / Inspect Element", then the editor window, then the SSH
  * dialog, and now the settings window. The cause is always the same — `main.ts`
  * returns early for `?window=...`, so only the main window ever runs
  * `setupDomEventListeners()`, and a window that registers nothing of its own
@@ -36,7 +36,6 @@ function bodyAfter(source: string, marker: string): string {
 const WINDOW_ROUTES = [
   'about',
   'editor',
-  'jumpserver-browser',
   'settings',
 ];
 
@@ -106,21 +105,5 @@ test('the editor window registers its own document-level menu', () => {
   assert.ok(
     read('file-editor.ts').includes("document.addEventListener('contextmenu', openEditorContextMenu)"),
     'the editor window must keep its own contextmenu handler',
-  );
-});
-
-// The JumpServer asset window is the one route still left on the platform menu:
-// it is an untrusted sub-window, and its capability grants no clipboard access,
-// so the shared suppressor would hand it four entries that all reject. If it
-// ever moves to the app menu, this fails until the capability follows.
-test('the JumpServer asset window does not take the app menu without the clipboard', () => {
-  const suppresses = read('jumpserver-browser-window.ts').includes('suppressNativeContextMenu');
-  const capability = readCapability('jumpserver-browser.json');
-  const allowsClipboard =
-    capability.includes('clipboard-manager:allow-read-text') &&
-    capability.includes('clipboard-manager:allow-write-text');
-  assert.ok(
-    !suppresses || allowsClipboard,
-    'jumpserver-browser.json must gain the clipboard permissions before this window uses the app menu',
   );
 });

@@ -3,7 +3,6 @@ import { type SysInfoResponse, type ProcessInfo, type ServerInfoResponse, type N
 import type { TerminalTransport } from './terminal-transport';
 import { loadSettings } from './themes';
 import { t } from './i18n';
-import { jumpServerConfigMap } from './app-state';
 import { setupContextMenu } from './drawer-context-menu';
 import { showBookmarkPopup, addBookmark } from './file-bookmarks';
 import { createOverlayScrollbar } from './overlay-scrollbar';
@@ -24,7 +23,7 @@ import {
   showSpeedLimitPicker,
 } from './drawer-file-features';
 
-export type DrawerExecutorType = 'ssh' | 'local' | 'jumpserver';
+export type DrawerExecutorType = 'ssh' | 'local';
 
 export interface DrawerInstance {
   sessionId: string;
@@ -95,7 +94,6 @@ class DrawerManagerClass {
       : 0.4 * window.innerHeight;
 
     const resolvedType: DrawerExecutorType =
-      jumpServerConfigMap.has(sessionId) ? 'jumpserver' :
       (executorType === 'ssh' ? 'ssh' : 'local');
 
     const instance: DrawerInstance = {
@@ -879,17 +877,6 @@ class DrawerManagerClass {
 
   private _afterConnect(sessionId: string, instance: DrawerInstance): void {
     if (!instance.fileManager) return;
-    // JumpServer 连接：自动进入唯一的资产子目录
-    if (jumpServerConfigMap.has(sessionId)) {
-      instance.fileManager.suppressListErrors = true;
-      instance.fileManager.onFirstLoad = (files, _path) => {
-        if (instance.fileManager) instance.fileManager.suppressListErrors = false;
-        const dirs = files.filter(f => f.is_dir);
-        if (dirs.length === 1) {
-          instance.fileManager?.loadDirectory(dirs[0].name);
-        }
-      };
-    }
     // 加载初始目录：底部抽屉打开时需要显示，侧边栏模式也需要（通过 onPathChanged 通知）
     if (instance.fileManager.getCurrentPath() === '/') {
       const initialPath = instance.executorType === 'local' ? '~' : '.';

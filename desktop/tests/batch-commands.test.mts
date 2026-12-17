@@ -96,7 +96,7 @@ function batchDialog(extra: string[] = []) {
   });
   const deps: Record<string, any> = {
     './batch-model': model, './connection-identity': identity, './ai-danger-patterns': danger,
-    './app-state': { supportsConnectionWorkflow: true, sshConfigMap: configs, jumpServerConfigMap: new Map(), settings: {} },
+    './app-state': { supportsConnectionWorkflow: true, sshConfigMap: configs, settings: {} },
     './terminal': { TerminalRegistry: { get: (id: string) => terminals.get(id) } },
     './tabs': { TabManager: { locateSession: () => ({}) } },
     './ai-tools-core': { getShellType: () => 'bash' }, './ai-diagnosis': { redactEvidence: String },

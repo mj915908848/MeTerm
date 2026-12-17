@@ -7,22 +7,14 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
 import { revealAfterPaint } from './window-utils';
 import { readText as clipboardReadText } from '@tauri-apps/plugin-clipboard-manager';
-import { loadSettings, resolveIsDark } from './themes';
+import { loadSettings } from './themes';
 import { initLanguage, setLanguage } from './i18n';
-import { applyVibrancy } from './appearance';
+import { applyVibrancy, applyWindowTheme } from './appearance';
 import appIconUrl from '../src-tauri/icons/icon.svg';
 
 const ua = navigator.userAgent.toLowerCase();
 const isWindowsPlatform = ua.includes('windows');
 const needsCustomControls = isWindowsPlatform;
-
-function resolveThemeAttr(colorScheme: string): string {
-  if (colorScheme === 'darker') return 'darker';
-  if (colorScheme === 'navy') return 'navy';
-  if (colorScheme === 'light') return 'light';
-  if (colorScheme === 'auto') return resolveIsDark('auto') ? 'dark' : 'light';
-  return 'dark';
-}
 
 // Windows icon SVGs (same as main window toolbar)
 const WIN_ICON_MINIMIZE = '<svg width="10" height="1" viewBox="0 0 10 1"><path d="M0 0h10" stroke="currentColor" stroke-width="1"/></svg>';
@@ -33,7 +25,7 @@ export function initEditorWindowShell(): void {
   initLanguage();
   const settings = loadSettings();
   setLanguage(settings.language);
-  document.documentElement.dataset.theme = resolveThemeAttr(settings.colorScheme);
+  applyWindowTheme(settings);
   void applyVibrancy(settings.enableVibrancy);
   document.documentElement.classList.toggle('platform-windows', isWindowsPlatform);
 
@@ -160,7 +152,7 @@ export function initEditorWindowShell(): void {
   // Listen for theme changes from main/settings window
   void listen('settings-changed', () => {
     const s = loadSettings();
-    document.documentElement.dataset.theme = resolveThemeAttr(s.colorScheme);
+    applyWindowTheme(s);
     void applyVibrancy(s.enableVibrancy);
   });
 

@@ -66,13 +66,8 @@ static APP_START: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instan
 
 /// Windows that support the app but do not count as primary app windows for
 /// close/exit lifecycle decisions.
-pub(crate) const LIFECYCLE_UTILITY_WINDOW_LABELS: &[&str] = &[
-    "settings",
-    "tray-dialog",
-    "about",
-    "jumpserver-browser",
-    "editor",
-];
+pub(crate) const LIFECYCLE_UTILITY_WINDOW_LABELS: &[&str] =
+    &["settings", "tray-dialog", "about", "editor"];
 
 pub(crate) fn is_lifecycle_utility_window_label(label: &str) -> bool {
     LIFECYCLE_UTILITY_WINDOW_LABELS.contains(&label) || label.starts_with("drag-preview")
@@ -861,11 +856,17 @@ pub fn run() {
                 ],
             )?;
 
-			let _tray = TrayIconBuilder::with_id("main-tray")
-				.icon(app.default_window_icon().unwrap().clone())
-				.menu(&menu)
-				.show_menu_on_left_click(false)
-				.on_tray_icon_event(|tray, event| {
+            let tray = TrayIconBuilder::with_id("main-tray");
+            #[cfg(target_os = "macos")]
+            let tray = tray
+                .icon(tauri::include_image!("icons/tray/32x32.png"))
+                .icon_as_template(true);
+            #[cfg(not(target_os = "macos"))]
+            let tray = tray.icon(app.default_window_icon().unwrap().clone());
+            let _tray = tray
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
@@ -962,12 +963,6 @@ pub fn run() {
             commands::connection_sync::sync_development_credential_recovery_available,
             commands::connection_sync::sync_import_production_credential_for_development,
             // security
-            commands::security::set_proxy_mode,
-            // authority-bound JumpServer credential broker (never returns secrets)
-            commands::jumpserver_credentials::jumpserver_migrate_credentials,
-            commands::jumpserver_credentials::jumpserver_store_credentials,
-            commands::jumpserver_credentials::jumpserver_credential_status,
-            commands::jumpserver_credentials::jumpserver_delete_credentials,
             // ipc terminal
             commands::ipc_terminal::ipc_connect_session,
             commands::ipc_terminal::ipc_disconnect_session,
@@ -975,8 +970,6 @@ pub fn run() {
             commands::ipc_terminal::ipc_session_resize,
             commands::ipc_terminal::ipc_session_ping,
             commands::ipc_terminal::ipc_session_control,
-            // least-privilege JumpServer utility-window event broker
-            commands::jumpserver_browser::forward_jumpserver_browser_event,
             // ai
             commands::settings_secrets::initialize_settings_secrets,
             commands::settings_secrets::update_settings_secrets,
@@ -1082,11 +1075,7 @@ pub fn run() {
                         let lifecycle = app_handle.state::<AppLifecycleState>();
 
                         // Allow utility windows (and the transient tab-drag preview)
-                        // to close directly. The JumpServer browser keeps its existing
-                        // JavaScript close-request path.
-                        if is_lifecycle_utility_window_label(&label)
-                            && label != "jumpserver-browser"
-                        {
+                        if is_lifecycle_utility_window_label(&label) {
                             debug_log!("[DEBUG] Window {} close allowed (utility)", label);
                             return;
                         }

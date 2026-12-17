@@ -1,8 +1,8 @@
 // Sidebar recursive search controller.
 //
 // Owns the sidebar's search row: debounces input, issues a recursive search via
-// FileManager.searchFiles (server-side walkdir for local / read_dir for SFTP +
-// JumpServer), streams results into a flat list, and restores the tree when the
+// FileManager.searchFiles (server-side walkdir for local / read_dir for SFTP)
+//, streams results into a flat list, and restores the tree when the
 // query is cleared. Stale streams are dropped by generation/request-id.
 
 import type { FileManager } from './file-manager';

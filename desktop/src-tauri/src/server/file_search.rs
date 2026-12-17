@@ -1,5 +1,5 @@
 // Recursive file search rooted at a path, for both local filesystem (walkdir)
-// and SFTP sessions (recursive read_dir — covers SSH and JumpServer, which are
+// and SFTP sessions (recursive read_dir — covers SSH sessions, which are
 // both SFTP-backed). Hits are streamed back to the client via MSG_FILE_SEARCH_RESP
 // batches (done=false), ending with a final done=true batch. The frontend matches
 // responses by request_id and ignores stale ones, so no server-side cancel is
@@ -184,8 +184,7 @@ pub fn handle_local_file_search(
     );
 }
 
-/// Recursive search over an SFTP session (BFS via read_dir). Covers SSH and
-/// JumpServer (both expose an SftpSession).
+/// Recursive search over an SFTP session (BFS via read_dir).
 pub async fn handle_sftp_file_search(
     payload: &[u8],
     sftp: &SftpSession,

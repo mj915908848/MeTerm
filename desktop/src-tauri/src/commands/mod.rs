@@ -5,8 +5,6 @@ pub mod connection_sync;
 pub mod context_menu;
 pub mod fs;
 pub mod ipc_terminal;
-pub mod jumpserver_browser;
-pub mod jumpserver_credentials;
 pub mod lifecycle;
 pub mod menu;
 pub mod security;

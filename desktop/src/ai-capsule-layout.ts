@@ -62,14 +62,10 @@ export function getSidePanelBounds(): { min: number; max: number } {
   if (!mainContent) return { min: SIDE_MIN_WIDTH, max: SIDE_MAX_WIDTH };
 
   const totalW = mainContent.offsetWidth;
-  const jsPanel = document.getElementById('jumpserver-panel');
-  const jsWidth = jsPanel && jsPanel.style.display !== 'none' ? jsPanel.offsetWidth : 0;
-  const jsHandle = mainContent.querySelector('.js-panel-resize-handle') as HTMLElement | null;
-  const jsHandleW = jsHandle && jsHandle.style.display !== 'none' ? jsHandle.offsetWidth : 0;
 
   const rail = mainContent.querySelector<HTMLElement>('.terminal-tools');
   const railWidth = rail ? rail.offsetWidth + (parseFloat(getComputedStyle(mainContent).columnGap) || 0) : 0;
-  const available = totalW - jsWidth - jsHandleW - railWidth;
+  const available = totalW - railWidth;
   return {
     min: Math.max(SIDE_MIN_WIDTH, Math.round(available * SIDE_MIN_RATIO)),
     max: Math.min(SIDE_MAX_WIDTH, Math.round(available * SIDE_MAX_RATIO)),
@@ -425,22 +421,11 @@ export function switchToSideMode(instance: AICapsuleInstance, callbacks: SideInp
   // Add class to AI Bar to hide agent buttons (bar stays in terminal-panel)
   instance.element.classList.add('ai-bar--side-active');
 
-  // Insert into #main-content (before JumpServer panel if exists)
-  const jsHandle = mainContent.querySelector('.js-panel-resize-handle');
-  if (jsHandle) {
-    if (instance.sideResizeHandle.parentElement !== mainContent) {
-      mainContent.insertBefore(instance.sideResizeHandle, jsHandle);
-    }
-    if (instance.sidePanel.parentElement !== mainContent) {
-      mainContent.insertBefore(instance.sidePanel, jsHandle);
-    }
-  } else {
-    if (instance.sideResizeHandle.parentElement !== mainContent) {
-      mainContent.appendChild(instance.sideResizeHandle);
-    }
-    if (instance.sidePanel.parentElement !== mainContent) {
-      mainContent.appendChild(instance.sidePanel);
-    }
+  if (instance.sideResizeHandle.parentElement !== mainContent) {
+    mainContent.appendChild(instance.sideResizeHandle);
+  }
+  if (instance.sidePanel.parentElement !== mainContent) {
+    mainContent.appendChild(instance.sidePanel);
   }
 
   instance.sideResizeHandle.style.display = '';

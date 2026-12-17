@@ -31,7 +31,7 @@ import {
 } from './app-state';
 
 export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: Tab): Promise<void> {
-  // If skipShellHook not explicitly set (e.g. JumpServer), use settings toggle.
+  // If skipShellHook not explicitly set, use settings toggle.
   // Default OFF on Windows due to ConPTY/WebView2 freeze issue.
   if (config.skipShellHook === undefined) {
     config = { ...config, skipShellHook: !loadSettings().shellHookInjection };

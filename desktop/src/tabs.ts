@@ -94,7 +94,7 @@ class TabManagerClass {
     }
   }
 
-  addPendingTab(kind: 'ssh' | 'js', title: string): Tab {
+  addPendingTab(kind: 'ssh', title: string): Tab {
     const pane = generatePaneId();
     const id = `tab-${kind}-${pane}`;
     const tab: Tab = {

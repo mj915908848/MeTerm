@@ -12,7 +12,7 @@ use super::terminal::Terminal;
 /// Information about an executor (for API responses).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ExecutorInfo {
-    /// "local-shell", "ssh", or "jumpserver"
+    /// "local-shell", "ssh"
     #[serde(rename = "type")]
     pub executor_type: String,
     /// Additional labels (shell, host, username, etc.)

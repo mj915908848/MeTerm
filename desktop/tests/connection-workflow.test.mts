@@ -76,17 +76,17 @@ test('web lookup requires a click for the exact query even when no local matches
   assert.deepEqual(requests, ['public query']);
 });
 
-test('most recently visited live pane wins, ended and JumpServer sessions are excluded', () => {
+test('most recently visited live pane wins, ended sessions are excluded', () => {
   let active = 'a', remember: any, lookup: any, attempt: any;
   const tab = { id: 't', paneNumbers: new Map([['pa', 1], ['pb', 2]]), focusedPaneId: 'pa' };
-  const terminals = new Map(['a', 'b', 'jump', 'gone'].map(id => [id, { transport: { connected: true }, ended: id === 'gone' }]));
+  const terminals = new Map(['a', 'b', 'gone'].map(id => [id, { transport: { connected: true }, ended: id === 'gone' }]));
   const tabs = {
     tabs: [tab], getActiveSessionId: () => active, subscribe(cb: any) { remember = cb; },
     locateSession: (id: string) => ({ tab, paneId: 'p' + id }), activate() {},
   };
   const mod = load('connection-navigation', {
     './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' },
-      sshConfigMap: new Map([...terminals.keys()].map(k => [k, config])), jumpServerConfigMap: new Map([['jump', {}]]) },
+      sshConfigMap: new Map([...terminals.keys()].map(k => [k, config])) },
     './home-dashboard-left': { setSessionLookup(a: any, b: any) { lookup = a; attempt = b; } },
     './tabs': { TabManager: tabs }, './terminal': { TerminalRegistry: { get: (id: string) => terminals.get(id) } },
     './split-pane': { getAllLeaves: () => ['a', 'b', 'gone'].map(sessionId => ({ sessionId })) }, './connection-identity': identity, './ssh-failure': failure,

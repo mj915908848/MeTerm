@@ -360,7 +360,7 @@ function replaceFieldSelection(
   } catch {
     // Same unsupported types as above — the value still changed.
   }
-  // Dialogs listen for `input` (the SSH/JumpServer port boxes sanitise their
+  // Dialogs listen for `input` (the SSH port boxes sanitise their
   // digits there, and the dirty check reads the field), so a programmatic
   // `.value` write has to announce itself.
   field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -608,7 +608,7 @@ export function showCustomContextMenu(event: MouseEvent): void {
  *
  * Text fields are routed to the app's editing menu rather than exempted: they
  * used to keep the native one, which is what still put a browser menu (Look Up /
- * Translate / Inspect Element) on the 添加 JumpServer dialog's server-address box.
+ * Translate / Inspect Element) on the SSH dialog's server-address box.
  * A dropdown is the one exception that stays native — the app has nothing to add.
  */
 export function suppressNativeContextMenu(): void {

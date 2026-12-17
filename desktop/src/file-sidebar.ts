@@ -47,7 +47,7 @@ interface SidebarInstance {
   currentRootPath: string;
   /**
    * Whether the tree root should auto-follow FileManager's currentPath.
-   * Starts true so JumpServer auto-cd (root → asset dir) is picked up
+   * Starts true so the initial directory change is picked up
    * even when the sidebar was opened mid-connection. Set to false once
    * the user manually navigates the tree (breadcrumb edit, lock toggle).
    */
@@ -223,7 +223,7 @@ class SidebarManagerClass {
 
     this.sidebars.set(sessionId, instance);
 
-    // Recursive search row (server-side: walkdir local / read_dir SFTP+JumpServer).
+    // Recursive search row (server-side: walkdir local / read_dir SFTP).
     const searchRow = element.querySelector('.sidebar-search-row') as HTMLElement;
     const searchInput = element.querySelector('.sidebar-search-input') as HTMLInputElement;
     const searchClear = element.querySelector('.sidebar-search-clear') as HTMLButtonElement;
@@ -613,7 +613,7 @@ class SidebarManagerClass {
    * underlying SFTP listing is forced fresh:
    *   - terminal CWD tracking / breadcrumb edit / drag-to-breadcrumb /
    *     lock toggle → true (user did something, give fresh data)
-   *   - FileManager auto-follow (e.g. JumpServer auto-cd) → false
+   *   - FileManager auto-follow → false
    *     (drawer just populated the cache, hit it for a near-instant render)
    */
   private async changeTreeRoot(
@@ -1037,9 +1037,7 @@ class SidebarManagerClass {
 
     // Long-term follower: re-mirror FileManager's currentPath whenever it
     // changes, until the user explicitly navigates the sidebar tree
-    // (breadcrumb edit → followingFm=false) or locks it. This is what
-    // makes the JumpServer auto-cd (load `/`, then load `/asset-name`)
-    // reach the tree root.
+    // (breadcrumb edit → followingFm=false) or locks it.
     if (!instance.fmPathUnsub) {
       instance.fmPathUnsub = fm.addPathListener((path: string) => {
         if (!instance.isOpen) return;
@@ -1059,11 +1057,6 @@ class SidebarManagerClass {
     }
 
     // Use the FM's last-loaded state if it ever loaded a directory.
-    // The earlier check `currentPath !== '/'` was wrong for JumpServer
-    // assets whose home IS the root (no auto-cd into a single subdir):
-    // we'd treat "FM idle at /" as "FM hasn't loaded yet" and wait
-    // forever for a path event that never came. `hasLoaded()` makes the
-    // distinction explicit.
     if (fm.hasLoaded()) {
       const currentPath = fm.getCurrentPath();
       try {

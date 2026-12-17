@@ -31,7 +31,7 @@
 .ai-skills textarea { resize: vertical; line-height: 1.6; }
 .ai-skills button { cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .ai-skills button:hover { background: var(--fill-hover); }
-.ai-skills button.primary { background: var(--accent); color: white; }
+.ai-skills button.primary { background: var(--action); color: var(--on-accent); }
 .ai-skills button:disabled { opacity: .5; cursor: default; }
 .ai-skills footer { justify-content: flex-end; }
 .ai-skills footer span { margin-right: auto; }

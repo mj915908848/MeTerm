@@ -25,7 +25,7 @@
 .ws-dialog header button { padding: 2px 9px; }
 .ws-dialog button { cursor: pointer; white-space: nowrap; }
 .ws-dialog button:hover { background: var(--fill-hover); color: var(--text-primary); }
-.ws-dialog button.ws-primary { background: var(--accent); color: white; }
+.ws-dialog button.ws-primary { background: var(--action); color: var(--on-accent); }
 .ws-dialog :disabled { opacity: .5; cursor: default; }
 .ws-dialog :is(input:not([type=checkbox]), article > div:not(.ws-thumb)) { min-width: 0; flex: 1; }
 .ws-dialog [role=status]:not(:empty) { margin-top: 10px; overflow-wrap: anywhere; }

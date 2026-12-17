@@ -4,10 +4,10 @@
 
 MeTerm is a native Windows Tauri v2 application. Terminal traffic uses Tauri IPC.
 An in-process Axum HTTP server on `127.0.0.1` handles saved SSH connection
-requests and JumpServer operations.
+requests.
 
 MeTerm 是原生 Windows Tauri v2 应用。终端数据走 Tauri IPC。进程内 Axum HTTP
-服务监听 `127.0.0.1`，处理已保存的 SSH 连接请求和 JumpServer 操作。
+服务监听 `127.0.0.1`，处理已保存的 SSH 连接请求。
 
 ```text
 MeTerm.exe (one native Windows process)
@@ -47,14 +47,14 @@ Windows 本地目录构建，不代表应用服务运行在 WSL 中。
 
 > **Identity-confirmed features require Windows 11 Build 22000 or later.**
 > The Win32 `IUserConsentVerifierInterop` API used for exporting saved SSH
-> credentials and binding legacy SSH/JumpServer/remote/AI/search credentials is
+> credentials and binding legacy SSH/remote/AI/search credentials is
 > unavailable on Windows 10. Those operations fail closed on Windows 10: no
 > export file is written and no legacy credential is migrated. Windows 10 core
 > support therefore does not imply feature parity for these privileged
 > operations.
 >
 > **需要系统身份确认的功能最低要求 Windows 11 Build 22000。** 导出已保存
-> SSH 凭据，以及绑定旧版 SSH、JumpServer、远端查看、AI/搜索凭据，依赖
+> SSH 凭据，以及绑定旧版 SSH、远端查看、AI/搜索凭据，依赖
 > Win32 `IUserConsentVerifierInterop`。Windows 10 不提供该接口，上述操作会
 > 失败关闭：不写入导出文件，不迁移旧凭据。Windows 10 核心支持不代表
 > 这些高权限操作功能对等。

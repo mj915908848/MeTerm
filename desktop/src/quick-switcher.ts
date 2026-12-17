@@ -324,7 +324,7 @@ export function openQuickSwitcher(): void {
         el.id = `qs-row-${index}`;
         el.setAttribute('role', 'option');
         if (row.kind === 'conn') {
-          const typeIcon = row.item.type === 'jumpserver' ? 'jumpserver' : 'ssh';
+          const typeIcon = 'ssh';
           el.innerHTML = `<span class="qs-icon">${icon(typeIcon)}</span>`
             + `<span class="qs-name">${escapeHtml(row.item.name)}</span>`
             + `<span class="qs-detail">${escapeHtml(row.item.detail)}</span>`
