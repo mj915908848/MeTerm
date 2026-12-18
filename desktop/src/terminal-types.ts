@@ -31,6 +31,8 @@ export interface SessionInfo {
 }
 
 export interface ManagedTerminal {
+  viewReady: boolean;
+  disposeClickFocus?: () => void;
   inlineCompletion?: InlineCompletion;
   id: string;
   title: string;

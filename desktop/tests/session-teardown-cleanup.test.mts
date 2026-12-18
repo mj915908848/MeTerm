@@ -460,7 +460,7 @@ test('replay timers cannot restore mouse modes on a newer connection or a reused
   const timers: Array<() => void> = [];
   const writes: string[] = [];
   const mt = {
-    ...fakeTerminal(), id: 'same',
+    ...fakeTerminal(), id: 'same', viewReady: true,
     terminal: { _core: { coreMouseService: { activeProtocol: 'DRAG' } }, write: (s: string) => writes.push(s) },
   };
   const registry = {

@@ -56,6 +56,10 @@ test('transferred terminals attach completion after terminal open', () => {
   );
   assert.match(
     openAndConnect,
-    /this\._syncInlineCompletion\(mt, !!this\.settings\?\.cmdCompletionEnabled\)/,
+    /this\.openView\(mt\)/,
+  );
+  assert.match(
+    terminalSource.slice(terminalSource.indexOf('private openView('), terminalSource.indexOf('private registerSession(')),
+    /openTerminalView[\s\S]*this\._syncInlineCompletion\(mt, !!this\.settings\?\.cmdCompletionEnabled\)/,
   );
 });

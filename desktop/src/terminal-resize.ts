@@ -228,7 +228,7 @@ export function doResizeInternal(
   // Chrome (dev mode) handles this correctly with no extra step needed.
   if (import.meta.env.PROD) {
     requestAnimationFrame(() => {
-      if ((resizeGeneration.get(mt.id) || 0) === generation) {
+      if (!mt.ended && resizeGeneration.get(mt.id) === generation) {
         mt.terminal.refresh(0, mt.terminal.rows - 1);
       }
     });

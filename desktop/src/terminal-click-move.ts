@@ -66,6 +66,10 @@ export function setupClickToMoveCursor(mt: ManagedTerminal): void {
   const onFocusChange = () => updateHighlightMode(sel, document.hasFocus());
   window.addEventListener('focus', onFocusChange);
   window.addEventListener('blur', onFocusChange);
+  mt.disposeClickFocus = () => {
+    window.removeEventListener('focus', onFocusChange);
+    window.removeEventListener('blur', onFocusChange);
+  };
 
   // ── Mouse handlers ──
   screenEl.addEventListener('mousedown', (e: MouseEvent) => {

@@ -45,3 +45,14 @@ export function startTransferGrace(mt: ManagedTerminal): void {
     mt._transferGrace = false;
   }, 3000);
 }
+
+/** A late unsubscribe must never touch a new session that reused the id. */
+export function subscribeSession<T>(groups: Map<string, Set<T>>, id: string, callback: T): () => void {
+  const listeners = groups.get(id) ?? new Set<T>();
+  groups.set(id, listeners);
+  listeners.add(callback);
+  return () => {
+    listeners.delete(callback);
+    if (!listeners.size && groups.get(id) === listeners) groups.delete(id);
+  };
+}
