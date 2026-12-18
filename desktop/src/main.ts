@@ -105,6 +105,7 @@ window.addEventListener('unhandledrejection', (event) => {
 const terminalPanelEl = document.getElementById('terminal-panel') as HTMLDivElement;
 
 async function init(): Promise<void> {
+  initMacFullscreen();
   // Route to utility windows if URL parameter is set
   const params = new URLSearchParams(window.location.search);
   if (['settings', 'about', 'editor'].includes(params.get('window') ?? '')) {
@@ -209,7 +210,6 @@ async function init(): Promise<void> {
   setupSelectionActions();
   initTerminalMouseBehavior();
   setupToolbarDrag();
-  initMacFullscreen();
 
   // Mark initialized early — right after close handler is registered, BEFORE
   // heavy async work (StatusBar, ensureMeTermReady, tldr).  This prevents

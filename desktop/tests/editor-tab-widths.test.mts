@@ -24,6 +24,7 @@ import { readFileSync } from 'node:fs';
 const read = (path: string): string =>
   readFileSync(new URL(path, import.meta.url), 'utf8');
 
+const shell = read('../src/styles/toolbar.css');
 const css = read('../src/styles/file-editor.css');
 const editor = read('../src/file-editor.ts');
 
@@ -75,7 +76,7 @@ test('the CSS floor stays out of the way of the JS floors', () => {
 });
 
 test('the strip can still scroll once every tab is at its floor', () => {
-  const body = ruleBody(css, '.editor-tabs-area');
+  const body = ruleBody(shell, '.editor-tabs-area');
   assert.match(body, /overflow-x:\s*(auto|scroll)/);
 });
 
@@ -91,7 +92,7 @@ test('widths come from the shared water-filling allocator', () => {
 
 test('the planned widths are applied on render and on resize', () => {
   assert.match(editor, /applyEditorTabWidths\(\);/);
-  assert.match(editor, /addEventListener\('resize'/);
+  assert.match(editor, /new ResizeObserver\(applyEditorTabWidths\)\.observe\(tabBarEl\)/);
 });
 
 test('the marquee stays out of the editor strip', () => {
@@ -101,4 +102,9 @@ test('the marquee stays out of the editor strip', () => {
     /title-tab-text primary/,
     'a .primary span would re-arm syncTabMarqueeFor and reintroduce the marquee',
   );
+});
+
+test('loading the editor does not change the tab strip inset or compress its close button', () => {
+  assert.doesNotMatch(css, /\.editor-tabs-area\s*\{/);
+  assert.match(ruleBody(shell, '.editor-tabs-area .tab-close'), /flex:\s*none/);
 });

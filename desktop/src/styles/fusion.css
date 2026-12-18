@@ -337,7 +337,7 @@ html[data-theme=light] {
   box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 :is(.platform-macos,.platform-windows) #main-content .ai-side-resize-handle { margin: 0 -4px; }
-:is(.platform-macos,.platform-windows) .settings-sidebar { background: var(--side); }
+:is(.platform-macos,.platform-windows) .settings-sidebar { background: var(--window-chrome); }
 :is(.platform-macos,.platform-windows) .settings-panel-window .settings-section {
   border-color: var(--border-subtle);
 }
@@ -583,6 +583,7 @@ html[data-theme][data-accent=blue] { --action: #0068dc; --on-accent: white; }
 }
 .settings-panel-window .settings-page-title {
   font-size: 23px;
+  line-height: 30px;
   letter-spacing: -.025em;
   margin-bottom: 20px;
 }
@@ -637,8 +638,6 @@ html[data-theme] :is(.custom-context-menu,.home-card-menu,.toast-notification,.f
   background: var(--accent-bg);
   color: var(--accent);
 }
-.editor-window-mode .editor-tab-bar { height: 42px; min-height: 42px; }
-.editor-window-mode .editor-statusbar { height: 29px; min-height: 29px; box-sizing: border-box; }
 
 #window-toolbar .toolbar-action-btn { border-radius: 7px; }
 #main-content :is(.dock-header,.sidebar-header,.ai-chat-header) {
@@ -719,7 +718,8 @@ html[data-theme] #main-content:has(> #terminal-panel) {
   border-right: 1px solid var(--border-subtle);
 }
 .settings-panel-window .settings-sidebar .settings-search {
-  height: 29px;
+  flex: none;
+  height: 30px;
   box-sizing: border-box;
   background: var(--fill);
   border-color: var(--border-subtle);

@@ -487,8 +487,6 @@ function renderSaveButton(tab: TabInfo): void {
 
 /** Text a tab may shrink to before the row scrolls (≈3 CJK / 6 Latin at 12px). */
 const EDITOR_MIN_TEXT_WIDTH = 44;
-/** Keeps the last glyph clear of the close button. */
-const EDITOR_TEXT_TAIL_SLACK = 6;
 
 function applyEditorTabWidths(): void {
   const nodes = Array.from(tabBarEl.querySelectorAll('.title-tab')) as HTMLButtonElement[];
@@ -514,7 +512,8 @@ function applyEditorTabWidths(): void {
     const closeEl = node.querySelector('.tab-close') as HTMLElement | null;
     const closeWidth = closeEl ? closeEl.offsetWidth : 0;
     const chrome = paddingX + borderX + closeWidth;
-    const slack = closeWidth > 0 ? EDITOR_TEXT_TAIL_SLACK : 0;
+    // Account for the flex gap and fractional glyph widths rounded by scrollWidth.
+    const slack = closeWidth > 0 ? (Number.parseFloat(style.columnGap) || 0) + 1 : 0;
     // scrollWidth reports the title's full width even while it is ellipsised.
     const textWidth = node.querySelector('.title-tab-text')?.scrollWidth ?? 0;
     return {
@@ -1240,8 +1239,9 @@ export async function initEditorContent(): Promise<void> {
   // alike — so WebKit's default menu can never surface anywhere in it.
   document.addEventListener('contextmenu', openEditorContextMenu);
 
-  // Re-plan on resize: a wider window can show more of each path.
-  window.addEventListener('resize', () => requestAnimationFrame(applyEditorTabWidths));
+  // Fullscreen changes the strip's padding after the native resize event.
+  // Observe its content box so the final available width drives the tab plan.
+  new ResizeObserver(applyEditorTabWidths).observe(tabBarEl);
 
   await revealAfterPaint(getCurrentWindow().label);
 }

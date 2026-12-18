@@ -542,10 +542,6 @@ html.platform-macos .settings-window-mode {
   z-index: auto;
 }
 
-.platform-windows .settings-panel-window {
-  height: calc(100vh - 32px);
-}
-
 .settings-panel-window > .settings-tabs {
   background: transparent;
 }
@@ -567,9 +563,9 @@ html.platform-macos .settings-window-mode {
 .settings-titlebar {
   display: flex;
   align-items: center;
-  height: 32px;
-  background: rgba(var(--bg-toolbar), 1);
-  border-bottom: 1px solid var(--border-toolbar);
+  flex: 0 0 32px;
+  background: var(--window-chrome);
+  box-shadow: inset 0 -1px var(--border-toolbar);
   -webkit-user-select: none;
   user-select: none;
   position: sticky;
@@ -613,10 +609,6 @@ html.platform-macos .settings-window-mode {
 }
 html.platform-windows .settings-window-mode {
   overflow-y: hidden;
-}
-html.platform-windows #settings-window-container {
-  min-height: calc(100vh - 33px);
-  overflow-y: auto;
 }
 
 /* ── Tray Dialog Window ── */
@@ -964,11 +956,17 @@ html.vibrancy-active .settings-panel {
 html.platform-macos .settings-window-mode:has(.settings-panel-sidebar) {
   padding-top: 0;
 }
-html.platform-macos .settings-sidebar {
-  padding-top: 40px;
+/* Keep both scrollports below the native buttons and the window drag target. */
+html.platform-macos .settings-window-mode > .overlay-drag-region {
+  position: static;
+  flex: 0 0 32px;
+  background: var(--window-chrome);
 }
-html.platform-macos .settings-panel-sidebar > .settings-content {
-  padding-top: 36px;
+html.fs-mac.platform-macos .settings-window-mode > .overlay-drag-region {
+  display: none;
+}
+:is(.platform-macos,.platform-windows) .settings-panel-sidebar > :is(.settings-sidebar,.settings-content) {
+  padding-top: 8px;
 }
 .settings-search {
   height: 28px;

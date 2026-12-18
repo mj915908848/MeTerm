@@ -380,7 +380,7 @@ html.vibrancy-active .about-container {
   background: rgba(var(--vibrancy-bg), var(--vibrancy-tint)) !important;
 }
 /* Lighten form controls in vibrancy mode so they don't look like black holes */
-html.vibrancy-active .settings-select,
+html.vibrancy-active .settings-select:not(.swatches),
 html.vibrancy-active .settings-input {
   background: rgba(255, 255, 255, 0.08) !important;
 }

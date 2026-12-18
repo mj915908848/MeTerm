@@ -36,8 +36,7 @@ html.fs-mac.platform-macos #terminal-panel {
   background: rgb(var(--terminal-rgb, var(--bg-primary))) !important;
 }
 
-html.fs-mac.platform-macos.vibrancy-active #tab-bar,
-html.fs-mac.platform-macos.vibrancy-active .editor-tab-bar {
+html.fs-mac.platform-macos.vibrancy-active #tab-bar {
   background: rgb(var(--bg-toolbar)) !important;
 }
 

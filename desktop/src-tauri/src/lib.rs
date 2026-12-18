@@ -394,12 +394,11 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: &str) {
 
                 #[cfg(target_os = "macos")]
                 {
-                    use tauri::LogicalPosition;
                     builder = builder
                         .hidden_title(true)
                         .accept_first_mouse(true)
                         .title_bar_style(TitleBarStyle::Overlay)
-                        .traffic_light_position(LogicalPosition::new(14.0, 23.0));
+                        .traffic_light_position(commands::window::tabbed_window_buttons());
                 }
                 match builder.build() {
                     Ok(new_window) => {
