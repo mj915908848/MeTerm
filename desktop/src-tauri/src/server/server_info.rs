@@ -1,7 +1,7 @@
 //! Server info handler — mirrors Go `api/server_info.go`.
 //!
 //! For SSH sessions: runs sysinfo/process scripts via SSH exec channel.
-//! For local sessions: returns local system info via sysinfo crate.
+//! For local sessions: returns the hostname, OS and architecture.
 
 use std::sync::Arc;
 

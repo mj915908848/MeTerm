@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
-    "test:ssh-secrets": "node --experimental-strip-types --test tests/ssh-secret-lifecycle.test.mts tests/durable-write-queue.test.mts",
+    "test:ssh-secrets": "node --experimental-strip-types --test tests/ssh-saved-session-broker.test.mts tests/connection-sync-security.test.mts",
     "test:connection-sync-security": "node --experimental-strip-types --test tests/connection-sync-security.test.mts",
     "test:editor-security": "node --experimental-strip-types --test tests/file-editor-security.test.mts",
     "test:window-geometry": "node --experimental-strip-types --test tests/window-geometry.test.mts tests/window-geometry-persistence.test.mts",
