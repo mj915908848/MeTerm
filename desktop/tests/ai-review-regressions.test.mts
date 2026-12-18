@@ -56,7 +56,7 @@ function approvalHarness() {
   const enclosing = loop.parent as ts.Block;
   const index = enclosing.statements.indexOf(loop as ts.Statement);
   const after = enclosing.statements[index + 1]; assert.ok(ts.isIfStatement(after));
-  const preflight = find('ai-agent.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'preflightReadScopeConfirmation').getText();
+  const preflight = find('ai-agent-preflight.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'preflightReadScopeConfirmation').getText().replace(/^export\s+/, '');
   const resolveLocalToolPath = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolveLocalToolPath').getText().replace(/^export\s+/, '');
   const resolvePaneTarget = find('ai-tools-core.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'resolvePaneTarget').getText().replace(/^export\s+/, '');
   const body = `async check(response,callbacks) { const profile=this.profile ?? 'full', commandLooksMutating=this.mutates, allowed=this.allowed ?? (()=>true), sessionId='test', iteration=1, permMode=this.mode ?? 'acceptSafe', permRules=[], decisions=new Map(), terminalsWritten=new Set(); const toolCtx={resumingTask:this.resumingTask,abortSignal:this.abortController.signal, sessionId, cwd:'/workspace', isSSH:false, panes:[{isDefaultTarget:true, cwd:'/workspace', isSSH:false}]}; ${loop.getText()} ${after.getText()} return decisions; }`;

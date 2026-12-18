@@ -31,18 +31,18 @@ import {
 } from './ai-agent-context';
 import { supportsHostMemory, supportsToolProfiles, supportsAgentStats, supportsAgentContext } from './app-state';
 import { hostNotesKey } from './ai-host-notes';
-import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
+import { ExperienceEvidence, experiencePrompt, splitLesson, streamAnswer, suggestionsEnabled } from './ai-experience';
 import { createHistorySearchTool } from './ai-tools-history';
 import { getSessionMeta } from './ai-agent-session-meta';
 import {
-  classifyError, calculateRetryDelay, RETRY_CONFIGS,
+  classifyError, nextAgentRetry,
 } from './ai-agent-errors';
 import {
   trimHistory, compressContext, microCompact, shouldAutoCompact, estimateTextTokens,
 } from './ai-agent-history';
 import { buildRestoredMessages } from './ai-agent-restore';
 import type { ConvEntry } from './ai-capsule-types';
-import { type AgentEvent } from './ai-agent-events';
+import type { AgentEvent, AgentCallbacks } from './ai-agent-events';
 import { runAgentAsGenerator, type ImageAttachment } from './ai-agent-run';
 import { DIAGNOSIS, diagnosisToolAllowed } from './ai-diagnosis';
 import { resumeContent } from './ai-task-resume';
@@ -51,8 +51,10 @@ import { validateToolArguments } from './ai-tool-arguments';
 import { modelToolText } from './ai-tool-outcome';
 import { runTools, type ToolExecResult } from './ai-tool-orchestrator';
 import type { ToolHandler } from './ai-tools';
-import { invoke } from '@tauri-apps/api/core';
-import { localReadApprovalKey, resolveLocalToolPath, resolvePaneTarget } from './ai-tools-core';
+import {
+  TERMINAL_INPUT_TOOLS, TERMINAL_WRITE_TOOLS, checkTerminalInput, terminalSessionFor,
+  terminalConfirmArgs, preflightReadScopeConfirmation, rememberAuthorizedReadPath,
+} from './ai-agent-preflight';
 import { hooks } from './ai-hooks';
 import { summarizeOlderMessages, COMPACT_MAX_OUTPUT } from './ai-agent-compact';
 import { abortableOperation } from './ai-abortable-operation';
@@ -63,13 +65,10 @@ import {
   requiresReadScopeConfirmation,
   effectivePermissionMode,
   mergePermissionRules,
-  decideTerminalSubmitPermission,
-  decidePromptAnswerPermission,
-  type PermissionDecision,
   type PermissionMode,
   type PermissionRule,
 } from './ai-permission-rules';
-import { classifyTerminalInput, type TerminalSubmit } from './ai-terminal-submit';
+import { type TerminalSubmit } from './ai-terminal-submit';
 import { diagnosisBlockedNotice, emptyReplyNotice, outputTruncatedNotice, stepLimitNotice, uncertainToolNotice, targetChangedNotice } from './ai-tool-i18n';
 import {
   commandLooksMutating, newSelfCheckState, noteToolCall, resultLooksFailed, selfCheckNote, stepsLeftAfterReply,
@@ -77,13 +76,12 @@ import {
 
 import { parseToolArguments } from './ai-provider-wire';
 import { addUsage, type TokenUsage } from './ai-token-usage';
-import { readShellInputState } from './ai-tools-command';
 import { ensureRemoteOs } from './ai-host-facts';
 
 // Re-exports for backward compatibility
 export type { TerminalContext } from './ai-agent-context';
 export { gatherContext } from './ai-agent-context';
-export type { AgentEvent } from './ai-agent-events';
+export type { AgentEvent, AgentCallbacks } from './ai-agent-events';
 
 /** Tool rounds after which a run without a plan is asked to write one. */
 const PLAN_OVERDUE_AFTER_ROUNDS = 4;
@@ -91,222 +89,6 @@ const PLAN_STALE_AFTER_ROUNDS = 3;
 
 /** Appended to every refused tool call (see rule REFUSED ACTIONS). */
 const REFUSAL_NOTE = 'This refusal is the user\'s decision: do not reach the same effect with another tool or command. Choose an approach that does not touch it, or ask the user.';
-
-const SCOPED_READ_TOOLS = new Set(['read_file', 'grep_search', 'glob_search', 'list_directory']);
-const TERMINAL_INPUT_TOOLS = new Set(['type_text', 'press_keys']);
-const TERMINAL_WRITE_TOOLS = new Set(['run_command', 'type_text', 'press_keys']);
-
-function terminalSessionFor(
-  context: ReturnType<typeof buildToolContext>,
-  args: Record<string, unknown>,
-): string | null {
-  const target = resolvePaneTarget(context, args.pane);
-  return target.ok ? target.pane.sessionId : null;
-}
-
-/**
- * Tighten a type_text / press_keys decision when the call would submit
- * a line at a shell prompt: each submitted line is judged as a
- * run_command (rules + danger heuristic), and an unreadable line asks.
- */
-function checkTerminalInput(
-  toolName: string,
-  args: Record<string, unknown>,
-  base: PermissionDecision,
-  context: ReturnType<typeof buildToolContext>,
-  mode: PermissionMode,
-  rules: PermissionRule[],
-  commandHandler: ToolHandler | undefined,
-): { perm: PermissionDecision; submit: TerminalSubmit } {
-  const none = { perm: base, submit: { kind: 'none' } as TerminalSubmit };
-  const sessionId = terminalSessionFor(context, args);
-  if (!sessionId) return none;
-  const state = readShellInputState(sessionId);
-  if (state.kind === 'tui') return none;
-  if (state.kind === 'prompt') {
-    // The answer goes to the program, and only a risky-looking one is
-    // escalated; show it as a submitted line only in that case.
-    const { submit } = classifyTerminalInput(toolName, args, '');
-    const perm = decidePromptAnswerPermission(base, submit, commandHandler, mode);
-    return perm === base ? none : { perm, submit };
-  }
-  const { submit } = classifyTerminalInput(toolName, args, state.line);
-  return {
-    perm: decideTerminalSubmitPermission(base, submit, args.pane, commandHandler, mode, rules, context),
-    submit,
-  };
-}
-
-/** Args shown on the confirm card: the lines the keystrokes would run. */
-function terminalConfirmArgs(args: Record<string, unknown>, submit: TerminalSubmit): Record<string, unknown> {
-  if (submit.kind === 'none') return args;
-  return { ...args, submittedCommands: submit.lines, submittedLineUnknown: submit.kind === 'unknown' };
-}
-
-type ReadScopePreflight =
-  | { kind: 'safe'; canonicalPath: string }
-  | { kind: 'confirmation-required'; canonicalPath?: string }
-  | { kind: 'invalid'; reason: string };
-
-async function preflightReadScopeConfirmation(
-  toolName: string,
-  args: Record<string, unknown>,
-  context: ReturnType<typeof buildToolContext>,
-): Promise<ReadScopePreflight | undefined> {
-  if (!SCOPED_READ_TOOLS.has(toolName)) return undefined;
-
-  const paneResult = toolName === 'read_file'
-    ? {
-      ok: true as const,
-      pane: context.panes.find((pane) => pane.isDefaultTarget) ?? context.panes[0],
-    }
-    : resolvePaneTarget(context, args.pane);
-  if (!paneResult.ok || !paneResult.pane) {
-    return {
-      kind: 'invalid',
-      reason: paneResult.ok ? 'No terminal pane is available.' : paneResult.error,
-    };
-  }
-  const pane = paneResult.pane;
-  const isSSH = toolName === 'read_file' ? context.isSSH : pane.isSSH;
-  if (isSSH) return { kind: 'confirmation-required' };
-
-  const cwd = toolName === 'read_file' ? context.cwd : pane.cwd;
-  const rawPath = toolName === 'glob_search' ? args.cwd : args.path;
-  const requestedPath = typeof rawPath === 'string' && rawPath.trim()
-    ? rawPath.trim()
-    : toolName === 'read_file'
-      ? ''
-      : pane.cwd || '.';
-  const localPath = resolveLocalToolPath(requestedPath, cwd);
-  if (!localPath) {
-    return {
-      kind: 'invalid',
-      reason: 'The local read path cannot be resolved because the terminal working directory is unavailable.',
-    };
-  }
-
-  try {
-    const result = await invoke<{ canonicalPath: string; requiresConfirmation: boolean }>(
-      'agent_read_path_requires_confirmation',
-      {
-        path: localPath,
-        workspaceRoot: cwd,
-      },
-    );
-    return result.requiresConfirmation
-      ? { kind: 'confirmation-required', canonicalPath: result.canonicalPath }
-      : { kind: 'safe', canonicalPath: result.canonicalPath };
-  } catch (error) {
-    const reason = typeof error === 'string'
-      ? error
-      : error instanceof Error
-        ? error.message
-        : 'The target is missing or inaccessible.';
-    return { kind: 'invalid', reason: `Local read preflight failed: ${reason}` };
-  }
-}
-
-function rememberAuthorizedReadPath(
-  toolName: string,
-  args: Record<string, unknown>,
-  context: ReturnType<typeof buildToolContext>,
-  canonicalPath: string | undefined,
-): void {
-  if (!canonicalPath || !SCOPED_READ_TOOLS.has(toolName) || !context.approvedReadPaths) return;
-
-  const paneNumber = Number(args.pane);
-  const pane = Number.isInteger(paneNumber) && paneNumber > 0
-    ? context.panes.find((item) => item.paneNumber === paneNumber)
-    : context.panes.find((item) => item.isDefaultTarget) ?? context.panes[0];
-  if (Number.isInteger(paneNumber) && paneNumber > 0 && !pane) return;
-
-  const rawPath = toolName === 'glob_search' ? args.cwd : args.path;
-  const requested = typeof rawPath === 'string' && rawPath.trim()
-    ? rawPath.trim()
-    : toolName === 'read_file'
-      ? ''
-      : pane?.cwd ?? '';
-  if (!requested) return;
-
-  const cwd = toolName === 'read_file' ? context.cwd : pane?.cwd ?? context.cwd;
-  const key = localReadApprovalKey(requested, cwd);
-  if (key) context.approvedReadPaths.set(key, canonicalPath);
-}
-
-// ─── Agent Callbacks ────────────────────────────────────────────
-// All fields except onToken/onComplete/onError are optional so that
-// legacy callers (passing StreamCallbacks) still type-check.
-
-export interface AgentCallbacks {
-  /** Streaming text token from LLM. */
-  onToken: (token: string) => void;
-  /** Reasoning/thinking token — displayed in a distinct style (collapsible, dimmed). */
-  onReasoning?: (token: string) => void;
-  /** Agent completed (or reached max iterations). */
-  onComplete: (fullText: string, experience?: ExperienceDraft, paused?: boolean) => void;
-  /** Unrecoverable error. */
-  onError: (error: Error) => void;
-
-  // ── Agent-specific (optional) ──
-
-  /**
-   * A thinking segment has ended (LLM returned text before tool calls).
-   * UI should finalize the current message bubble so tool cards appear after it.
-   */
-  onThinkingComplete?: (text: string) => void;
-  /**
-   * A new agentic iteration is starting. UI should prepare a fresh
-   * assistant message bubble to receive the next round of streamed tokens.
-   */
-  onIterationStart?: () => void;
-  /** About to call a tool. */
-  onToolCall?: (toolName: string, args: Record<string, unknown>) => void;
-  /** Tool finished executing. */
-  onToolResult?: (toolName: string, result: string, isError: boolean) => void;
-  /** Tool returned image attachments (e.g. read_screen). Fires AFTER onToolResult. */
-  onToolImages?: (
-    toolName: string,
-    images: Array<{
-      mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
-      data: string;
-      label?: string;
-    }>,
-  ) => void;
-  /**
-   * Confirmation required — resolve with:
-   *   true   → approve and execute
-   *   false  → reject (tell LLM user refused)
-   *   string → execute with edited command
-   */
-  onConfirmRequired?: (
-    toolName: string,
-    args: Record<string, unknown>,
-  ) => Promise<boolean | string>;
-  /** Agent was aborted mid-execution. */
-  onAborted?: (stepsCompleted: number) => void;
-  /** Model degraded to chat mode (tools not supported). */
-  onDegraded?: (reason: string) => void;
-
-  // ── Error recovery (optional) ──
-
-  /** LLM request failed, retrying after delay. */
-  onRetrying?: (attempt: number, maxAttempts: number, delayMs: number, reason: string) => void;
-  /**
-   * Context was compressed to fit within model limits. Carries the
-   * message counts on both sides so callers can surface how much was
-   * folded away, and whether the provider forced it ('overflow').
-   */
-  onContextCompressed?: (info: {
-    reason: 'auto' | 'overflow';
-    beforeMessageCount: number;
-    afterMessageCount: number;
-  }) => void;
-  // NOTE: task-plan changes (todo_write) are delivered via the
-  // persistent listener installed with `setTodoUpdateListener`, not
-  // through this callbacks surface. That way `agent.clear()` and
-  // other out-of-run mutations also refresh the UI consistently.
-}
 
 // ─── Constants ──────────────────────────────────────────────────
 
@@ -1583,75 +1365,19 @@ export class ToolAgent {
           return;
         }
 
-        // ── Rate limit (4xx) → exponential backoff retry ──
-        if (errorInfo.category === 'rate_limit') {
-          const config = RETRY_CONFIGS.rate_limit;
-          if (llmRetryCount < config.maxAttempts) {
-            const delay = calculateRetryDelay(config, llmRetryCount);
-            callbacks.onRetrying?.(llmRetryCount + 1, config.maxAttempts, delay, 'rate_limit');
-            const ok = await this.sleepWithAbortCheck(delay);
-            if (!ok) {
-              this.abortController = null;
-              callbacks.onAborted?.(iteration);
-              return;
-            }
-            llmRetryCount++;
-            iteration--; // Retry same iteration
-            continue;
+        const retry = nextAgentRetry(errorInfo.category, llmRetryCount);
+        if (retry) {
+          callbacks.onRetrying?.(retry.attempt, retry.maxAttempts, retry.delayMs, errorInfo.category);
+          if (!await this.sleepWithAbortCheck(retry.delayMs)) {
+            this.abortController = null;
+            callbacks.onAborted?.(iteration);
+            return;
           }
-          // Max retries exceeded
-          this.abortController = null;
-          callbacks.onError(err);
-          return;
+          llmRetryCount++;
+          iteration--; // Retry the same iteration.
+          continue;
         }
 
-        // ── Server error (5xx) → pause + auto-retry with longer intervals ──
-        if (errorInfo.category === 'server_error') {
-          const config = RETRY_CONFIGS.server_error;
-          if (llmRetryCount < config.maxAttempts) {
-            const delay = calculateRetryDelay(config, llmRetryCount);
-            callbacks.onRetrying?.(llmRetryCount + 1, config.maxAttempts, delay, 'server_error');
-            const ok = await this.sleepWithAbortCheck(delay);
-            if (!ok) {
-              this.abortController = null;
-              callbacks.onAborted?.(iteration);
-              return;
-            }
-            llmRetryCount++;
-            iteration--; // Retry same iteration
-            continue;
-          }
-          // Max retries exceeded — keep conversation state for manual resume
-          this.abortController = null;
-          callbacks.onError(err);
-          return;
-        }
-
-        // ── Network blip (DNS / TCP reset / TLS / timeout, no HTTP status)
-        //    → short backoff retry. These are the "error sending request
-        //    for url …" / "connection reset" / "DNS lookup failed" class
-        //    of errors that previously bubbled straight to the user.
-        if (errorInfo.category === 'network') {
-          const config = RETRY_CONFIGS.network;
-          if (llmRetryCount < config.maxAttempts) {
-            const delay = calculateRetryDelay(config, llmRetryCount);
-            callbacks.onRetrying?.(llmRetryCount + 1, config.maxAttempts, delay, 'network');
-            const ok = await this.sleepWithAbortCheck(delay);
-            if (!ok) {
-              this.abortController = null;
-              callbacks.onAborted?.(iteration);
-              return;
-            }
-            llmRetryCount++;
-            iteration--;
-            continue;
-          }
-          this.abortController = null;
-          callbacks.onError(err);
-          return;
-        }
-
-        // ── Non-retryable errors (auth, unknown) ──
         // Keep user message in history for potential resume
         this.abortController = null;
         callbacks.onError(err);

@@ -11,6 +11,82 @@
 
 import type { ToolCall } from './ai-provider';
 
+import type { ExperienceDraft } from './ai-experience';
+
+// ─── Agent Callbacks ────────────────────────────────────────────
+// All fields except onToken/onComplete/onError are optional so that
+// legacy callers (passing StreamCallbacks) still type-check.
+
+export interface AgentCallbacks {
+  /** Streaming text token from LLM. */
+  onToken: (token: string) => void;
+  /** Reasoning/thinking token — displayed in a distinct style (collapsible, dimmed). */
+  onReasoning?: (token: string) => void;
+  /** Agent completed (or reached max iterations). */
+  onComplete: (fullText: string, experience?: ExperienceDraft, paused?: boolean) => void;
+  /** Unrecoverable error. */
+  onError: (error: Error) => void;
+
+  // ── Agent-specific (optional) ──
+
+  /**
+   * A thinking segment has ended (LLM returned text before tool calls).
+   * UI should finalize the current message bubble so tool cards appear after it.
+   */
+  onThinkingComplete?: (text: string) => void;
+  /**
+   * A new agentic iteration is starting. UI should prepare a fresh
+   * assistant message bubble to receive the next round of streamed tokens.
+   */
+  onIterationStart?: () => void;
+  /** About to call a tool. */
+  onToolCall?: (toolName: string, args: Record<string, unknown>) => void;
+  /** Tool finished executing. */
+  onToolResult?: (toolName: string, result: string, isError: boolean) => void;
+  /** Tool returned image attachments (e.g. read_screen). Fires AFTER onToolResult. */
+  onToolImages?: (
+    toolName: string,
+    images: Array<{
+      mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+      data: string;
+      label?: string;
+    }>,
+  ) => void;
+  /**
+   * Confirmation required — resolve with:
+   *   true   → approve and execute
+   *   false  → reject (tell LLM user refused)
+   *   string → execute with edited command
+   */
+  onConfirmRequired?: (
+    toolName: string,
+    args: Record<string, unknown>,
+  ) => Promise<boolean | string>;
+  /** Agent was aborted mid-execution. */
+  onAborted?: (stepsCompleted: number) => void;
+  /** Model degraded to chat mode (tools not supported). */
+  onDegraded?: (reason: string) => void;
+
+  // ── Error recovery (optional) ──
+
+  /** LLM request failed, retrying after delay. */
+  onRetrying?: (attempt: number, maxAttempts: number, delayMs: number, reason: string) => void;
+  /**
+   * Context was compressed to fit within model limits. Carries the
+   * message counts on both sides so callers can surface how much was
+   * folded away, and whether the provider forced it ('overflow').
+   */
+  onContextCompressed?: (info: {
+    reason: 'auto' | 'overflow';
+    beforeMessageCount: number;
+    afterMessageCount: number;
+  }) => void;
+  // NOTE: task-plan changes (todo_write) are delivered via the
+  // persistent listener installed with `setTodoUpdateListener`, not
+  // through this callbacks surface. That way `agent.clear()` and
+  // other out-of-run mutations also refresh the UI consistently.
+}
+
 // ─── AgentEvent Union ───────────────────────────────────────
 
 export type AgentEvent =
