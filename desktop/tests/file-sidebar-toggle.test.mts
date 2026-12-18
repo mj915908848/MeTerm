@@ -47,3 +47,50 @@ test('file rail toggles use one layout item and leave toolbar refresh to the rai
   toggleFileManager('ssh');
   assert.equal(frames.length, 1, 'external toggles still request a toolbar refresh');
 });
+
+test('losing focus ends file sidebar dragging without resizing on subsequent pointer moves', () => {
+  const window = Object.assign(new EventTarget(), { innerWidth: 1200 });
+  const document = Object.assign(new EventTarget(), {
+    documentElement: { matches: () => true },
+    body: { style: { cursor: '', userSelect: '' } },
+  });
+  const saved: number[] = [];
+  let fits = 0;
+  const deps: Record<string, unknown> = {
+    './themes': { updateSettings: ({ sidebarWidth }: { sidebarWidth: number }) => saved.push(sidebarWidth) },
+    './terminal': { TerminalRegistry: { resizeAll: () => fits++ } },
+  };
+  const js = ts.transpile(readFileSync(new URL('../src/file-sidebar.ts', import.meta.url), 'utf8'),
+    { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const api: any = {};
+  new Function('exports', 'require', 'window', 'document', js)(api, (id: string) => deps[id], window, document);
+  const handle = new EventTarget();
+  const classes = new Set<string>();
+  const instance = {
+    width: 300, resizeHandle: handle,
+    element: { classList: { add: classes.add.bind(classes), remove: classes.delete.bind(classes) }, style: { setProperty() {} } },
+  };
+  api.SidebarManager.updateBreadcrumb = () => {};
+  api.SidebarManager.setupResizeHandle(instance);
+  const down = (button: number) => handle.dispatchEvent(Object.assign(new Event('mousedown'), { button, clientX: 800 }));
+  const move = (clientX: number) => document.dispatchEvent(Object.assign(new Event('mousemove'), { clientX }));
+  down(2);
+  assert.equal(classes.size, 0);
+  down(0);
+  move(760);
+  assert.equal(instance.width, 340);
+  window.dispatchEvent(new Event('blur'));
+  move(720);
+  document.dispatchEvent(new Event('mouseup'));
+  assert.equal(instance.width, 340);
+  assert.equal(classes.size, 0);
+  assert.deepEqual(document.body.style, { cursor: '', userSelect: '' });
+  assert.deepEqual(saved, [340]);
+  assert.equal(fits, 1);
+  down(0);
+  move(820);
+  document.dispatchEvent(new Event('mouseup'));
+  window.dispatchEvent(new Event('blur'));
+  assert.deepEqual(saved, [340, 320]);
+  assert.equal(fits, 2);
+});

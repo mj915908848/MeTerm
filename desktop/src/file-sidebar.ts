@@ -709,20 +709,22 @@ class SidebarManagerClass {
       instance.element.style.setProperty('--sidebar-width', `${newWidth}px`);
     };
 
-    const onMouseUp = () => {
+    const finishDrag = () => {
       if (!isResizing) return;
       isResizing = false;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
       instance.element.classList.remove('resizing');
       document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
+      document.removeEventListener('mouseup', finishDrag);
+      window.removeEventListener('blur', finishDrag);
       updateSettings({ sidebarWidth: instance.width });
       TerminalRegistry.resizeAll();
       this.updateBreadcrumb(instance, instance.currentRootPath);
     };
 
     handle.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || isResizing) return;
       e.preventDefault();
       isResizing = true;
       startX = e.clientX;
@@ -731,7 +733,8 @@ class SidebarManagerClass {
       document.body.style.userSelect = 'none';
       instance.element.classList.add('resizing');
       document.addEventListener('mousemove', onMouseMove);
-      document.addEventListener('mouseup', onMouseUp);
+      document.addEventListener('mouseup', finishDrag);
+      window.addEventListener('blur', finishDrag);
     });
 
     const presets = [240, 320, 400];
