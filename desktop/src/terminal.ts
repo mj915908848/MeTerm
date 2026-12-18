@@ -47,44 +47,15 @@ import { suggestCommand } from './cmd-completion-history';
 import { InlineCompletion } from './cmd-completion';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { setupClickToMoveCursor } from './terminal-click-move';
-import { discardThumbnailFeed, flushThumbnail, thumbnailVersion } from './terminal-thumbnail-feed';
+import { discardThumbnailFeed } from './terminal-thumbnail-feed';
 import { loadTerminalWebgl, releaseTerminalWebgl, scheduleTerminalRendererRecovery } from './terminal-render-recovery';
 import {
   onTerminalSessionDisposed,
   notifyTerminalSessionDisposed,
 } from './terminal-session-lifecycle';
 
-/**
- * Detect xterm.js auto-responses to terminal queries (DA, DECRQM, DSR,
- * window ops, OSC color reports, etc.).  These must NOT be sent back to
- * the PTY — if they reach the shell while it's at an idle prompt the
- * escape prefix gets consumed by zle and the payload appears as visible
- * garbage text (e.g. "1016,2$y", "10;rgb:d4d4/…", "570;1043t").
- */
-function isTerminalAutoResponse(data: string): boolean {
-  const c = data.charCodeAt(0);
-  if (c !== 0x1b) return false;               // must start with ESC
-  const c1 = data.charCodeAt(1);
-  if (c1 === 0x5b) {                           // ESC [ — CSI sequence
-    // DA1  : \x1b[?<digits;…>c
-    // DA2  : \x1b[><digits;…>c
-    // DSR  : \x1b[<digits;…>R   (cursor position report)
-    // DECRQM: \x1b[?<digits;…>$y
-    // Window ops: \x1b[<digits;…>t
-    // DSR status: \x1b[<digits>n
-    const tail = data.charAt(data.length - 1);
-    if (tail === 'c' || tail === 'R' || tail === 't' || tail === 'n') return true;
-    if (data.endsWith('$y')) return true;
-    return false;
-  }
-  if (c1 === 0x5d) {                           // ESC ] — OSC sequence
-    // OSC color reports: \x1b]<N>;rgb:…\x07  or  \x1b]<N>;rgb:…\x1b\\
-    if (data.charCodeAt(data.length - 1) === 0x07) return true;
-    if (data.endsWith('\x1b\\')) return true;
-    return false;
-  }
-  return false;
-}
+import { isTerminalAutoResponse, buildMouseModeRestoreSeq } from './terminal-control-sequences';
+import { captureTerminalThumbnail, createThumbnailTerminal, type ThumbnailCapture } from './terminal-thumbnail';
 
 class TerminalRegistryClass {
   private terminals = new Map<string, ManagedTerminal>();
@@ -270,7 +241,7 @@ class TerminalRegistryClass {
   }
 
   /** Last thumbnail capture per session (see captureThumbnail). */
-  private thumbnailCache = new Map<string, { key: string; version: number; url: string; confirmed: boolean }>();
+  private thumbnailCache = new Map<string, ThumbnailCapture>();
   /** Pending title scans, one per session (see scheduleShellTitleScan). */
   private titleScanTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -321,59 +292,9 @@ class TerminalRegistryClass {
   }
 
   captureThumbnail(sessionId: string, width: number = 280, height: number = 160): string | null {
-    const mt = this.terminals.get(sessionId);
-    if (!mt || mt.ended || !mt.thumbnailTerminal) return null;
-
-    flushThumbnail(mt);
-    // Skip the PNG encode when nothing changed. A change is captured twice:
-    // xterm renders asynchronously, so the first capture after new output
-    // may still show the previous frame.
-    const key = `${width}x${height}:${this.settings?.theme ?? ''}`;
-    const version = thumbnailVersion(mt);
-    const cached = this.thumbnailCache.get(sessionId);
-    if (cached && cached.key === key && cached.version === version && cached.confirmed) {
-      return cached.url;
-    }
-
-    try {
-      mt.thumbnailTerminal.refresh(0, Math.max(0, mt.thumbnailTerminal.rows - 1));
-
-      const canvases = Array.from(mt.thumbnailContainer.querySelectorAll('.xterm canvas')) as HTMLCanvasElement[];
-      if (canvases.length === 0) return null;
-
-      const thumbCanvas = document.createElement('canvas');
-      thumbCanvas.width = width;
-      thumbCanvas.height = height;
-      const ctx = thumbCanvas.getContext('2d');
-      if (!ctx) return null;
-
-      // The thumbnail canvas uses allowTransparency:true, so blank cells are
-      // rendered with clearRect (transparent). Fill the output canvas with the
-      // theme's solid background first so the thumbnail preview has a proper
-      // opaque background matching the terminal's visual appearance.
-      const captureTheme = this.settings ? getTheme(this.settings.theme) : null;
-      if (captureTheme?.background) {
-        ctx.fillStyle = captureTheme.background;
-        ctx.fillRect(0, 0, width, height);
-      } else {
-        ctx.clearRect(0, 0, width, height);
-      }
-
-      for (const layer of canvases) {
-        if (layer.width <= 0 || layer.height <= 0) continue;
-        ctx.drawImage(layer, 0, 0, layer.width, layer.height, 0, 0, width, height);
-      }
-
-      const dataUrl = thumbCanvas.toDataURL('image/png');
-
-      if (dataUrl.length < 200) return null;
-
-      const confirmed = !!cached && cached.key === key && cached.version === version;
-      this.thumbnailCache.set(sessionId, { key, version, url: dataUrl, confirmed });
-      return dataUrl;
-    } catch {
-      return null;
-    }
+    return captureTerminalThumbnail(
+      this.terminals.get(sessionId), sessionId, width, height, this.settings, this.thumbnailCache,
+    );
   }
 
   private scheduleResize(mt: ManagedTerminal): void {
@@ -386,46 +307,6 @@ class TerminalRegistryClass {
 
   private scheduleSettleResize(mt: ManagedTerminal): void {
     this.scheduleResize(mt);
-  }
-
-  private _createThumbnailTerminal(
-    container: HTMLDivElement,
-    opts: { fontSize: number; fontFamily: string; fontWeight: number; terminalTheme: any },
-  ): Terminal | null {
-    if (this.settings?.enableThumbnail === false) return null;
-    const tt = new Terminal({
-      cursorBlink: false,
-      fontSize: opts.fontSize,
-      fontFamily: opts.fontFamily,
-      fontWeight: opts.fontWeight as any,
-      fontWeightBold: 'bold',
-      // Only the viewport is ever captured; a deep history just costs memory.
-      scrollback: 200,
-      theme: opts.terminalTheme ? { ...opts.terminalTheme, background: '#00000000' } : undefined,
-      allowTransparency: true,
-    });
-    try { tt.loadAddon(new CanvasAddon()); } catch { /* ignore */ }
-    tt.open(container);
-    {
-      const termAny = tt as any;
-      if (termAny._intersectionObserver) termAny._intersectionObserver.disconnect();
-      requestAnimationFrame(() => {
-        const core = termAny._core;
-        core?._renderService?.onIntersectionChange?.(true);
-        core?.viewport?.onIntersectionChange?.(true);
-      });
-    }
-    tt.resize(80, 24);
-    tt.refresh(0, Math.max(0, tt.rows - 1));
-    // Block OSC 10/11/12 color set on thumbnail to prevent opaque background bleed
-    tt.parser.registerOscHandler(10, (d: string) => d !== '?');
-    tt.parser.registerOscHandler(11, (d: string) => d !== '?');
-    tt.parser.registerOscHandler(12, (d: string) => d !== '?');
-    tt.parser.registerOscHandler(104, () => true);
-    tt.parser.registerOscHandler(110, () => true);
-    tt.parser.registerOscHandler(111, () => true);
-    tt.parser.registerOscHandler(112, () => true);
-    return tt;
   }
 
   create(
@@ -515,7 +396,7 @@ class TerminalRegistryClass {
     patchOverlayScrollbar(terminal, container);
     // patchConPtyAlternateScreen removed — see note above
 
-    const thumbnailTerminal = this._createThumbnailTerminal(thumbnailContainer, {
+    const thumbnailTerminal = createThumbnailTerminal(this.settings, thumbnailContainer, {
       fontSize, fontFamily, fontWeight, terminalTheme,
     });
 
@@ -1286,7 +1167,7 @@ class TerminalRegistryClass {
     // DO NOT call terminal.open() here — container is detached from DOM.
     // WebGL/Ligatures/WebLinks/Image addons are loaded in openAndConnect() after open().
 
-    const thumbnailTerminal = this._createThumbnailTerminal(thumbnailContainer, {
+    const thumbnailTerminal = createThumbnailTerminal(this.settings, thumbnailContainer, {
       fontSize, fontFamily, fontWeight, terminalTheme,
     });
 
@@ -1577,32 +1458,3 @@ class TerminalRegistryClass {
 }
 
 export const TerminalRegistry = new TerminalRegistryClass();
-
-/**
- * Build an escape sequence string that re-enables the given mouse tracking
- * protocol and encoding.  Returns empty string if no mouse mode was active.
- *
- * Protocol names match xterm.js CoreMouseService._activeProtocol.
- * Encoding names match xterm.js CoreMouseService._activeEncoding.
- */
-function buildMouseModeRestoreSeq(protocol: string, encoding: string): string {
-  let seq = '';
-
-  // Mouse tracking protocol
-  switch (protocol) {
-    case 'X10':   seq += '\x1b[?9h';    break; // X10 mouse reporting
-    case 'VT200': seq += '\x1b[?1000h'; break; // Normal tracking mode
-    case 'DRAG':  seq += '\x1b[?1002h'; break; // Button-event tracking
-    case 'ANY':   seq += '\x1b[?1003h'; break; // Any-event tracking
-    default:      return '';                    // NONE — nothing to restore
-  }
-
-  // Mouse encoding extension
-  switch (encoding) {
-    case 'SGR':        seq += '\x1b[?1006h'; break;
-    case 'SGR_PIXELS': seq += '\x1b[?1016h'; break;
-    // 'DEFAULT' uses X10-compatible encoding, no extra sequence needed
-  }
-
-  return seq;
-}
