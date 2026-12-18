@@ -99,7 +99,7 @@ function batchDialog(extra: string[] = []) {
     './app-state': { supportsConnectionWorkflow: true, sshConfigMap: configs, settings: {} },
     './terminal': { TerminalRegistry: { get: (id: string) => terminals.get(id) } },
     './tabs': { TabManager: { locateSession: () => ({}) } },
-    './ai-tools-core': { getShellType: () => 'bash' }, './ai-diagnosis': { redactEvidence: String },
+    './terminal-shell-type': { getShellType: () => 'bash' }, './ai-diagnosis': { redactEvidence: String },
     '@tauri-apps/plugin-dialog': { confirm: async (msg: string) => { reviews.push(msg); return true; } },
     './ai-tools-shell': { executeAgentCommand: async (id: string, cmd: string, _shell: string, _timeout: number,
       _signal: AbortSignal, check: () => void) => {

@@ -55,7 +55,7 @@ test('diagnosis does not read terminal buffers or collect a second pane', async 
     './terminal-command-block': { lastCommandBlock: () => assert.fail('read raw command') },
     './drawer': { DrawerManager: { getServerInfo: () => ({ username: 'user', host: 'example', port: 22 }) } },
     './ai-host-facts': { remoteOsFor: () => undefined },
-    './ai-tools-core': { knownShellType: () => undefined },
+    './terminal-shell-type': { knownShellType: () => null },
   };
   const mod: any = {};
   new Function('exports', 'require', js)(mod, (key: string) => deps[key] ?? {});

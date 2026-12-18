@@ -5,7 +5,7 @@ import { TabManager } from './tabs';
 import { sameConnection } from './connection-identity';
 import type { SSHConnectionConfig } from './ssh';
 import type { ConnectionItem } from './home-dashboard-left';
-import { getShellType } from './ai-tools-core';
+import { getShellType } from './terminal-shell-type';
 import { executeAgentCommand } from './ai-tools-shell';
 import { isDangerousCommand, isExtremelyDangerous } from './ai-danger-patterns';
 import { redactEvidence } from './ai-diagnosis';

@@ -10,7 +10,7 @@ import { getAllLeaves } from './split-tree';
 import { MESSAGE_HISTORY_MAX_CHARS } from './ai-history-budget';
 import { SYSTEM_CONTEXT_CHARS, DEFAULT_CONTEXT_LINES } from './ai-context-budget';
 import { EXIT_CODE_UNKNOWN, exitCodeForReport } from './ai-terminal-watch-lifecycle';
-import { onTerminalSessionDisposed } from './terminal-session-lifecycle';
+import { getShellType } from './terminal-shell-type';
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -264,32 +264,6 @@ export function exitCodeFromHook(sessionId: string): number {
 // could not have worked where it was needed. The behaviour it was written for
 // is covered by the `userTypedRecently()` guards on the completion heuristics,
 // which work with and without the hook.
-
-// ─── Shell Type Cache ────────────────────────────────────────────
-
-/** Cached shell type per session */
-const shellTypeCache = new Map<string, string>();
-
-export function setShellType(sessionId: string, shellType: string): void {
-  shellTypeCache.set(sessionId, shellType);
-}
-
-export function getShellType(sessionId: string): string {
-  return shellTypeCache.get(sessionId) ?? 'bash';
-}
-
-/** Shell type the hook reported, or null when it is only the 'bash' guess. */
-export function knownShellType(sessionId: string): string | null {
-  return shellTypeCache.get(sessionId) ?? null;
-}
-
-// The shell-type cache is keyed by session id and never had a delete, so it
-// grew by one entry per session the window had ever seen. It is only a
-// heuristic (OSC 7766 arrives once per shell, at hook install), so dropping an
-// entry when the session goes away is safe: consumers fall back to 'bash'.
-onTerminalSessionDisposed((sessionId) => {
-  shellTypeCache.delete(sessionId);
-});
 
 // ─── Build Tool Context ──────────────────────────────────────────
 

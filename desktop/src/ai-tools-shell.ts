@@ -10,11 +10,11 @@ import { invoke } from '@tauri-apps/api/core';
 // vim/top TUIs) — the wait would resolve while the process was still
 // blocking the PTY.  We now detect interactive state via prompt
 // patterns and alt-screen flags instead.  See ai-tools-prompt-detect.ts.
+import { setShellType } from './terminal-shell-type';
 import { loadSettings } from './themes';
 import {
   escapeShellSingle,
   exitCodeFromHook,
-  setShellType,
   stripAnsi,
   truncateOutput,
   TOKEN_BUDGET,

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import { notifyTerminalSessionDisposed, onTerminalSessionDisposed } from '../src/terminal-session-lifecycle.ts';
+import { getShellType, knownShellType, setShellType } from '../src/terminal-shell-type.ts';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
@@ -21,20 +23,6 @@ import ts from 'typescript';
 
 const TERMINAL_SRC = readFileSync(new URL('../src/terminal.ts', import.meta.url), 'utf8');
 const AI_SHELL_SRC = readFileSync(new URL('../src/ai-tools-shell.ts', import.meta.url), 'utf8');
-const LIFECYCLE_SRC = readFileSync(new URL('../src/terminal-session-lifecycle.ts', import.meta.url), 'utf8');
-const lifecycleJavaScript = ts.transpile(LIFECYCLE_SRC, {
-  module: ts.ModuleKind.ESNext,
-  target: ts.ScriptTarget.ES2022,
-});
-const lifecycleModuleUrl = `data:text/javascript;base64,${Buffer.from(lifecycleJavaScript).toString('base64')}`;
-const {
-  notifyTerminalSessionDisposed,
-  onTerminalSessionDisposed,
-} = await import(lifecycleModuleUrl) as {
-  notifyTerminalSessionDisposed: (sessionId: string) => void;
-  onTerminalSessionDisposed: (listener: (sessionId: string) => void) => () => void;
-};
-
 /** Pull a class method's body out of `terminal.ts` as a standalone function. */
 function loadMethod<T>(
   name: string,
@@ -90,10 +78,9 @@ function fakeTerminal() {
  * Build a fake registry `this` wired to the real teardown methods, plus the
  * per-session maps teardown is supposed to empty.
  */
-function harness() {
+function harness(t: TestContext) {
   const disposed: string[] = [];
   const probed: string[] = [];
-  const sessionDisposers = new Set<(sessionId: string) => void>();
 
   const registry: Record<string, unknown> = {
     inputListeners: new Map([['s1', new Set([() => {}])]]),
@@ -112,27 +99,20 @@ function harness() {
   );
 
   const onSessionDisposed = loadMethod<(cb: (id: string) => void) => () => void>(
-    'onSessionDisposed', ['callback'], {
-      onTerminalSessionDisposed: (callback: (id: string) => void) => {
-        sessionDisposers.add(callback);
-        return () => { sessionDisposers.delete(callback); };
-      },
-    },
+    'onSessionDisposed', ['callback'], { onTerminalSessionDisposed },
   );
   const notifySessionDisposed = loadMethod<(id: string) => void>(
-    'notifySessionDisposed', ['sessionId'], {
-      notifyTerminalSessionDisposed: (sessionId: string) => {
-        for (const dispose of sessionDisposers) {
-          try { dispose(sessionId); } catch { /* exercised below */ }
-        }
-      },
-    },
+    'notifySessionDisposed', ['sessionId'], { notifyTerminalSessionDisposed },
   );
   registry.notifySessionDisposed = notifySessionDisposed;
   registry.onSessionDisposed = onSessionDisposed;
 
   // Registering through the real method is what makes the registry observable.
-  const register = (cb: (id: string) => void): (() => void) => onSessionDisposed.call(registry, cb);
+  const register = (cb: (id: string) => void) => {
+    const off = onSessionDisposed.call(registry, cb);
+    t.after(off);
+    return off;
+  };
   register((id) => disposed.push(id));
 
   // `clearSSHDirProbe` is imported by terminal.ts; supplying it is how the test
@@ -165,10 +145,16 @@ const LIVENESS_MAPS = [
 ] as const;
 
 for (const [label, pick] of [['destroy()', 'destroy'], ['detach()', 'detach']] as const) {
-  test(`${label} drops every per-session entry it owns`, () => {
-    const h = harness();
+  test(`${label} drops every per-session entry it owns`, t => {
+    const h = harness(t);
+    setShellType('s1', 'zsh');
+    setShellType('s2', 'fish');
+    t.after(() => notifyTerminalSessionDisposed('s2'));
     const method = h[pick] as unknown as (this: unknown, id: string) => void;
     h.call(method, 's1');
+    assert.equal(knownShellType('s1'), null);
+    assert.equal(getShellType('s1'), 'bash');
+    assert.equal(knownShellType('s2'), 'fish');
 
     for (const key of LIVENESS_MAPS) {
       assert.equal(
@@ -184,8 +170,8 @@ for (const [label, pick] of [['destroy()', 'destroy'], ['detach()', 'detach']] a
   });
 }
 
-test('a disposer that throws cannot abort teardown or block the others', () => {
-  const h = harness();
+test('a disposer that throws cannot abort teardown or block the others', t => {
+  const h = harness(t);
   const seen: string[] = [];
   h.register(() => { throw new Error('disposer blew up'); });
   h.register((id) => seen.push(id));
@@ -195,8 +181,8 @@ test('a disposer that throws cannot abort teardown or block the others', () => {
   assert.deepEqual(seen, ['s1'], 'the second disposer must still run');
 });
 
-test('onSessionDisposed returns a working unsubscribe', () => {
-  const h = harness();
+test('onSessionDisposed returns a working unsubscribe', t => {
+  const h = harness(t);
   const seen: string[] = [];
   const off = h.register((id) => seen.push(id));
   off();
@@ -288,29 +274,19 @@ test('session teardown also cancels the pending hook-retry timer', () => {
   assert.equal(oscToken.has('s1'), false, 'the OSC 7768 token dies with its session');
 });
 
-test('the shell-type cache is released with the session', () => {
-  // Keys are session ids, and the map never had a delete — one entry per
-  // session the window had ever opened.
-  const core = readFileSync(new URL('../src/ai-tools-core.ts', import.meta.url), 'utf8');
-  const at = core.indexOf('onTerminalSessionDisposed(');
-  assert.ok(at > 0, 'ai-tools-core.ts must register through the cycle-free lifecycle module');
-  assert.equal(
-    core.includes('TerminalRegistry.onSessionDisposed('),
-    false,
-    'ai-tools-core.ts must not read the TerminalRegistry import at module evaluation time',
-  );
-  const block = core.slice(at, core.indexOf('});', at) + 3);
-
-  const cache = new Map<string, string>([['s1', 'zsh']]);
-  const registered: Array<(id: string) => void> = [];
-  new Function('onTerminalSessionDisposed', 'shellTypeCache', block)(
-    (cb: (id: string) => void) => { registered.push(cb); },
-    cache,
-  );
-  assert.equal(registered.length, 1, 'exactly one disposer is expected');
-  registered[0]('s1');
-  assert.equal(cache.size, 0, 'shellTypeCache must drop the session entry');
-  assert.equal(cache.has('s1'), false);
+test('unknown, detected and reused shells remain distinct from the command fallback', t => {
+  const id = 'reused';
+  t.after(() => notifyTerminalSessionDisposed(id));
+  assert.equal(getShellType(id), 'bash');
+  assert.equal(knownShellType(id), null);
+  setShellType(id, 'bash');
+  assert.equal(knownShellType(id), 'bash');
+  setShellType(id, 'powershell');
+  assert.equal(getShellType(id), 'powershell');
+  notifyTerminalSessionDisposed(id);
+  assert.equal(knownShellType(id), null);
+  setShellType(id, 'zsh');
+  assert.equal(getShellType(id), 'zsh');
 });
 
 // ── §3.2: the dead half of the shell state machine stays gone ─────
@@ -406,4 +382,46 @@ test('readers of the hook-only phase are gated on the hook', () => {
     command.includes('mt.shellState.hookInjected && mt.shellState.phase === \'ready\''),
     'wait_for_user_input must not treat a stale phase as evidence of a shell hook',
   );
+});
+
+test('terminal OSC detection reaches the correct AI pane without loading AI tools in the registry', async t => {
+  const sessions = ['shell-left', 'shell-right'];
+  t.after(() => sessions.forEach(notifyTerminalSessionDisposed));
+  const deps: Record<string, any> = {
+    './terminal-shell-type': await import('../src/terminal-shell-type.ts'),
+    './terminal-patches': { patchCanvasTextRendering() {} },
+    './drawer': { DrawerManager: { getServerInfo: () => null } },
+    './tabs': { TabManager: { locateSession: () => ({ tab: {
+      paneNumbers: new Map([['a', 1], ['b', 2]]),
+      splitRoot: { type: 'branch', children: sessions.map((sessionId, i) => ({
+        type: 'leaf', id: i ? 'b' : 'a', sessionId,
+      })) },
+    } }) } },
+    './split-tree': await import('../src/split-tree.ts'),
+  };
+  for (const name of ['terminal-osc', 'terminal', 'ai-tools-core']) {
+    const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8');
+    const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+    const api = {};
+    new Function('exports', 'require', 'setInterval', js)(api, (id: string) => {
+      if (name === 'terminal') assert.doesNotMatch(id, /^\.\/ai-tools(?:-|$)/);
+      return deps[id] ?? {};
+    }, () => {});
+    deps['./' + name] = api;
+  }
+  const registry = deps['./terminal'].TerminalRegistry;
+  const { buildToolContext } = deps['./ai-tools-core'];
+  for (const [i, id] of sessions.entries()) {
+    const mt = { id, shellState: { hookInjected: false } };
+    registry.terminals.set(id, mt);
+    const payload = new TextEncoder().encode(JSON.stringify({ t: 'marker', id: 'meterm_init', data: String(i + 1) }));
+    registry.wsCallbacks.onOscEvent(mt, payload);
+    assert.equal(mt.shellState.hookInjected, false);
+  }
+  const context = buildToolContext('shell-right');
+  assert.equal(context.shellType, 'fish');
+  assert.deepEqual(context.panes.map((p: { shellType: string }) => p.shellType), ['zsh', 'fish']);
+  notifyTerminalSessionDisposed('shell-left');
+  assert.equal(buildToolContext('shell-left').shellType, 'bash');
+  assert.equal(buildToolContext('shell-right').shellType, 'fish');
 });

@@ -39,7 +39,7 @@ import { scheduleResize as _scheduleResize, sendResize } from './terminal-resize
 import { isMirrored } from './viewer-mirror';
 import { setupKeyHandler, setupPasteListener, applyWKWebViewIMEFix } from './terminal-ime';
 import { handleOscEvents, type OscHandlerCallbacks } from './terminal-osc';
-import { setShellType } from './ai-tools';
+import { setShellType } from './terminal-shell-type';
 import { connectTerminal } from './terminal-websocket';
 import { sendToTerminal } from './terminal-transport';
 import { getHistoryKey, loadHistory } from './ai-capsule-history';
