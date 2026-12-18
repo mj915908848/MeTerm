@@ -3,7 +3,7 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { findLeafBySessionId } from './split-pane';
+import { findLeafBySessionId } from './split-tree';
 import type { SSHConnectionConfig } from './ssh';
 import {
   port, authToken, sshConfigMap, sessionProgressMap,

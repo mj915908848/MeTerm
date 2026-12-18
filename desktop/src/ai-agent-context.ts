@@ -23,7 +23,7 @@ import { COMMAND_BLOCK_MAX_LINES, excerptCommandOutput, excerptForPane } from '.
 import { lastCommandBlock } from './terminal-command-block';
 import { getLanguage } from './i18n';
 import { TabManager, type Tab } from './tabs';
-import { getAllLeaves } from './split-pane';
+import { getAllLeaves } from './split-tree';
 
 // ─── Terminal Context ───────────────────────────────────────────
 

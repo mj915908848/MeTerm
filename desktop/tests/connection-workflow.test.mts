@@ -91,7 +91,7 @@ test('most recently visited live pane wins, ended sessions are excluded', () => 
       sshConfigMap: new Map([...terminals.keys()].map(k => [k, config])) },
     './home-dashboard-left': { setSessionLookup(a: any, b: any) { lookup = a; attempt = b; } },
     './tabs': { TabManager: tabs }, './terminal': { TerminalRegistry: { get: (id: string) => terminals.get(id) } },
-    './split-pane': { getAllLeaves: () => ['a', 'b', 'gone'].map(sessionId => ({ sessionId })) }, './connection-identity': identity, './ssh-failure': failure,
+    './split-tree': { getAllLeaves: () => ['a', 'b', 'gone'].map(sessionId => ({ sessionId })) }, './connection-identity': identity, './ssh-failure': failure,
     './view-manager': { activateTab() {} }, './tab-renderer': { renderTabs() {} },
   }, { addEventListener() {} });
   mod.installConnectionNavigation();

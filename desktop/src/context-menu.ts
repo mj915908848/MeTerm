@@ -11,7 +11,7 @@
 
 import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { findLeafById } from './split-pane';
+import { findLeafById } from './split-tree';
 import { StatusBar } from './status-bar';
 import { t, getLanguage } from './i18n';
 import { icon } from './icons';

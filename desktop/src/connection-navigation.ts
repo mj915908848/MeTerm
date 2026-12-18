@@ -6,7 +6,7 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { activateTab } from './view-manager';
 import { renderTabs } from './tab-renderer';
-import { getAllLeaves } from './split-pane';
+import { getAllLeaves } from './split-tree';
 
 export function installConnectionNavigation(): void {
   if (!supportsConnectionWorkflow) return;

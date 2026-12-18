@@ -12,7 +12,7 @@ import { DrawerManager } from './drawer';
 import { onTerminalSessionDisposed } from './terminal-session-lifecycle';
 import { watchOnlineRetry } from './ssh-online-retry';
 import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
-import { getAllLeaves } from './split-pane';
+import { getAllLeaves } from './split-tree';
 import type { SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
 import { notifyUser } from './notify';

@@ -6,7 +6,7 @@
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { TabManager } from './tabs';
-import { getAllLeaves } from './split-pane';
+import { getAllLeaves } from './split-tree';
 import { MESSAGE_HISTORY_MAX_CHARS } from './ai-history-budget';
 import { SYSTEM_CONTEXT_CHARS, DEFAULT_CONTEXT_LINES } from './ai-context-budget';
 import { EXIT_CODE_UNKNOWN, exitCodeForReport } from './ai-terminal-watch-lifecycle';

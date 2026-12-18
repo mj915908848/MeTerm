@@ -53,7 +53,7 @@ test('side history preview stays inline, preserves active task and returns to th
   let renderedReadonly = false;
   let renderedToolCard = false;
   const mod = loadModule('ai-conversation-host-ui.ts', {
-    './drawer': {}, './tabs': {}, './split-pane': {}, './notify': {},
+    './drawer': {}, './tabs': {}, './split-tree': {}, './notify': {},
     './ai-capsule-tool-ui': { buildToolCard: () => { renderedToolCard = true; const card = new Node(); card.className = 'ai-tool-card'; return card; } },
     './ai-icons': { thinkingIcon: () => '' },
     './i18n': { t: (key: string) => key },
@@ -268,7 +268,7 @@ test('focused pane determines host and different username does not affect identi
   const mod = loadModule('ai-conversation-host-ui.ts', {
     './drawer': { DrawerManager: { getInstance: (id: string) => ({ executorType: id === 'local' ? 'local' : 'ssh' }), getServerInfo: (id: string) => id === 'ssh' ? { host: 'Host', port: 22, username: 'root' } : null } },
     './tabs': { TabManager: { locateSession: (id: string) => !connected ? null : ({ paneNumber: id === 'ssh' ? 2 : 1, tab: { id: 'tab', paneNumbers: new Map([['a', 1], ['b', 2]]), get focusedPaneId() { return focusedPaneId; }, splitRoot: {} } }) } },
-    './split-pane': { getAllLeaves: () => [{ id: 'a', sessionId: 'local' }, { id: 'b', sessionId: 'ssh' }] },
+    './split-tree': { getAllLeaves: () => [{ id: 'a', sessionId: 'local' }, { id: 'b', sessionId: 'ssh' }] },
     './i18n': { t: (key: string) => key },
     './notify': { showToast: () => warnings++ },
     './ai-conversation-host': { hostsMatch, sshConversationHost },
@@ -370,7 +370,7 @@ test('legacy preview requires confirmation and freezes target before asynchronou
   }
   let address = 'first'; let accepted = false; const targets: any[] = [];
   const mod = loadModule('ai-conversation-host-ui.ts', {
-    './split-pane': {}, './notify': {}, '@tauri-apps/plugin-clipboard-manager': {}, './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': {}, './ai-capsule-tool-ui': {}, './ai-icons': {},
+    './split-tree': {}, './notify': {}, '@tauri-apps/plugin-clipboard-manager': {}, './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': {}, './ai-capsule-tool-ui': {}, './ai-icons': {},
     // Keeps the {host} placeholder so the test can assert the frozen target below.
     './i18n': { t: (key: string) => key === 'aiChatBindConfirmBody' ? 'Bind {host}?' : key },
     './ai-conversation-host': { hostsMatch, sshConversationHost },

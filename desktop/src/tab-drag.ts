@@ -7,7 +7,7 @@ import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { type SplitNode, getAllLeaves, generatePaneId } from './split-pane';
+import { type SplitNode, getAllLeaves, generatePaneId } from './split-tree';
 import { settings } from './app-state';
 import { createWindowAtPosition } from './window-utils';
 

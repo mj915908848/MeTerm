@@ -1,6 +1,6 @@
 import { DrawerManager } from './drawer';
 import { TabManager } from './tabs';
-import { getAllLeaves } from './split-pane';
+import { getAllLeaves } from './split-tree';
 import { t } from './i18n';
 import { buildSystemNotice } from './ai-system-notice';
 import { showToast } from './notify';

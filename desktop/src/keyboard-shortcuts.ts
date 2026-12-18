@@ -7,7 +7,7 @@
 import { resolveShortcut } from './shortcuts';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { countLeaves } from './split-pane';
+import { countLeaves } from './split-tree';
 import { StatusBar } from './status-bar';
 import { activateTab, showHomeView, openSettings, connectionLabelFor } from './view-manager';
 import { createNewSession, duplicateSession } from './session-actions';

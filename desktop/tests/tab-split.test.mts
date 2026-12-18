@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import * as splitTree from '../src/split-tree.ts';
 
 // Run the real tab manager and split tree with no webview or live PTYs.
 function fixture() {
@@ -13,6 +14,7 @@ function fixture() {
   const document = Object.assign(new EventTarget(), { body: { classList: classes() } });
   let fits = 0;
   const imports: Record<string, unknown> = {
+    './split-tree': splitTree,
     './terminal': { TerminalRegistry: { resizeAll: () => fits++, get: (id: string) => ({ title: id, transport: { connected: true } }) } },
   };
   for (const file of ['split-pane', 'tabs']) {

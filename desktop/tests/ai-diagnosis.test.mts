@@ -47,7 +47,7 @@ test('diagnosis does not read terminal buffers or collect a second pane', async 
   const tab = { focusedPaneId: 'b', paneNumbers: new Map([['a', 1], ['b', 2]]) };
   const deps: Record<string, any> = {
     './tabs': { TabManager: { locateSession: () => ({ tab }) } },
-    './split-pane': { getAllLeaves: () => [{ id: 'a', sessionId: 'target' }, { id: 'b', sessionId: 'other' }] },
+    './split-tree': { getAllLeaves: () => [{ id: 'a', sessionId: 'target' }, { id: 'b', sessionId: 'other' }] },
     './terminal': { TerminalRegistry: {
       get: (id: string) => { assert.equal(id, 'target'); return { shellState: { hookInjected: true } }; },
       serializeBuffer: () => assert.fail('read raw output'),

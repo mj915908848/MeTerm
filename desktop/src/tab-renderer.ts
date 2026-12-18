@@ -17,7 +17,7 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { planTabWidths } from './tab-layout';
 import { syncTabMarqueeFor } from './tab-marquee';
-import { getAllLeaves } from './split-pane';
+import { getAllLeaves } from './split-tree';
 import { StatusBar, escapeHtml } from './status-bar';
 import { icon } from './icons';
 import { t } from './i18n';

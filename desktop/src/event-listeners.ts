@@ -12,7 +12,7 @@ import { enterMirror, exitMirror } from './viewer-mirror';
 import { ServerInfoPanel } from './server-info-panel';
 import { DrawerManager } from './drawer';
 import { SidebarManager } from './file-sidebar';
-import { getAllLeaves } from './split-pane';
+import { getAllLeaves } from './split-tree';
 import { AICapsuleManager } from './ai-capsule';
 import { loadSettings } from './themes';
 import { hydrateSettingsSecretPresenceFromStorage } from './settings-secrets';

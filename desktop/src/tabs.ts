@@ -15,7 +15,7 @@ import {
   updateRatio,
   movePaneAdjacent,
   swapLeafSessions,
-} from './split-pane';
+} from './split-tree';
 
 type SessionCreateResponse = {
   id: string;
