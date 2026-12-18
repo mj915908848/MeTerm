@@ -1,6 +1,6 @@
 # MeTerm 稳定性与重构进度
 
-当前处于第一阶段。每次改动记录提交、测试环境、结果和未覆盖场景。只有在目标平台实际完成操作后，才将对应场景标记为真机通过。
+第二阶段已开始，第一阶段的原生窗口和网络验收仍待完成。每次改动记录提交、测试环境、结果和未覆盖场景。只有在目标平台实际完成操作后，才将对应场景标记为真机通过。
 
 ## 第一阶段 · 连接与终端
 
@@ -47,8 +47,15 @@
 node --experimental-strip-types --test tests/ipc-*.test.mts tests/terminal-wake.test.mts tests/session-lifecycle.test.mts tests/ssh-online-retry.test.mts tests/tab-split.test.mts tests/tab-layout.test.mts tests/file-sidebar-toggle.test.mts tests/terminal-tools.test.mts
 ```
 
+## 第二阶段 · 拆分模块依赖
+
+- [x] 8db4ddb 将分屏树操作移到无运行时依赖的 `split-tree.ts`。仅主视图、会话操作和 SSH 处理仍直接使用分屏渲染器。测试覆盖嵌套移动、失效目标、交换会话、调整比例与关闭分屏。
+- [x] 9f05a8e 将编辑器窗口创建移到 `file-editor-window.ts`，移除文件侧栏通过编辑器桥接模块回到主视图的循环引用。测试模拟 Tauri，覆盖窗口复用、恢复尺寸和损坏配置回退。
+- [ ] 继续检查终端通过 AI 工具读取和更新 shell 类型时引入的循环依赖。先验证不同会话之间的状态隔离和销毁清理。
+
+两次调整后前端全量测试 944 项通过，TypeScript 和 Vite 构建通过。未重新打包和启动桌面版。原生验收时应验证从两个不同会话打开文件、复用编辑器、切回分屏后焦点与会话归属正确。
+
 ## 后续阶段
 
-- [ ] 第二阶段逐个拆分会话、布局和菜单的双向依赖。先固定连接状态与面板归属的行为测试，每次提交只处理一个边界。
 - [ ] 第三阶段统一背景、图标、控件和窗口位置。验收浅色、深色、20% 和 100% 不透明度、全屏切换与窄窗口。
 - [ ] 第四阶段在 macOS 和 Windows 验收冷启动、长连接、内存、升级与回退。记录尚未解决的问题后再决定是否合并和发布。
