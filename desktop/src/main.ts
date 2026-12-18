@@ -183,7 +183,6 @@ async function init(): Promise<void> {
   void pullConnections();
   setInterval(() => { void pullConnections(); }, 10000);
 
-  void TerminalRegistry.setSettings(settings);
   setHomeViewSettings(settings);
   setGalleryViewSettings(settings);
   setGalleryProgressGetter((id) => sessionProgressMap.get(id));

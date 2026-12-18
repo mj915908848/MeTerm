@@ -63,7 +63,7 @@ import {
 import {
   port, authToken, metermReady, setPort, setAuthToken, setMetermReady,
   settings, setSettings,
-  isHomeView, isGalleryView, supportsConnectionWorkflow,
+  isHomeView, isGalleryView, supportsConnectionWorkflow, supportsCommandTracking,
   sshConfigMap, sessionProgressMap,
   isMacPlatform, isWindowsPlatform,
 } from './app-state';
@@ -687,6 +687,8 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
   });
 
   // Listen for settings changes from the settings window
+  // Font shortcuts can update the shared settings before this event arrives.
+  let trackingEnabled = settings.commandTracking !== false;
   void listen('settings-changed', () => {
     // The settings window already committed native changes and published only
     // versioned presence flags. Other windows must not re-open Keychain.
@@ -697,7 +699,8 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     // Dragging an opacity slider sends a stream of these. Reloading fonts,
     // re-theming every terminal and rebuilding the home view for each one made
     // the drag stutter, so purely visual changes take the short path.
-    if (isLiveAppearanceOnly(changedSettingKeys(previous, settings))) {
+    const trackingChanged = supportsCommandTracking && (settings.commandTracking !== false) !== trackingEnabled;
+    if (!trackingChanged && isLiveAppearanceOnly(changedSettingKeys(previous, settings))) {
       applyWindowOpacity(settings.opacity);
       TerminalRegistry.setWindowOpacity(settings.opacity);
       applyAiBarOpacity(settings.aiBarOpacity);
@@ -713,7 +716,11 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     applyAiBarOpacity(settings.aiBarOpacity);
     applyBackgroundImage(settings, terminalPanelEl);
     void applyVibrancy(settings.enableVibrancy);
-    void TerminalRegistry.setSettings(settings);
+    const enabled = settings.commandTracking !== false;
+    if (supportsCommandTracking && enabled !== trackingEnabled) {
+      trackingEnabled = enabled;
+      AICapsuleManager.syncCommandTracking(enabled);
+    }
     void syncTrayLanguage();
     renderTabs();
     renderToolbarActions();

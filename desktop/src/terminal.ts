@@ -206,11 +206,6 @@ class TerminalRegistryClass {
     this.settings = settings;
     if (supportsCommandTracking && settings.commandTracking === false) {
       for (const mt of this.terminals.values()) mt.commandTracker = undefined;
-      document.querySelectorAll<HTMLElement>('.ai-bar-btn-history[data-result]').forEach(button => {
-        delete button.dataset.result;
-        delete button.dataset.success;
-        button.title = t('aiHistory');
-      });
     }
     await loadFont(settings.fontFamily, settings.enableNerdFont, settings.fontWeight);
     this.terminals.forEach((mt) => {

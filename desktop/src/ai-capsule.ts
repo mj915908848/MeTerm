@@ -1,6 +1,7 @@
 import { icon as uiIcon } from './icons';
 import { createFileRecorder } from './ai-file-undo';
 import type { CommandResult } from './command-tracker';
+import { clearResult } from './command-result-ui';
 import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { DrawerManager } from './drawer';
@@ -680,6 +681,17 @@ class AICapsuleManagerClass {
   }
 
   // ─── History management (delegated to ai-capsule-history.ts) ──
+
+  syncCommandTracking(enabled: boolean): void {
+    // Hidden panes retain their own input bars, even when detached from the document.
+    for (const instance of this.capsules.values()) {
+      if (!enabled) clearResult(instance);
+      if (instance.historyOpen) {
+        const input = instance.element.querySelector<HTMLTextAreaElement>('.ai-bar-input.searching');
+        this.renderHistoryPanel(instance, input?.value);
+      }
+    }
+  }
 
   private addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai', result?: CommandResult): void {
     addHistoryFn(instance, command, source, this.capsules, (inst) => this.renderHistoryPanel(inst), result);

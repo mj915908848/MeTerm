@@ -80,7 +80,8 @@ export function applyColorScheme(s: AppSettings): void {
   if (effectiveTheme !== s.theme) {
     Object.assign(s, updateSettings({ theme: effectiveTheme }));
   }
-  TerminalRegistry.setSettings(s);
+  // This is the single terminal settings pass for startup and theme/settings changes.
+  void TerminalRegistry.setSettings(s);
 
   // Apply file manager font size
   document.documentElement.style.setProperty('--file-manager-font-size', `${s.fileManagerFontSize}px`);
