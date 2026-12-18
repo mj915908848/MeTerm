@@ -10,7 +10,6 @@ import { toolIcon, statusIcon, spinnerIcon, approveIcon, rejectIcon, editIcon, T
 import type { AICapsuleInstance, ConvEntry } from './ai-capsule-types';
 import { notifyAgentWaiting } from './ai-notifications';
 import { attachLightboxClick } from './ai-image-lightbox';
-import { TabManager } from './tabs';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import type { TodoItem } from './ai-tools-todo';
 import {
@@ -309,41 +308,6 @@ function buildImageThumbStrip(
   return wrap;
 }
 
-/**
- * Decide which pane number to display in the tool card badge. Only
- * returns a number when there's >1 pane AND the tool is one that
- * actually targets a pane (terminal tools). Otherwise returns null
- * so the badge is suppressed to avoid visual noise in single-pane
- * tabs or for non-pane tools like web_search.
- */
-function decidePaneBadge(
-  instance: AICapsuleInstance,
-  toolName: string,
-  args: Record<string, unknown>,
-): number | null {
-  const PANE_AWARE_TOOLS = new Set([
-    'run_command', 'read_terminal', 'read_screen',
-    'watch_terminal', 'type_text', 'press_keys',
-  ]);
-  if (!PANE_AWARE_TOOLS.has(toolName)) return null;
-  const explicit = typeof args.pane === 'number' ? args.pane : null;
-  const locked = instance.state.activeRunTargetPaneNumber;
-  const chosen = explicit ?? locked ?? null;
-  if (chosen === null) return null;
-  // Suppress the badge on single-pane tabs — the "Pane 1" label is
-  // visual noise when there's only one pane. Badges reappear as soon
-  // as the user splits the tab.
-  const tab = TabManager.tabs.find((t) => t.id === instance.tabId);
-  if (!tab || tab.paneNumbers.size < 2) return null;
-  return chosen;
-}
-
-function paneBadgeSpan(paneNumber: number, isCrossPane: boolean): string {
-  const cls = isCrossPane ? 'ai-tool-pane-badge cross' : 'ai-tool-pane-badge';
-  const title = isCrossPane ? t('aiPaneCrossCall') : t('aiPaneDefaultTarget');
-  return `<span class="${cls}" title="${escapeHtml(title)}">${escapeHtml(tf('aiPaneBadge', { n: paneNumber }))}</span>`;
-}
-
 /** Render an inline tool-call card in the chat panel. */
 export function appendToolCallCard(
   instance: AICapsuleInstance,
@@ -379,14 +343,6 @@ export function appendToolCallCard(
 
   const color = TOOL_COLORS[toolName] ?? '#6B7280';
 
-  // Compute pane badge once so we can reuse on the card dataset
-  // (for conversation restore) and inject into the header HTML.
-  const paneNumber = decidePaneBadge(instance, toolName, args);
-  const explicitArg = typeof args.pane === 'number' ? args.pane : null;
-  const isCrossPane = explicitArg !== null
-    && instance.state.activeRunTargetPaneNumber !== null
-    && explicitArg !== instance.state.activeRunTargetPaneNumber;
-  const badgeHtml = paneNumber !== null ? paneBadgeSpan(paneNumber, isCrossPane) : '';
 
   // ── Special-case: wait_for_user_input renders as a prominent
   // "paused — type directly in the terminal" card with a cancel
@@ -420,7 +376,6 @@ export function appendToolCallCard(
       instance.messages.push({
         type: 'tool_call', toolName, args, result: null, isError: false,
         timestamp: Date.now(),
-        paneNumber: paneNumber ?? undefined,
       });
       return;
     }
@@ -434,7 +389,6 @@ export function appendToolCallCard(
     header.innerHTML = `
       <span class="ai-tool-icon">${toolIcon(toolName, 14)}</span>
       <span class="ai-tool-name" title="${escapeHtml(toolName)}">${escapeHtml(toolDisplayName(toolName))}</span>
-      ${badgeHtml}
       ${toolArgsInline(toolName, args)}
       <span class="ai-tool-status">${spinnerIcon(color, 12)}</span>
     `;
@@ -513,7 +467,7 @@ export function appendToolCallCard(
   }
 
   if (toolName !== 'wait_for_user_input') {
-    setStep(card, { name: toolDisplayName(toolName), pane: paneNumber ?? undefined, status: 'running' });
+    setStep(card, { name: toolDisplayName(toolName), status: 'running' });
   }
   appendToolCardGrouped(container, card);
   sinkAgentPulse(instance);
@@ -530,7 +484,6 @@ export function appendToolCallCard(
   instance.messages.push({
     type: 'tool_call', toolName, args, result: null, isError: false,
     timestamp: Date.now(),
-    paneNumber: paneNumber ?? undefined,
   });
 }
 

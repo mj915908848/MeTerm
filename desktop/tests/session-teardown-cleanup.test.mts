@@ -387,20 +387,13 @@ test('readers of the hook-only phase are gated on the hook', () => {
   );
 });
 
-test('terminal OSC detection reaches the correct AI pane without loading AI tools in the registry', async t => {
+test('terminal OSC detection reaches the invoking AI session without loading AI tools in the registry', async t => {
   const sessions = ['shell-left', 'shell-right'];
   t.after(() => sessions.forEach(notifyTerminalSessionDisposed));
   const deps: Record<string, any> = {
     './terminal-shell-type': await import('../src/terminal-shell-type.ts'),
     './terminal-patches': { patchCanvasTextRendering() {} },
     './drawer': { DrawerManager: { getServerInfo: () => null } },
-    './tabs': { TabManager: { locateSession: () => ({ tab: {
-      paneNumbers: new Map([['a', 1], ['b', 2]]),
-      splitRoot: { type: 'branch', children: sessions.map((sessionId, i) => ({
-        type: 'leaf', id: i ? 'b' : 'a', sessionId,
-      })) },
-    } }) } },
-    './split-tree': await import('../src/split-tree.ts'),
   };
   for (const name of ['terminal-osc', 'terminal', 'ai-tools-core']) {
     const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8');
@@ -423,7 +416,7 @@ test('terminal OSC detection reaches the correct AI pane without loading AI tool
   }
   const context = buildToolContext('shell-right');
   assert.equal(context.shellType, 'fish');
-  assert.deepEqual(context.panes.map((p: { shellType: string }) => p.shellType), ['zsh', 'fish']);
+  assert.deepEqual(context.panes.map((p: { shellType: string }) => p.shellType), ['fish']);
   notifyTerminalSessionDisposed('shell-left');
   assert.equal(buildToolContext('shell-left').shellType, 'bash');
   assert.equal(buildToolContext('shell-right').shellType, 'fish');

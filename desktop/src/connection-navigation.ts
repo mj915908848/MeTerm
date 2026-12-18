@@ -6,7 +6,6 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { activateTab } from './view-manager';
 import { renderTabs } from './tab-renderer';
-import { getAllLeaves } from './split-tree';
 
 export function installConnectionNavigation(): void {
   if (!supportsConnectionWorkflow) return;
@@ -18,7 +17,6 @@ export function installConnectionNavigation(): void {
     for (const id of visits.keys()) if (!sshConfigMap.has(id)) visits.delete(id);
   };
   TabManager.subscribe(remember);
-  document.addEventListener('split-pane-focus-changed', () => queueMicrotask(remember));
   setSessionLookup(config => {
     const matches: OpenSession[] = [];
     for (const [session, target] of sshConfigMap) {
@@ -63,15 +61,12 @@ function livePane(session: string) {
   if (!owner || !terminal || !connected()) return;
   const zh = settings.language === 'zh';
   const number = TabManager.tabs.indexOf(owner.tab) + 1;
-  const pane = owner.tab.paneNumbers.get(owner.paneId);
   return {
     name: sshConfigMap.get(session)?.name || terminal.title || owner.tab.title,
-    label: (zh ? '标签 ' : 'Tab ') + number + (getAllLeaves(owner.tab.splitRoot).length > 1
-      ? (zh ? ' · 窗格 ' : ' · Pane ') + pane : ''),
+    label: (zh ? '标签 ' : 'Tab ') + number,
     focus() {
       const current = TabManager.locateSession(session);
       if (!current || TerminalRegistry.get(session) !== terminal || !connected()) return;
-      current.tab.focusedPaneId = current.paneId;
       current.tab.title = terminal.shellTitle || terminal.title;
       current.tab.status = 'connected';
       TabManager.activate(current.tab.id);
@@ -82,5 +77,5 @@ function livePane(session: string) {
 }
 
 export function liveDashboardPanes() {
-  return TabManager.tabs.flatMap(tab => getAllLeaves(tab.splitRoot).flatMap(leaf => livePane(leaf.sessionId) ?? []));
+  return TabManager.tabs.flatMap(tab => livePane(tab.sessionId) ?? []);
 }

@@ -74,21 +74,6 @@ export function appendUserMessage(
   const msg = document.createElement('div');
   msg.className = 'ai-msg ai-msg-user';
 
-  // Phase 2: pane badge on the user message. Shown only when the
-  // tab has >1 pane — a single-pane tab doesn't need the noise.
-  // The badge marks "this message was sent from Pane N, and the
-  // agent will default to that pane for the whole run".
-  const effectivePane = paneNumber ?? instance.state.activeRunTargetPaneNumber ?? undefined;
-  const tab = TabManager.tabs.find((t) => t.id === instance.tabId);
-  const hasMultiPane = !!tab && tab.paneNumbers.size >= 2;
-  if (hasMultiPane && effectivePane !== undefined && effectivePane > 0) {
-    const badge = document.createElement('span');
-    badge.className = 'ai-msg-pane-badge';
-    badge.textContent = tf('aiPaneBadge', { n: effectivePane });
-    badge.title = tf('aiPaneSentFrom', { n: effectivePane });
-    msg.appendChild(badge);
-  }
-
   const content = document.createElement('div');
   content.className = 'ai-msg-content';
   if (text) content.textContent = text;

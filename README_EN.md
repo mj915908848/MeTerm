@@ -358,7 +358,7 @@ MeTerm/
 │   │   ├── file-*        #     SFTP file manager & built-in editor
 │   │   ├── session*      #     Session management (Tauri IPC)
 │   │   ├── terminal-*    #     Terminal instances & IPC transport
-│   │   ├── split-pane*   #     Terminal mounting and legacy layout support
+│   │   ├── tabs.ts       #     Tabs and terminal sessions
 │   │   └── ...
 │   ├── tests/            #   Frontend unit & regression tests (.test.mts)
 │   └── src-tauri/        #   Rust backend

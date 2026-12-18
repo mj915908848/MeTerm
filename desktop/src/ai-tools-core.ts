@@ -5,8 +5,6 @@
 
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
-import { TabManager } from './tabs';
-import { getAllLeaves } from './split-tree';
 import { MESSAGE_HISTORY_MAX_CHARS } from './ai-history-budget';
 import { SYSTEM_CONTEXT_CHARS, DEFAULT_CONTEXT_LINES } from './ai-context-budget';
 import { EXIT_CODE_UNKNOWN, exitCodeForReport } from './ai-terminal-watch-lifecycle';
@@ -49,7 +47,7 @@ export interface ToolOutputWithImages {
 }
 
 /** Descriptor for a pane inside the current tab (phase 2).
- *  Populated by buildToolContext from TabManager + TerminalRegistry. */
+ *  Populated by buildToolContext from TerminalRegistry. */
 export interface PaneInfo {
   /** 1-based pane number as surfaced to the agent. */
   paneNumber: number;
@@ -68,9 +66,6 @@ export interface ToolContext {
   memoryRevision?: string;
   memoryCurrent?: () => boolean;
   memoryPaneNumber?: number | null;
-  /** The DEFAULT-target session for this run (the pane the user
-   *  locked in when they hit Send). Individual tool calls may
-   *  override by passing `pane: <number>`. */
   sessionId: string;
   isSSH: boolean;
   serverInfo: string | null;
@@ -78,11 +73,7 @@ export interface ToolContext {
   shellType: string;
   /** Current working directory (tracked via shell integration OSC 7768) */
   cwd: string;
-  /**
-   * Every pane of the tab that owns `sessionId`. Tools use this to
-   * resolve a `pane: <number>` argument to the right underlying
-   * session. Sorted by paneNumber.
-   */
+  /** Single target retained for validating legacy tool arguments. */
   panes: PaneInfo[];
   /**
    * Optional abort signal from the owning ToolAgent. Long-running tools
@@ -270,51 +261,21 @@ export function exitCodeFromHook(sessionId: string): number {
 /**
  * Build the per-tool-call context. `sessionId` is the LOCKED default
  * target for this run (set by the UI layer when the user hit Send).
- * The returned `panes` list contains every pane of the tab that owns
- * this session, letting tools resolve `pane: <n>` arguments without
- * caring about TabManager directly.
  */
 export function buildToolContext(sessionId: string): ToolContext {
-  const located = TabManager.locateSession(sessionId);
-  const tab = located?.tab ?? null;
+  const info = DrawerManager.getServerInfo(sessionId);
+  const mt = TerminalRegistry.get(sessionId);
+  const defaultPane: PaneInfo = {
+    paneNumber: 1,
+    sessionId,
+    isSSH: !!info,
+    serverInfo: info ? `${info.username}@${info.host}:${info.port}` : null,
+    shellType: getShellType(sessionId),
+    cwd: mt?.shellState.cwd ?? '',
+    isDefaultTarget: true,
+  };
 
-  const panes: PaneInfo[] = [];
-  if (tab) {
-    const leaves = getAllLeaves(tab.splitRoot);
-    for (const leaf of leaves) {
-      const info = DrawerManager.getServerInfo(leaf.sessionId);
-      const mt = TerminalRegistry.get(leaf.sessionId);
-      const paneNumber = tab.paneNumbers.get(leaf.id) ?? 0;
-      panes.push({
-        paneNumber,
-        sessionId: leaf.sessionId,
-        isSSH: !!info,
-        serverInfo: info ? `${info.username}@${info.host}:${info.port}` : null,
-        shellType: getShellType(leaf.sessionId),
-        cwd: mt?.shellState.cwd ?? '',
-        isDefaultTarget: leaf.sessionId === sessionId,
-      });
-    }
-    panes.sort((a, b) => a.paneNumber - b.paneNumber);
-  }
-
-  // Degenerate fallback when the session isn't in any tab (tests,
-  // headless, edge cases).
-  if (panes.length === 0) {
-    const info = DrawerManager.getServerInfo(sessionId);
-    const mt = TerminalRegistry.get(sessionId);
-    panes.push({
-      paneNumber: 1,
-      sessionId,
-      isSSH: !!info,
-      serverInfo: info ? `${info.username}@${info.host}:${info.port}` : null,
-      shellType: getShellType(sessionId),
-      cwd: mt?.shellState.cwd ?? '',
-      isDefaultTarget: true,
-    });
-  }
-
-  const defaultPane = panes.find((p) => p.isDefaultTarget) ?? panes[0];
+  const panes = [defaultPane];
 
   return {
     sessionId: defaultPane.sessionId,

@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+
+test('each tab owns exactly one session and ignores stale callbacks', async () => {
+  const source = readFileSync(new URL('../src/tabs.ts', import.meta.url), 'utf8');
+  const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const api = {} as typeof import('../src/tabs');
+  new Function('exports', 'require', js)(api, () => ({}));
+  const manager = api.TabManager;
+  const released: string[] = [];
+  manager.setSessionRelease(id => released.push(id));
+  const first = manager.addPendingTab('ssh', 'build');
+  const second = manager.addPendingTab('ssh', 'staging');
+  const previous = first.sessionId;
+  first.sessionId = 'new-session';
+  manager.updateStatus(first.id, previous, 'disconnected');
+  manager.updateTitle(first.id, second.sessionId, 'wrong host');
+  assert.equal(first.status, 'connecting');
+  assert.equal(first.title, 'build');
+  manager.updateStatus(first.id, first.sessionId, 'connected');
+  assert.equal(first.status, 'connected');
+  assert.equal(manager.getActiveSessionId(), second.sessionId);
+  await manager.closeTab(first.id);
+  await manager.closeTab(first.id);
+  assert.deepEqual(released, ['new-session']);
+  assert.equal(manager.getActiveSessionId(), second.sessionId);
+  assert.equal(manager.locateSession(first.sessionId), null);
+  manager.removeTabWithoutDestroy(second.id);
+  assert.deepEqual(released, ['new-session']);
+  assert.equal(manager.getActiveSessionId(), null);
+});

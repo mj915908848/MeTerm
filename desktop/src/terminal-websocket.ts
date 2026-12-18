@@ -15,7 +15,6 @@ import {
   MsgMasterRequestNotify,
   MsgOscEvent,
 } from './protocol';
-import { filterPostResizeNewlines } from './terminal-resize';
 import { applyMirror, clearMirror, enterMirror, exitMirror, isMirrored } from './viewer-mirror';
 import { IpcTransport } from './terminal-transport';
 import { feedThumbnail } from './terminal-thumbnail-feed';
@@ -72,11 +71,7 @@ export function handleIncomingMessage(
   }
 
   if (type === MsgOutput) {
-    let outData: Uint8Array | null = payload;
-    if (mt._postResizeNewlineFilter > 0) {
-      outData = filterPostResizeNewlines(mt, outData);
-      if (!outData) return;
-    }
+    const outData = payload;
 
     const outListeners = callbacks.getOutputListeners(mt.id);
     if (outListeners && outListeners.size > 0) {

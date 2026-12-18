@@ -336,7 +336,7 @@ MeTerm/
 │   │   ├── file-*        #     SFTP 文件管理器与内置编辑器
 │   │   ├── session*      #     会话管理（Tauri IPC）
 │   │   ├── terminal-*    #     终端实例与 IPC 传输层
-│   │   ├── split-pane*   #     终端挂载和旧布局兼容
+│   │   ├── tabs.ts       #     标签与终端会话管理
 │   │   └── ...
 │   ├── tests/            #   前端单元与回归测试（.test.mts）
 │   └── src-tauri/        #   Rust 后端

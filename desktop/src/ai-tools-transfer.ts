@@ -499,10 +499,6 @@ export function createUploadFileTool(): ToolHandler {
             type: 'string',
             description: 'Destination path. Absolute path on the target SSH server, or a second local path when the target pane is a local shell.',
           },
-          pane: {
-            type: 'number',
-            description: 'Optional 1-based pane number to target a non-default pane (useful when multiple SSH sessions are open in the same tab).',
-          },
           overwrite: {
             type: 'boolean',
             description: 'Set to true to overwrite an existing remote file. When false (default), upload_file returns a CONFLICT error if the remote file already exists, so you can decide whether to overwrite or rename.',
@@ -604,10 +600,6 @@ export function createDownloadFileTool(): ToolHandler {
           local_path: {
             type: 'string',
             description: 'Destination path on the LOCAL host machine. Parent directories are created as needed.',
-          },
-          pane: {
-            type: 'number',
-            description: 'Optional 1-based pane number to target a non-default pane.',
           },
           overwrite: {
             type: 'boolean',

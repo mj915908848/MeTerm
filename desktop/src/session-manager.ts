@@ -3,7 +3,6 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { findLeafBySessionId } from './split-tree';
 import type { SSHConnectionConfig } from './ssh';
 import {
   port, authToken, sshConfigMap, sessionProgressMap,
@@ -47,7 +46,7 @@ export function createRemoteTerminal(
   const callbacks = sessionCallbacks(
     () => {
       const owner = TabManager.locateSession(id);
-      return owner && { tabId: owner.tab.id, focused: owner.paneId === owner.tab.focusedPaneId };
+      return owner && { tabId: owner.tab.id, focused: true };
     },
     (tabId, status) => TabManager.updateStatus(tabId, id, status),
     (tabId, title) => { TabManager.updateTitle(tabId, id, title); },
@@ -67,8 +66,7 @@ export function attachRemoteSession(
   tabId: string, expected: string, id: string, config: SSHConnectionConfig,
 ): boolean {
   const tab = TabManager.tabs.find(t => t.id === tabId);
-  const leaf = tab && findLeafBySessionId(tab.splitRoot, expected);
-  const installed = installSession(leaf, expected, id, () => {
+  const installed = installSession(tab, expected, id, () => {
     const history = expected.startsWith('pending-') ? null : TerminalRegistry.serializeBuffer(expected);
     const terminal = createRemoteTerminal(id, config);
     if (history) terminal.terminal.write(history);

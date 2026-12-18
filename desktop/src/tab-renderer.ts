@@ -17,7 +17,6 @@ import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { planTabWidths } from './tab-layout';
 import { syncTabMarqueeFor } from './tab-marquee';
-import { getAllLeaves } from './split-tree';
 import { StatusBar, escapeHtml } from './status-bar';
 import { icon } from './icons';
 import { t } from './i18n';
@@ -95,14 +94,8 @@ export function syncTabProgressLayers(): void {
   TabManager.tabs.forEach((tab, i) => {
     const node = tabNodes[i];
     if (!node) return;
-    const leaves = getAllLeaves(tab.splitRoot);
-    // Use the first leaf's progress for the tab indicator
-    let tabProgress: { state: number; percent: number } | null = null;
-    for (const leaf of leaves) {
-      const p = sessionProgressMap.get(leaf.sessionId);
-      if (p && p.state !== 0) { tabProgress = p; break; }
-    }
-    applyProgressLayer(node, tabProgress);
+    const progress = sessionProgressMap.get(tab.sessionId);
+    applyProgressLayer(node, progress?.state ? progress : null);
   });
 }
 
@@ -153,18 +146,16 @@ export function renderTabs(): void {
   const sshTabTitleMode = loadSettings().sshTabTitleMode;
   TabManager.tabs.forEach((tab) => {
     const node = document.createElement('button');
-    const tabLeaves = getAllLeaves(tab.splitRoot);
-    const hasPendingRequest = tabLeaves.some((l) => pendingMasterRequests.has(l.sessionId));
+    const hasPendingRequest = pendingMasterRequests.has(tab.sessionId);
     const isActive = tab.id === TabManager.activeTabId && !isHomeView && !isGalleryView;
     node.className = `title-tab${isActive ? ' active' : ''}${hasPendingRequest && !isActive ? ' tab-breathing' : ''}`;
     node.type = 'button';
-    const focusedSessionId = (tabLeaves.find(leaf => leaf.id === tab.focusedPaneId) ?? tabLeaves[0])?.sessionId;
+    const focusedSessionId = tab.sessionId;
     const focusedConfig = focusedSessionId ? sshConfigMap.get(focusedSessionId) : undefined;
     const displayTitle = resolveSshTabTitle(tab.title, focusedConfig, sshTabTitleMode);
-    const isSSH = tabLeaves.some((l) => sshConfigMap.has(l.sessionId));
+    const isSSH = sshConfigMap.has(tab.sessionId);
     const symbol = tab.status === 'disconnected' ? 'circleAlert'
       : tab.status === 'connecting' ? 'loaderCircle'
-      : tab.splitRoot.type === 'branch' ? (tab.splitRoot.direction === 'horizontal' ? 'columns' : 'rows')
       : isSSH ? 'ssh' : 'terminal';
     const sessionIcon = icon(symbol, 14, 'tab-session-icon');
     node.dataset.status = tab.status;
@@ -225,13 +216,8 @@ export function renderTabs(): void {
     node.appendChild(close);
 
     // OSC 9;4 progress layer for this tab
-    const tabLeavesList = getAllLeaves(tab.splitRoot);
-    let tabProgress: { state: number; percent: number } | null = null;
-    for (const leaf of tabLeavesList) {
-      const p = sessionProgressMap.get(leaf.sessionId);
-      if (p && p.state !== 0) { tabProgress = p; break; }
-    }
-    applyProgressLayer(node, tabProgress);
+    const progress = sessionProgressMap.get(tab.sessionId);
+    applyProgressLayer(node, progress?.state ? progress : null);
 
     scrollContainer.appendChild(node);
     initTabDrag(node, tab.id);

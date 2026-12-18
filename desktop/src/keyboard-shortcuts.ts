@@ -7,7 +7,6 @@
 import { resolveShortcut } from './shortcuts';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { countLeaves } from './split-tree';
 import { StatusBar } from './status-bar';
 import { activateTab, showHomeView, openSettings, connectionLabelFor } from './view-manager';
 import { createNewSession, duplicateSession } from './session-actions';
@@ -153,26 +152,16 @@ export function setupKeyboardShortcuts(): void {
       event.stopImmediatePropagation();
       const activeTab = TabManager.getActiveTab();
       if (activeTab) {
-        const leafCount = countLeaves(activeTab.splitRoot);
-        if (leafCount > 1) {
-          // Multi-pane: close focused pane only
-          await TabManager.closePane(activeTab.id, activeTab.focusedPaneId);
-          if (TabManager.activeTabId) {
-            await activateTab(TabManager.activeTabId);
+        await TabManager.closeTab(activeTab.id);
+        if (TabManager.activeTabId) {
+          await activateTab(TabManager.activeTabId);
+          const newActiveTab = TabManager.tabs.find(t => t.id === TabManager.activeTabId);
+          if (newActiveTab) {
+            const activeSessionId = TabManager.getActiveSessionId();
+            StatusBar.setConnection(newActiveTab.status, connectionLabelFor(activeSessionId));
           }
         } else {
-          // Single pane: close the tab
-          await TabManager.closeTab(activeTab.id);
-          if (TabManager.activeTabId) {
-            await activateTab(TabManager.activeTabId);
-            const newActiveTab = TabManager.tabs.find(t => t.id === TabManager.activeTabId);
-            if (newActiveTab) {
-              const activeSessionId = TabManager.getActiveSessionId();
-              StatusBar.setConnection(newActiveTab.status, connectionLabelFor(activeSessionId));
-            }
-          } else {
-            showHomeView();
-          }
+          showHomeView();
         }
         renderTabs();
       }

@@ -11,9 +11,8 @@
 
 import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { findLeafById } from './split-tree';
 import { StatusBar } from './status-bar';
-import { t, getLanguage } from './i18n';
+import { t } from './i18n';
 import { icon } from './icons';
 import { sessionMenu } from './session-menu';
 import { buildFieldMenu, isFieldInputType } from './editable-menu-model';
@@ -84,32 +83,13 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
   const totalTabs = TabManager.tabs.length;
 
   const { addItem, addDivider, open } = sessionMenu(menu);
-  const session = findLeafById(tab.splitRoot, tab.focusedPaneId)?.sessionId;
+  const session = tab.sessionId;
   const active = tab === TabManager.getActiveTab();
   addItem(session && !sshConfigMap.has(session) ? t('contextMenuNewTerminal') : t('tabMenuCloneTab'), () => {
     if (session) void duplicateSession(session);
   }, !session || session.startsWith('pending-'), 'panelsTopLeft', active ? 'duplicate' : undefined);
   addItem(t('tabMenuCopyTitle'), () => { void clipboardWriteText(tab.title); }, false, 'copy');
 
-  const zh = getLanguage() === 'zh';
-  if (tab.splitRoot.type === 'branch') {
-    addItem(zh ? '移出当前分屏为独立标签' : 'Move pane to new tab', () => {
-      const id = TabManager.extractPaneToNewTab(tab.id, tab.focusedPaneId);
-      if (id) void activateTab(id);
-    }, false, 'arrowUpRight');
-  } else if (totalTabs > 1 && tab.status === 'connected') {
-    const other = TabManager.tabs[tabIndex + 1] ?? TabManager.tabs[tabIndex - 1];
-    if (other?.splitRoot.type === 'leaf' && other.status === 'connected') {
-      const right = tabIndex + 1 < totalTabs;
-      const adjacent = zh ? (right ? '与右侧标签' : '与左侧标签') : (right ? ' with next tab' : ' with previous tab');
-      const join = (direction: 'horizontal' | 'vertical') => {
-        const first = right ? tab : other;
-        if (TabManager.joinTabs(first, right ? other : tab, direction)) void activateTab(first.id);
-      };
-      addItem(zh ? adjacent + '左右分屏' : 'Split side by side' + adjacent, () => join('horizontal'), false, 'columns');
-      addItem(zh ? adjacent + '上下分屏' : 'Stack' + adjacent, () => join('vertical'), false, 'rows');
-    }
-  }
   addDivider();
 
   const closeTab = async (tabId: string) => {
@@ -130,7 +110,7 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
       }
       renderTabs();
     });
-  }, false, 'x', active && tab.splitRoot.type === 'leaf' ? 'close' : undefined);
+  }, false, 'x', active ? 'close' : undefined);
 
   if (totalTabs === 1) { open(); return; }
   addItem(t('tabMenuCloseOthers'), () => {
@@ -523,11 +503,10 @@ export function showCustomContextMenu(event: MouseEvent): void {
   addItem(t('contextMenuSettings'), () => { openSettings(); }, false, 'settings');
   addDivider();
   const owner = TabManager.getActiveTab();
-  const split = owner?.splitRoot.type === 'branch';
-  const closeLabel = split ? (getLanguage() === 'zh' ? '关闭当前分屏' : 'Close current pane') : t('contextMenuCloseSession');
+  const closeLabel = t('contextMenuCloseSession');
   addItem(closeLabel, () => {
     if (!owner || owner !== TabManager.getActiveTab() || focusedSession !== TabManager.getActiveSessionId()) return;
-    const close = split ? TabManager.closePane(owner.id, owner.focusedPaneId) : TabManager.closeTab(owner.id);
+    const close = TabManager.closeTab(owner.id);
     void close.then(() => {
       if (TabManager.activeTabId) void activateTab(TabManager.activeTabId);
       else showHomeView();

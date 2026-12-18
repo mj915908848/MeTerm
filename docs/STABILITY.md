@@ -10,8 +10,8 @@
 | 已连接的终端失去后端会话 | 1fb805a 模拟后端返回 `session not found`，旧连接只检查一次，随后显示断开。队列中的后续输入和文件控制请求停止发送 | 在一次性会话上结束后端，确认可手动登录且旧输入不会重放 |
 | 离线与唤醒 | 定时器模拟覆盖网络抖动、用户取消、窗口隐藏、恢复和重试上限 | 在隔离设备上断网、恢复、休眠、唤醒，确认只在用户选择后重试 SSH，健康会话不重复登录 |
 | 加号和密码重试 | 9ed37df、a9eaaae 有自动测试。Chrome 验证菜单三项、Esc 返回焦点、Enter 只新建一个会话 | 真机检查保存失败、取消和错误密码后原凭据仍可用 |
-| 文件、AI、备忘切换 | 1fb805a 使用 Playwright 和模拟 Tauri，浅色 1120、深色 1150 像素窗口共切换 128 次。512 个采样点有文字像素，画布与显示宽度相同，每次至多一次列数变化 | macOS 原生窗口逐帧检查 30 轮，覆盖面板同宽、异宽、搜索入口和分屏。确认无空白、拉伸和列数回跳 |
-| 分屏与拖放 | 自动测试覆盖分屏归属、标签关闭、迟到的连接和重复回调 | 双窗口合并、交换、抽出分屏后重连，确认焦点、标题、终端尺寸及文件面板归属正确 |
+| 文件、AI、备忘切换 | 1fb805a 使用 Playwright 和模拟 Tauri，浅色 1120、深色 1150 像素窗口共切换 128 次。512 个采样点有文字像素，画布与显示宽度相同，每次至多一次列数变化 | macOS 原生窗口逐帧检查 30 轮，覆盖面板同宽、异宽、搜索入口和标签切换。确认无空白、拉伸和列数回跳 |
+| 标签与拖放 | 自动测试覆盖会话归属、标签关闭、迟到的连接和重复回调 | 标签排序、拖出新窗口、跨窗口移动后重连，确认焦点、标题、终端尺寸及文件面板归属正确 |
 
 恢复终端与本地后端的通信不会自动创建新的 SSH 登录。两条路径必须分别验收。测试使用一次性连接，不中断日常会话，记录中不保存主机、账号或密钥。
 
@@ -52,11 +52,12 @@
 在 desktop 目录中运行下列命令。1fb805a 共 43 项通过。该提交的生产代码通过 TypeScript 和 Vite 构建，前端全量测试通过 933 项，随后新增的一项断线测试已包含在 43 项专项测试中。
 
 ```sh
-node --experimental-strip-types --test tests/ipc-*.test.mts tests/terminal-wake.test.mts tests/session-lifecycle.test.mts tests/ssh-online-retry.test.mts tests/tab-split.test.mts tests/tab-layout.test.mts tests/file-sidebar-toggle.test.mts tests/terminal-tools.test.mts
+node --experimental-strip-types --test tests/ipc-*.test.mts tests/terminal-wake.test.mts tests/session-lifecycle.test.mts tests/ssh-online-retry.test.mts tests/tab-session.test.mts tests/tab-layout.test.mts tests/file-sidebar-toggle.test.mts tests/terminal-tools.test.mts
 ```
 
 ## 第二阶段 · 拆分模块依赖
 
+- 当前版本已移除分屏。每个标签只绑定一个会话，以下记录保留历史验证结果。
 - [x] 8db4ddb 将分屏树操作移到无运行时依赖的 `split-tree.ts`。仅主视图、会话操作和 SSH 处理仍直接使用分屏渲染器。测试覆盖嵌套移动、失效目标、交换会话、调整比例与关闭分屏。
 - [x] 9f05a8e 将编辑器窗口创建移到 `file-editor-window.ts`，移除文件侧栏通过编辑器桥接模块回到主视图的循环引用。测试模拟 Tauri，覆盖窗口复用、恢复尺寸和损坏配置回退。
 - [x] 60bf22b 将 shell 类型检测结果移到 `terminal-shell-type.ts`。终端与 AI 工具共用会话级状态。测试覆盖两个分屏分别上报 zsh 和 fish、关闭、移出窗口和会话 ID 复用。未知时命令执行仍默认使用 bash，环境描述不把默认值当作检测结果。
@@ -65,7 +66,7 @@ node --experimental-strip-types --test tests/ipc-*.test.mts tests/terminal-wake.
 
 以 d452de9 为基线，从 `terminal.ts` 沿 TypeScript 转译后的本地静态导入和再导出逐层检查。此前有 8 个可达模块直接引用终端，拆分后为 0。此检查不覆盖动态导入或其他模块间的循环。
 
-本阶段前端全量测试 948 项通过，TypeScript 和 Vite 构建通过。未重新打包和启动桌面版。原生验收时应验证从两个不同会话打开文件、复用编辑器、切回分屏后焦点与会话归属正确。
+本阶段前端全量测试 948 项通过，TypeScript 和 Vite 构建通过。未重新打包和启动桌面版。原生验收时应验证从两个不同会话打开文件、复用编辑器、切回标签后焦点与会话归属正确。
 
 ### P1 · 终端会话生命周期
 
@@ -75,7 +76,7 @@ node --experimental-strip-types --test tests/ipc-*.test.mts tests/terminal-wake.
 
 在 macOS 使用 Node 运行前端测试，959 项通过。TypeScript 和 Vite 生产构建通过。检查从 `terminal.ts` 出发的 64 个本地 TypeScript 模块，转译后的静态导入和再导出没有回到该入口。动态导入未纳入检查。
 
-原生窗口验收仍待执行。将包含本地和 SSH 分屏的标签拖到另一窗口，确认输入、补全、文件路径点击和 SFTP 仍指向对应会话。再连续唤醒、关掉旧标签并新建终端，确认没有重复连接、意外抢焦点或鼠标模式残留。
+原生窗口验收仍待执行。将本地和 SSH 标签分别拖到另一窗口，确认输入、补全、文件路径点击和 SFTP 仍指向对应会话。再连续唤醒、关掉旧标签并新建终端，确认没有重复连接、意外抢焦点或鼠标模式残留。
 
 ## 后续阶段
 

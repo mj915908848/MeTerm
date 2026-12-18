@@ -347,7 +347,6 @@ class TerminalRegistryClass {
       if (data === _dedupData && now - _dedupTime < 10) return;
       _dedupData = data;
       _dedupTime = now;
-      mt._hasUserInput = true;
       mt.shellState.lastUserInputAt = Date.now();
       mt.shellState.promptOpen = false;
       const encoded = encodeMessage(MsgInput, new TextEncoder().encode(data));
@@ -433,22 +432,6 @@ class TerminalRegistryClass {
       if (this.terminals.get(sessionId) !== mt || !mt.container.classList.contains('active')) return;
       this.scheduleResize(mt);
       mt.terminal.focus();
-    });
-  }
-
-  /**
-   * Mount terminal into a split-pane element instead of the terminal panel.
-   */
-  mountToPane(sessionId: string, paneEl: HTMLElement): void {
-    const mt = this.terminals.get(sessionId);
-    if (!mt) return;
-    if (mt.container.parentElement !== paneEl) {
-      paneEl.appendChild(mt.container);
-    }
-    this.showTerminal(mt);
-    requestAnimationFrame(() => {
-      if (this.terminals.get(sessionId) !== mt || !mt.container.classList.contains('active')) return;
-      this.scheduleResize(mt);
     });
   }
 
@@ -930,7 +913,6 @@ class TerminalRegistryClass {
     disconnectTerminal(mt);
     if (mt.resizeDebounce !== null) clearTimeout(mt.resizeDebounce);
     mt.settleTimers.forEach(timer => clearTimeout(timer));
-    if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
     this.inputListeners.delete(sessionId);
     this.outputListeners.delete(sessionId);
     this.shellStateListeners.delete(sessionId);

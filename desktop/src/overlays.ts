@@ -12,7 +12,6 @@ import { DrawerManager } from './drawer';
 import { onTerminalSessionDisposed } from './terminal-session-lifecycle';
 import { watchOnlineRetry } from './ssh-online-retry';
 import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
-import { getAllLeaves } from './split-tree';
 import type { SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
 import { notifyUser } from './notify';
@@ -236,10 +235,7 @@ export function showKickedOverlay(sessionId: string, msg?: string): void {
   closeBtn.type = 'button';
   closeBtn.textContent = t('closeTab');
   closeBtn.onclick = async () => {
-    const tab = TabManager.tabs.find((tb) => {
-      const leaves = getAllLeaves(tb.splitRoot);
-      return leaves.some((l) => l.sessionId === sessionId);
-    });
+    const tab = TabManager.findTabBySessionId(sessionId);
     if (!tab) return;
     await TabManager.closeTab(tab.id);
     if (TabManager.activeTabId) {
@@ -347,12 +343,9 @@ export function syncMasterApprovalForActiveTab(): void {
   const activeTab = TabManager.getActiveTab();
   if (!activeTab) { hideMasterApprovalOverlay(); return; }
 
-  const leaves = getAllLeaves(activeTab.splitRoot);
-  const pendingLeaf = leaves.find((l) => pendingMasterRequests.has(l.sessionId));
-
-  if (pendingLeaf) {
-    if (masterApprovalSessionId !== pendingLeaf.sessionId) {
-      showMasterApprovalOverlay(pendingLeaf.sessionId);
+  if (pendingMasterRequests.has(activeTab.sessionId)) {
+    if (masterApprovalSessionId !== activeTab.sessionId) {
+      showMasterApprovalOverlay(activeTab.sessionId);
     }
   } else {
     hideMasterApprovalOverlay();
@@ -469,13 +462,10 @@ export function syncReclaimOverlayForActiveTab(): void {
   const activeTab = TabManager.getActiveTab();
   if (!activeTab) { hideReclaimButton(); return; }
 
-  const leaves = getAllLeaves(activeTab.splitRoot);
-  const reclaimLeaf = leaves.find((l) => reclaimSessionIds.has(l.sessionId));
-
-  if (reclaimLeaf) {
+  if (reclaimSessionIds.has(activeTab.sessionId)) {
     // Active tab has a session being remotely controlled — show reclaim overlay
-    if (reclaimOverlayEl?.dataset.sessionId !== reclaimLeaf.sessionId) {
-      showReclaimButton(reclaimLeaf.sessionId);
+    if (reclaimOverlayEl?.dataset.sessionId !== activeTab.sessionId) {
+      showReclaimButton(activeTab.sessionId);
     }
   } else {
     hideReclaimButton();

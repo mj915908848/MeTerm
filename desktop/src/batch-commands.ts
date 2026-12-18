@@ -39,8 +39,8 @@ export function openBatchCommands(items: ConnectionItem[]): void {
   header.append(heading, close);
   const hint = document.createElement('p');
   hint.textContent = L(
-    '使用每台主机最近访问的 SSH 窗格。仅向 Shell Hook 就绪且没有待输入内容的窗格发送单行命令。请勿输入密码或交互式命令。',
-    'Uses the most recent SSH pane per host. Only idle prompts with a shell hook receive the command. Avoid secrets and interactive commands.');
+    '使用每台主机最近访问的 SSH 会话。仅向 Shell Hook 就绪且没有待输入内容的会话发送单行命令。请勿输入密码或交互式命令。',
+    'Uses the most recent SSH session per host. Only idle prompts with a shell hook receive the command. Avoid secrets and interactive commands.');
   const input = document.createElement('textarea');
   input.rows = 2;
   input.spellcheck = false;
@@ -79,7 +79,7 @@ export function openBatchCommands(items: ConnectionItem[]): void {
     };
     const reason = duplicate ? L('重复目标', 'Duplicate target') : !mt ? L('未连接', 'Disconnected')
       : !mt.shellState.hookInjected ? L('需要 Shell Hook', 'Shell hook required')
-      : L('窗格忙或已变化', 'Pane busy or changed');
+      : L('会话忙或已变化', 'Session busy or changed');
     const row: BatchRow = {
       state: ready() ? 'ready' : 'blocked', ready,
       execute: (cmd, check) => executeAgentCommand(id, cmd, getShellType(id), 30, closed.signal, () => {
@@ -125,7 +125,7 @@ export function openBatchCommands(items: ConnectionItem[]): void {
     if (busy) return;
     const targets = rows.filter(entry => entry.canRetry()).map(entry => entry.row);
     if (!targets.length) {
-      summary.textContent = L('失败主机的窗格已变化或忙碌，未发送命令。',
+      summary.textContent = L('失败主机的会话已变化或忙碌，未发送命令。',
         'Failed hosts are busy or have changed. No command sent.');
       return;
     }

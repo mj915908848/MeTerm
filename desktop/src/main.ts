@@ -16,7 +16,7 @@ import './styles/quick-switcher.css';
 import './styles/home-connection-manager.css';
 import './styles/file-sidebar.css';
 import './styles/ai-bar.css';
-import './styles/split-pane.css';
+import './styles/terminal-controls.css';
 import './styles/ai-chat.css';
 import './styles/ai-settings.css';
 import './styles/ai-todo-board.css';

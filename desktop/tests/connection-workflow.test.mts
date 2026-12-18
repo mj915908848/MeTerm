@@ -78,48 +78,49 @@ test('web lookup requires a click for the exact query even when no local matches
   assert.deepEqual(requests, ['public query']);
 });
 
-test('most recently visited live pane wins, ended sessions are excluded', () => {
+test('most recently visited live tab wins, ended sessions are excluded', () => {
   let active = 'a', remember: any, lookup: any, attempt: any;
-  const tab = { id: 't', paneNumbers: new Map([['pa', 1], ['pb', 2]]), focusedPaneId: 'pa' };
+  const tab = { id: 't', sessionId: 'a' };
+  const all = [tab, { id: 'second', sessionId: 'b' }, { id: 'ended', sessionId: 'gone' }];
   const terminals = new Map(['a', 'b', 'gone'].map(id => [id, { transport: { connected: true }, ended: id === 'gone' }]));
   const tabs = {
-    tabs: [tab], getActiveSessionId: () => active, subscribe(cb: any) { remember = cb; },
-    locateSession: (id: string) => ({ tab, paneId: 'p' + id }), activate() {},
+    tabs: all, getActiveSessionId: () => active, subscribe(cb: any) { remember = cb; },
+    locateSession: (id: string) => ({ tab: all.find(t => t.sessionId === id) }), activate(id: string) { active = id; },
   };
   const mod = load('connection-navigation', {
     './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' },
       sshConfigMap: new Map([...terminals.keys()].map(k => [k, config])) },
     './home-dashboard-left': { setSessionLookup(a: any, b: any) { lookup = a; attempt = b; } },
     './tabs': { TabManager: tabs }, './terminal': { TerminalRegistry: { get: (id: string) => terminals.get(id) } },
-    './split-tree': { getAllLeaves: () => ['a', 'b', 'gone'].map(sessionId => ({ sessionId })) }, './connection-identity': identity, './ssh-failure': failure,
+    './connection-identity': identity, './ssh-failure': failure,
     './view-manager': { activateTab() {} }, './tab-renderer': { renderTabs() {} },
   }, { addEventListener() {} });
   mod.installConnectionNavigation();
   remember(); active = 'b'; remember();
   const live = mod.liveDashboardPanes();
-  assert.deepEqual(live.map((p: any) => p.label), ['Tab 1 · Pane 1', 'Tab 1 · Pane 2']);
+  assert.deepEqual(live.map((p: any) => p.label), ['Tab 1', 'Tab 2']);
   const sessions = lookup(config);
   assert.deepEqual(sessions.map((s: any) => s.id), ['b', 'a']);
   sessions[0].focus();
-  assert.equal(tab.focusedPaneId, 'pb');
+  assert.equal(active, 'second');
   terminals.get('a')!.ended = true;
   sessions[1].focus();
   live[0].focus();
   assert.equal(mod.liveDashboardPanes().length, 1);
-  assert.equal(tab.focusedPaneId, 'pb');
+  assert.equal(active, 'second');
   failure.connecting.set(tab as any, config);
   assert.equal(attempt(config).status, 'connecting');
 });
 
 test('a failed background tab survives and retry reuses its tab without retaining secrets', async () => {
-  const tab = { id: 't', splitRoot: { type: 'leaf', sessionId: 'pending-t' }, status: 'connecting' };
+  const tab = { id: 't', sessionId: 'pending-t', status: 'connecting' };
   let visible = false, created = 0, attachments = 0, activated = 0;
   const hide = { hideAll() {} };
   const mod = load('ssh-handler', {
     './tabs': { TabManager: { tabs: [tab], addPendingTab() { created++; return tab; }, notify() {} } },
     './session-manager': { isVisibleTab: () => visible, attachRemoteSession() { attachments++; return true; } },
     './terminal': { TerminalRegistry: hide }, './drawer': { DrawerManager: hide }, './ai-capsule': { AICapsuleManager: hide },
-    './split-pane': { SplitPaneManager: { destroy() {} } }, './status-bar': { StatusBar: { setConnection() {} } },
+    './status-bar': { StatusBar: { setConnection() {} } },
     './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' } },
     './ssh-failure': failure, './ai-diagnosis': diagnosis, './themes': { loadSettings: () => ({}) },
     './view-manager': { activateTab() { activated++; }, setViewMode() {}, hideHomeView() {}, hideGalleryView() {} },
@@ -209,12 +210,12 @@ test('password retries persist only the authenticated attempt and never prompt f
   let error = 'Error: ssh_auth_failed';
   const mod = load('ssh-handler', {
     './tabs': { TabManager: { tabs, addPendingTab() {
-      const tab = { id: 't', splitRoot: { type: 'leaf', sessionId: 'pending-t' } };
+      const tab = { id: 't', sessionId: 'pending-t' };
       tabs.push(tab); return tab;
     }, closeTab() { tabs.pop(); }, notify() {} } },
     './session-manager': { isVisibleTab: () => true, attachRemoteSession() { events.push('attached'); return true; } },
     './terminal': { TerminalRegistry: hide }, './drawer': { DrawerManager: hide }, './ai-capsule': { AICapsuleManager: hide },
-    './split-pane': { SplitPaneManager: { destroy() {} } }, './status-bar': { StatusBar: { setConnection() {} } },
+    './status-bar': { StatusBar: { setConnection() {} } },
     './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' } },
     './ssh-failure': failure, './ai-diagnosis': diagnosis, './themes': { loadSettings: () => ({}) },
     './view-manager': { activateTab() {}, setViewMode() {}, hideHomeView() {}, hideGalleryView() {} },

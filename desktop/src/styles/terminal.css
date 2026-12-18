@@ -260,7 +260,6 @@
 
 /* Windows-specific terminal layout/alpha tuning */
 html.platform-windows .terminal-container,
-html.platform-windows .split-root,
 html.platform-windows .terminal-bg-image {
   inset: 0;
   border-radius: 0;
@@ -304,10 +303,6 @@ html.platform-windows .terminal-container .xterm-helper-textarea {
   background: transparent !important;
 }
 
-html.platform-windows .split-pane .xterm-screen {
-  min-width: 100% !important;
-}
-
 /* hide native scrollbar completely — replaced by custom overlay (all platforms) */
 html.platform-windows .terminal-container .xterm-viewport,
 html.platform-macos   .terminal-container .xterm-viewport {
@@ -325,10 +320,6 @@ html.platform-macos .terminal-container .xterm-screen,
 html.platform-macos .terminal-container .xterm-rows,
 html.platform-macos .terminal-container .xterm-helper-textarea {
   width: 100% !important;
-  min-width: 100% !important;
-}
-
-html.platform-macos .split-pane .xterm-screen {
   min-width: 100% !important;
 }
 

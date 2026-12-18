@@ -12,7 +12,6 @@ import { enterMirror, exitMirror } from './viewer-mirror';
 import { ServerInfoPanel } from './server-info-panel';
 import { DrawerManager } from './drawer';
 import { SidebarManager } from './file-sidebar';
-import { getAllLeaves } from './split-tree';
 import { AICapsuleManager } from './ai-capsule';
 import { loadSettings } from './themes';
 import { hydrateSettingsSecretPresenceFromStorage } from './settings-secrets';
@@ -37,7 +36,7 @@ import {
   activateTab,
   showHomeView, hideHomeView, showGalleryView, hideGalleryView,
   openSettings,
-  syncPaneStatusBar, syncConnectionStatusBar, connectionLabelFor,
+  syncConnectionStatusBar, connectionLabelFor,
 } from './view-manager';
 import {
   createNewSession,
@@ -175,7 +174,6 @@ export function setupDomEventListeners(): void {
   // TabManager subscription
   TabManager.subscribe(() => {
     StatusBar.setSessionCount(TabManager.tabs.length);
-    syncPaneStatusBar();
     syncConnectionStatusBar();
     renderTabs();
     renderToolbarActions();
@@ -186,84 +184,6 @@ export function setupDomEventListeners(): void {
       updateGalleryView();
     }
   });
-
-  // Split pane focus change: update drawer/AI to follow focused pane
-  document.addEventListener('split-pane-focus-changed', ((e: CustomEvent<{ paneId: string; sessionId: string }>) => {
-    const { paneId, sessionId } = e.detail;
-    const activeTab = TabManager.getActiveTab();
-    if (!activeTab) return;
-
-    activeTab.focusedPaneId = paneId;
-
-    // Update tab title/status from newly focused session
-    const mt = TerminalRegistry.get(sessionId);
-    if (mt) {
-      activeTab.title = mt.shellTitle || mt.title;
-      activeTab.status = mt.ended ? 'ended' : (mt.ws || mt.transport?.connected) ? 'connected' : 'disconnected';
-    }
-
-    // Switch drawer/AI bar to focused session (side panel stays put within same tab)
-    DrawerManager.hideAll();
-    if (DrawerManager.has(sessionId)) {
-      DrawerManager.mountTo(sessionId, terminalPanelEl);
-      DrawerManager.show(sessionId);
-    }
-    // File sidebar (per-session FileManager) follows the focused pane too,
-    // mirroring the drawer above — but only when the tab's sidebar is open, and
-    // keep a single open carrier per tab so connection-sidebar mutual-exclusivity
-    // (which closes the focused session's sidebar) stays correct. Clicking a pane
-    // does NOT re-run activateTab, so without this the sidebar shows the previous
-    // pane's stale files and the open flag drifts off the focused session.
-    if (loadSettings().fileManagerMode === 'sidebar') {
-      const sbLeaves = getAllLeaves(activeTab.splitRoot);
-      if (sbLeaves.some((l) => SidebarManager.isOpen(l.sessionId))) {
-        SidebarManager.hideAll();
-        const mainContent = document.getElementById('main-content');
-        if (mainContent) {
-          if (!SidebarManager.has(sessionId)) SidebarManager.create(sessionId);
-          SidebarManager.mountTo(sessionId, mainContent);
-          for (const l of sbLeaves) {
-            if (l.sessionId !== sessionId) SidebarManager.markOpen(l.sessionId, false);
-          }
-          SidebarManager.show(sessionId);
-        }
-      }
-    }
-    // Only switch AI Bar, keep side panel as-is (shared within tab)
-    AICapsuleManager.switchBarOnly(sessionId, terminalPanelEl);
-    if (supportsConnectionWorkflow && ServerInfoPanel.isOpen()) ServerInfoPanel.syncToActiveSession();
-    TerminalRegistry.focusTerminal(sessionId);
-
-    // Phase 2: refresh the status-bar pane capsule for the
-    // newly-focused pane. (Its total is unchanged, but the number
-    // moves.)
-    syncPaneStatusBar();
-
-    TabManager.notify();
-  }) as EventListener);
-
-  // Split ratio change: persist to tab data
-  document.addEventListener('split-ratio-changed', ((e: CustomEvent<{ branchId: string; ratio: number }>) => {
-    const activeTab = TabManager.getActiveTab();
-    if (!activeTab) return;
-    TabManager.updateSplitRatio(activeTab.id, e.detail.branchId, e.detail.ratio);
-  }) as EventListener);
-
-  // Drag-to-rearrange: drop on the CENTER → swap (replace); drop near an EDGE →
-  // insert the pane on that side. Then re-render + re-mount.
-  document.addEventListener('pane-move-request', ((e: CustomEvent<{ sourcePaneId: string; targetPaneId: string; edge: 'center' | 'left' | 'right' | 'top' | 'bottom' }>) => {
-    const activeTab = TabManager.getActiveTab();
-    if (!activeTab) return;
-    const { sourcePaneId, targetPaneId, edge } = e.detail;
-    if (edge === 'center') {
-      TabManager.swapPanes(activeTab.id, sourcePaneId, targetPaneId);
-    } else {
-      const direction = (edge === 'left' || edge === 'right') ? 'horizontal' : 'vertical';
-      const before = edge === 'left' || edge === 'top';
-      TabManager.movePane(activeTab.id, sourcePaneId, targetPaneId, direction, before);
-    }
-    void activateTab(activeTab.id).then(() => renderTabs());
-  }) as EventListener);
 
   // Window aspect ratio helper
   function updateWindowAspectRatio(): void {
@@ -406,12 +326,10 @@ export function setupDomEventListeners(): void {
   }) as EventListener);
 
   // 会话被远端(手机)显式删除:自动关闭对应标签。
-  // 分屏 tab(多面板)不整个关——只让该面板显示已结束,避免误伤其他面板。
   document.addEventListener('session-deleted', ((e: CustomEvent<{ sessionId: string }>) => {
     const { sessionId } = e.detail;
-    const tab = TabManager.tabs.find((t) =>
-      getAllLeaves(t.splitRoot).some((l) => l.sessionId === sessionId));
-    if (tab && getAllLeaves(tab.splitRoot).length === 1) {
+    const tab = TabManager.findTabBySessionId(sessionId);
+    if (tab) {
       void TabManager.closeTab(tab.id);
     }
   }) as EventListener);

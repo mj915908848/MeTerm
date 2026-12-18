@@ -611,20 +611,16 @@ export class ToolAgent {
       microCompact(this.messages, 800, 2, 8000, supportsAgentContext);
       let prepared = reads?.prepare(this.messages);
 
-      // Refresh terminal context each iteration (captures latest
-      // output + current pane topology). Pane closure notices are
-      // consumed (flushed) here so each notice surfaces EXACTLY ONCE
-      // — the next iteration will see an empty list for them.
+      // Recheck the session before reading the next terminal snapshot.
       if (stopIfTargetChanged()) return;
       const meta = runMeta;
-      const closureNotices = diagnosis || profile === 'explain' ? [] : meta.consumeClosureNotices();
       const hasTools = useTools && toolSpecs.length > 0;
       // Count this request's prompt, including the first turn. Rebuild it
-      // after compaction with refreshed reads but consume pane notices once.
+      // after compaction with refreshed reads.
       const preparePrompt = () => {
         const ctx = gatherContext(sessionId, contextLines, {
           targetPaneNumber: meta.targetPaneNumber,
-          closureNotices, diagnosis: diagnosis || profile === 'explain', reads: prepared?.latest,
+          diagnosis: diagnosis || profile === 'explain', reads: prepared?.latest,
         });
         const systemPrompt = buildSystemPrompt(ctx, hasTools, {
           diagnosis, profile,

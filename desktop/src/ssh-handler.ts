@@ -11,7 +11,6 @@ import { redactEvidence } from './ai-diagnosis';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { SplitPaneManager } from './split-pane';
 import { StatusBar } from './status-bar';
 import { t } from './i18n';
 import {
@@ -63,7 +62,6 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
     hideHomeView();
     hideGalleryView();
     ServerInfoPanel.syncToActiveSession();
-    SplitPaneManager.destroy(terminalPanelEl);
     TerminalRegistry.hideAll();
     DrawerManager.hideAll();
     AICapsuleManager.hideAll();
@@ -123,8 +121,8 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
     }
 
     const failed = TabManager.tabs.find(t => t.id === sshTabId);
-    if (supportsConnectionWorkflow && failed?.splitRoot.type === 'leaf'
-      && failed.splitRoot.sessionId === 'pending-' + sshTabId && !config.multiplexSftp
+    if (supportsConnectionWorkflow && failed
+      && failed.sessionId === 'pending-' + sshTabId && !config.multiplexSftp
       && !/cancelled by user|canceled by user|用户取消/i.test(errStr)) {
       connecting.delete(failed);
       let details = errStr;

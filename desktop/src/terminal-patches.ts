@@ -149,8 +149,7 @@ export function patchOverlayScrollbar(terminal: Terminal, container: HTMLElement
   let inAlternate = terminal.buffer.active.type === 'alternate';
 
   // Gate the overlay scrollbar on xterm.js's real buffer state instead of
-  // the viewport's scrollHeight.  When rows shrink (e.g. entering split-pane
-  // layout) xterm.js pushes blank lines into scrollback, inflating
+  // the viewport's scrollHeight.  When rows shrink xterm.js pushes blank lines into scrollback, inflating
   // scrollHeight even though nothing real is scrollable.  Using
   // buffer.active.baseY === 0 as the "no scrollback" signal keeps the
   // scrollbar hidden until real content actually scrolls off-screen.

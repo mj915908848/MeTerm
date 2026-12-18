@@ -902,7 +902,7 @@ html.vibrancy-active .ai-side-model-dropdown {
 .ai-side-model-dropdown .ai-bar-model-option,
 .ai-side-model-dropdown .ai-bar-model-separator,
 .ai-side-model-dropdown .ai-bar-model-group-header {
-  /* These classes are already styled in ai-bar.css or split-pane.css */
+  /* These classes are already styled in ai-bar.css or terminal-controls.css */
 }
 
 /* Side panel buttons */

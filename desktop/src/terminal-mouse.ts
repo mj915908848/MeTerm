@@ -2,8 +2,6 @@
  * terminal-mouse.ts — Copy on select (Settings › Terminal › Behavior).
  *
  * xterm finishes a mouse selection on mouseup, so the selection is read then.
- * The pane under the mouse is focused on mousedown (split-pane.ts), which makes
- * it the active session by the time mouseup arrives.
  */
 
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';

@@ -172,18 +172,7 @@ class AICapsuleManagerClass {
       this.pendingAutoOpen.add(sid);
       if (this._lastShownSessionId === sid && this.capsules.has(sid)) this.show(sid);
     }) as EventListener);
-    // Subscribe to pane closures so the tab-scoped agent can
-    // surface a one-shot "Pane N was closed" notice on its next
-    // iteration. The event is dispatched from TabManager.closePane.
-    document.addEventListener('meterm-pane-closed', ((e: Event) => {
-      const detail = (e as CustomEvent<{ tabId: string; paneNumber: number }>).detail;
-      if (!detail) return;
-      this.tabStates.recordClosureNotice(detail.tabId, detail.paneNumber);
-    }) as EventListener);
-
-    // Expose tab-scoped agent metadata (locked target pane +
-    // pending closure notices) to the agent loop, which lives in
-    // ai-agent.ts and can't import UI code directly.
+    // Expose the owning session to the agent without importing UI code there.
     setSessionMetaProvider((sessionId) => {
       const tabId = resolveTabIdForSession(sessionId);
       const state = this.tabStates.get(tabId);
@@ -191,7 +180,6 @@ class AICapsuleManagerClass {
         return {
           targetPaneNumber: null,
           isTargetCurrent: () => false,
-          consumeClosureNotices: () => [],
         };
       }
       const number = state.activeRunTargetPaneNumber;
@@ -220,11 +208,6 @@ class AICapsuleManagerClass {
             approve: preview => confirm(t('aiRecallConfirm').replace('{host}', () => key) + '\n\n' + preview,
               { title: t('aiRecallTitle'), kind: 'warning' }),
           };
-        },
-        consumeClosureNotices: () => {
-          const notices = state.pendingClosureNotices.map((n) => n.paneNumber);
-          state.pendingClosureNotices = [];
-          return notices;
         },
       };
     });
@@ -424,7 +407,7 @@ class AICapsuleManagerClass {
     openSkills({
       health: true,
       diagnosis: () => snapshot,
-      label: conversationHostLabel(target.host) + (getLanguage() === 'zh' ? ' · 窗格 ' : ' · Pane ') + target.paneNumber,
+      label: conversationHostLabel(target.host),
       send: prompt => {
         const live = focusedRunTarget(instance);
         if (!valid() || this.capsules.get(sessionId) !== instance || !live || live.sessionId !== sessionId
@@ -951,81 +934,6 @@ class AICapsuleManagerClass {
     }
   }
 
-  /**
-   * Switch AI Bar to a different session within the same tab (split pane focus).
-   */
-  switchBarOnly(sessionId: string, container: HTMLElement): void {
-    if (!this.capsules.has(sessionId)) {
-      this.create(sessionId);
-    }
-    this.applyPendingAutoOpen(sessionId);
-
-    // Check if ANY session in this tab has side panel chat open
-    let sideActive = false;
-    this.capsules.forEach((inst) => {
-      if (inst.layoutMode === 'side' && inst.chatOpen) sideActive = true;
-    });
-
-    // Hide all AI bars
-    this.capsules.forEach((inst) => {
-      inst.element.style.display = 'none';
-    });
-
-    // Mount and show the target session's bar
-    const inst = this.capsules.get(sessionId)!;
-    if (inst.element.parentElement !== container) {
-      container.appendChild(inst.element);
-    }
-    if (this._barHidden) {
-      inst.element.style.display = 'none';
-      this._lastShownSessionId = sessionId;
-      this.ensureFloatingBtn();
-      if (this._floatingBtn) this._floatingBtn.style.display = 'flex';
-      return;
-    }
-    inst.element.style.display = '';
-    if (this._floatingBtn) this._floatingBtn.style.display = 'none';
-    this._lastShownSessionId = sessionId;
-
-    // If any session in the tab has side panel open, keep bar in side-active mode
-    inst.element.classList.toggle('ai-bar--side-active', sideActive);
-    this.syncBarPlaceholder(inst);
-    const label = inst.element.querySelector('.ai-bar-model-label') as HTMLSpanElement;
-    if (label) updateModelLabelFn(label);
-
-    // Bottom mode: chat panel is tab-scoped and shared across all
-    // panes of the tab. After swapping which AI Bar is visible, the
-    // chat panel must be re-anchored to sit immediately above the
-    // new (visible) AI Bar — otherwise it floats above the now-
-    // hidden previous pane's bar and the layout looks broken.
-    if (inst.chatPanel && inst.layoutMode === 'bottom' && inst.chatOpen) {
-      const parent = inst.element.parentElement;
-      if (parent) {
-        parent.insertBefore(inst.chatPanel, inst.element);
-        inst.chatPanel.style.display = '';
-      }
-    }
-
-    // Restore the tab's shared draft text into the newly-visible
-    // AI Bar input so a half-typed message carries over when the
-    // user switches between panes of the same tab.
-    const barInput = inst.element.querySelector('.ai-bar-input') as HTMLTextAreaElement | null;
-    if (barInput) {
-      barInput.value = inst.state.draftText || '';
-      syncBarInputHeight(barInput);
-    }
-
-    // Re-render the pending-image strip on the newly-visible surface
-    // (AI Bar / side input area). The strip is tab-scoped via
-    // state.pendingImages but its DOM lives on per-pane elements,
-    // so switching panes needs to move the rendered strip.
-    if (inst.state.pendingImages.length > 0) {
-      void import('./ai-capsule-image-attach').then(({ renderPendingStrip }) => {
-        renderPendingStrip(inst);
-      });
-    }
-  }
-
   hideAll(): void {
     this.capsules.forEach((inst) => {
       inst.element.style.display = 'none';
@@ -1207,7 +1115,6 @@ export const AICapsuleManager = new AICapsuleManagerClass();
 // root (e.g. focus is on document.body). Without this, Cmd+V on
 // the side panel would silently route nowhere.
 setActiveInstanceGetter(() => {
-  // Reach into the manager via the public switchBarOnly state.
   // We expose lastShownSessionId via a small accessor.
   return AICapsuleManager.getActiveInstance();
 });

@@ -17,11 +17,6 @@ interface CapsuleState {
   sessionCount: number;
   transfer: TransferInfo | null;
   aiActive: boolean;
-  /** Pane number of the currently-focused pane, or null when the
-   *  active tab has only one pane (hidden in that case). */
-  paneNumber: number | null;
-  /** Total pane count of the active tab (for the "N/M" suffix). */
-  paneTotal: number;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────
@@ -93,7 +88,6 @@ class StatusBarClass {
   private aiListener: EventListener | null = null;
   private pongListener: EventListener | null = null;
 
-  private paneCapsule: HTMLDivElement | null = null;
 
   private state: CapsuleState = {
     connectionStatus: 'disconnected',
@@ -102,8 +96,6 @@ class StatusBarClass {
     sessionCount: 0,
     transfer: null,
     aiActive: false,
-    paneNumber: null,
-    paneTotal: 0,
   };
 
   // ── Initialization ──────────────────────────────────────────
@@ -167,16 +159,6 @@ class StatusBarClass {
     this.renderLatencyCapsule();
   }
 
-  /**
-   * Phase 2: show the currently-focused pane number for the active
-   * tab. Pass (null, 0) to clear. The capsule is automatically
-   * hidden when total ≤ 1 (single-pane tabs don't need it).
-   */
-  setPane(paneNumber: number | null, total: number): void {
-    this.state.paneNumber = paneNumber;
-    this.state.paneTotal = total;
-    this.renderPaneCapsule();
-  }
 
   setSessionCount(count: number): void {
     this.state.sessionCount = count;
@@ -289,32 +271,6 @@ class StatusBarClass {
     return s === 'disconnected' || s === 'ended' || s === 'error' || s === 'reconnecting';
   }
 
-  private renderPaneCapsule(): void {
-    if (!this.leftZone) return;
-    const { paneNumber, paneTotal } = this.state;
-    // Hide when there's no multi-pane situation to describe.
-    if (!paneNumber || paneTotal < 2) {
-      if (this.paneCapsule) {
-        this.removeCapsuleAnimated(this.paneCapsule, () => {
-          this.paneCapsule = null;
-        });
-      }
-      return;
-    }
-    if (!this.paneCapsule) {
-      this.paneCapsule = document.createElement('div');
-      this.paneCapsule.className = 'status-capsule capsule-pane';
-      this.addCapsuleAnimated(this.paneCapsule);
-      this.placeInLeftZone(this.paneCapsule);
-    }
-    // Use circled numbers ①..⑳ when possible, else Pane N.
-    const glyph = paneNumber >= 1 && paneNumber <= 20
-      ? String.fromCodePoint(0x245F + paneNumber)
-      : String(paneNumber);
-    this.paneCapsule.innerHTML = `<span class="pane-glyph">${glyph}</span><span>${escapeHtml(tf('statusPaneLabel', { total: paneTotal }))}</span>`;
-    this.paneCapsule.title = tf('statusPaneTitle', { n: paneNumber, total: paneTotal });
-  }
-
   private renderLatencyCapsule(): void {
     if (!this.leftZone) return;
 
@@ -424,12 +380,12 @@ class StatusBarClass {
   }
 
   /**
-   * Insert a left-zone capsule at its fixed slot (connection, pane, latency,
+   * Insert a left-zone capsule at its fixed slot (connection, latency,
    * sessions) regardless of which one happened to be created first.
    */
   private placeInLeftZone(el: HTMLDivElement): void {
     if (!this.leftZone) return;
-    const order = [this.connectionCapsule, this.paneCapsule, this.latencyCapsule, this.sessionsCapsule];
+    const order = [this.connectionCapsule, this.latencyCapsule, this.sessionsCapsule];
     const index = order.indexOf(el);
     const anchor = order.slice(index + 1)
       .find((c): c is HTMLDivElement => !!c && c.parentNode === this.leftZone) ?? null;

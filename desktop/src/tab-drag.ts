@@ -7,7 +7,6 @@ import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { type SplitNode, getAllLeaves, generatePaneId } from './split-tree';
 import { settings } from './app-state';
 import { createWindowAtPosition } from './window-utils';
 
@@ -33,8 +32,6 @@ export interface TabTransferPayload {
   sourceWindow: string;
   targetWindow: string;
   tabId: string;
-  splitRoot: SplitNode;
-  focusedPaneId: string;
   tabTitle: string;
   tabStatus: string;
   sessions: TabTransferSessionInfo[];
@@ -364,39 +361,30 @@ function buildTransferPayload(tabId: string, targetLabel: string): TabTransferPa
   const tab = TabManager.tabs.find((t) => t.id === tabId);
   if (!tab) return null;
 
-  const leaves = getAllLeaves(tab.splitRoot);
-  const sessions: TabTransferSessionInfo[] = leaves.map((leaf) => {
-    const mt = TerminalRegistry.get(leaf.sessionId);
-    const isSSH = DrawerManager.has(leaf.sessionId);
-    const sshInfo = isSSH ? DrawerManager.getServerInfo(leaf.sessionId) : undefined;
-    const info: TabTransferSessionInfo = {
-      sessionId: leaf.sessionId,
-      clientId: mt?.clientId || null,
-      title: mt?.shellTitle || mt?.title || 'Terminal',
-      status: mt?.ended ? 'ended' : (mt?.ws || mt?.transport?.connected) ? 'connected' : 'disconnected',
-      isSSH,
-      sshInfo: sshInfo || undefined,
-      bufferContent: TerminalRegistry.serializeBuffer(leaf.sessionId) || undefined,
-    };
-    // Close source connection immediately after capturing data to prevent
-    // overlap with the target window's new connection (which would cause
-    // the server to count 2 connected clients and show the viewer capsule).
-    if (mt) TerminalRegistry.releaseForTransfer(mt.id);
-    return info;
-  });
-
-  // Primary session = focused pane's session (for legacy compat)
-  const primarySession = sessions[0];
+  const mt = TerminalRegistry.get(tab.sessionId);
+  const isSSH = DrawerManager.has(tab.sessionId);
+  const sshInfo = isSSH ? DrawerManager.getServerInfo(tab.sessionId) : undefined;
+  const primarySession: TabTransferSessionInfo = {
+    sessionId: tab.sessionId,
+    clientId: mt?.clientId || null,
+    title: mt?.shellTitle || mt?.title || 'Terminal',
+    status: mt?.ended ? 'ended' : (mt?.ws || mt?.transport?.connected) ? 'connected' : 'disconnected',
+    isSSH,
+    sshInfo: sshInfo || undefined,
+    bufferContent: TerminalRegistry.serializeBuffer(tab.sessionId) || undefined,
+  };
+  // Close source connection immediately after capturing data to prevent
+  // overlap with the target window's new connection (which would cause
+  // the server to count 2 connected clients and show the viewer capsule).
+  if (mt) TerminalRegistry.releaseForTransfer(mt.id);
 
   return {
     sourceWindow: getCurrentWindow().label,
     targetWindow: targetLabel,
     tabId: tab.id,
-    splitRoot: tab.splitRoot,
-    focusedPaneId: tab.focusedPaneId,
     tabTitle: tab.title,
     tabStatus: tab.status,
-    sessions,
+    sessions: [primarySession],
     // Legacy fields
     sessionId: primarySession?.sessionId || '',
     clientId: primarySession?.clientId || null,
@@ -864,7 +852,7 @@ export function setupTabTransferListener(
       sshInfo: payload.sshInfo,
       bufferContent: payload.bufferContent,
     }];
-
+    if (sessions.length !== 1 || !sessions[0].sessionId) return;
     console.log('[TAB-DRAG] Receiving tab transfer:', sessions.length, 'sessions from', payload.sourceWindow);
 
     // Bring this window to front
@@ -874,23 +862,12 @@ export function setupTabTransferListener(
       console.warn('[TAB-DRAG] Failed to set window focus:', e);
     }
 
-    // Create tab with split tree in target window
     const newTabId = payload.tabId || `tab-transfer-${Date.now().toString(36)}`;
-    const rebuiltRoot = payload.splitRoot || { type: 'leaf' as const, id: generatePaneId(), sessionId: sessions[0].sessionId };
-    const rebuiltLeaves = getAllLeaves(rebuiltRoot);
-    // Assign fresh pane numbers in the order leaves appear in the
-    // transferred split tree. The source window's numbering is not
-    // preserved across tab drag since it's window-local state.
-    const paneNumbers = new Map<string, number>();
-    rebuiltLeaves.forEach((leaf, i) => paneNumbers.set(leaf.id, i + 1));
     const tab: Tab = {
       id: newTabId,
-      splitRoot: rebuiltRoot,
-      focusedPaneId: payload.focusedPaneId || rebuiltLeaves[0]?.id || generatePaneId(),
+      sessionId: sessions[0].sessionId,
       title: payload.tabTitle || payload.title,
       status: 'connecting',
-      paneCounterNext: rebuiltLeaves.length + 1,
-      paneNumbers,
     };
     const idx = mergeInsertIndex;
     mergeInsertIndex = null;
@@ -964,13 +941,9 @@ export function setupTabTransferListener(
     // payload.sessionId is actually the tabId (set by completePayload)
     const tab = TabManager.tabs.find((t) => t.id === payload.sessionId);
     if (tab) {
-      // Detach all terminals in the split tree
-      const leaves = getAllLeaves(tab.splitRoot);
-      for (const leaf of leaves) {
-        TerminalRegistry.detach(leaf.sessionId);
-        DrawerManager.destroy(leaf.sessionId);
-        AICapsuleManager.destroy(leaf.sessionId);
-      }
+      TerminalRegistry.detach(tab.sessionId);
+      DrawerManager.destroy(tab.sessionId);
+      AICapsuleManager.destroy(tab.sessionId);
     }
 
     // Remove tab without destroying backend session

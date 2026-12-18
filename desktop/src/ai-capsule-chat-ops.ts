@@ -303,7 +303,7 @@ export function createChatPanel(
       const zh = getLanguage() === 'zh';
       openSkills(target ? {
         diagnosis: () => terminalFailure(TerminalRegistry.get(target.sessionId), zh),
-        label: conversationHostLabel(target.host) + (zh ? ' · 窗格 ' : ' · Pane ') + target.paneNumber,
+        label: conversationHostLabel(target.host),
         send(prompt) {
           const active = currentInstance();
           const live = focusedRunTarget(active);

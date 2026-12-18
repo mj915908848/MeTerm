@@ -446,9 +446,6 @@ html[data-theme][data-accent=blue] { --action: #0068dc; --on-accent: white; }
 .library-open .hcm-detail-pane > .home-overview { padding-bottom: 50px; }
 .library-open .hcm-list .library-idle { color: var(--text-muted); background: transparent; }
 .library-open .library-filter.drop-target { background: var(--accent-bg); outline: 2px solid var(--accent); outline-offset: -2px; }
-:is(.platform-macos,.platform-windows) .split-root .split-pane {
-  border-radius: 0;
-}
 :is(.platform-macos,.platform-windows) .terminal-area > .terminal-container {
   inset: 9px 10px;
 }

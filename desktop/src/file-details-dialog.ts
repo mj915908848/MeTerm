@@ -169,7 +169,7 @@ export function showFileDetailsDialog(
   };
 
   overlay.querySelector('.file-details-close')!.addEventListener('click', close);
-  // 不再支持"点遮罩关闭":拖动抽屉/分屏 split handle 时,mouseup 落在 overlay 上
+  // 不再支持"点遮罩关闭":拖动抽屉 时,mouseup 落在 overlay 上
   // 会被当成 click 触发关闭,体验很差。用户可用右上角 X 或 Esc 关闭。
 
   // 复制按钮

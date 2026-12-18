@@ -14,7 +14,6 @@ import { waitForMeTerm } from './connection';
 import { TabManager } from './tabs';
 import { DrawerManager } from './drawer';
 import { getDefaultShellPath } from './context-menu';
-import { SplitPaneManager } from './split-pane';
 import { StatusBar } from './status-bar';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -107,7 +106,6 @@ export async function closeAllSessions(): Promise<void> {
   for (const tabId of tabIds) {
     await TabManager.closeTab(tabId);
   }
-  SplitPaneManager.destroy(terminalPanelEl);
   showHomeView();
   _renderTabs();
   _renderToolbarActions();
