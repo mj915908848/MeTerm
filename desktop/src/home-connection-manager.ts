@@ -40,6 +40,7 @@ import {
 import {
   assignConnectionsToGroup,
   createGroup,
+  loadGroupColors,
   loadGroupMap,
   loadGroupOrder,
   setGroupColor,
@@ -130,16 +131,18 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   searchInput.id = 'hcm-search';
   searchInput.placeholder = L('筛选连接…', 'Filter connections…');
   searchInput.setAttribute('aria-label', searchInput.placeholder);
+  function clearFilter() {
+    searchInput.value = '';
+    searchInput.dispatchEvent(new Event('input'));
+    searchInput.focus();
+  }
   if (supportsConnectionWorkflow) {
     searchInput.placeholder = L('名称、地址或分组', 'Name, host or group');
+    searchInput.setAttribute('aria-label', searchInput.placeholder);
     searchInput.title = searchInput.placeholder + (isMacPlatform ? ' · ⌘F' : ' · Ctrl+F');
     searchInput.autocomplete = 'off';
     searchInput.spellcheck = false;
-    const clear = iconButton(icon('x', 13), L('清除筛选', 'Clear filter'), () => {
-      searchInput.value = '';
-      searchInput.dispatchEvent(new Event('input'));
-      searchInput.focus();
-    });
+    const clear = iconButton(icon('x', 13), L('清除筛选', 'Clear filter'), clearFilter);
     clear.className = 'hcm-clear';
     clear.hidden = true;
     searchWrap.append(searchInput, clear);
@@ -347,6 +350,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     label.textContent = L('分组', 'Groups');
     label.append(iconButton(icon('plus'), L('新建分组', 'New group'), newGroup));
     filters.append(label);
+    const colors = loadGroupColors();
     const assignments = loadGroupMap();
     const groups = new Set([...loadGroupOrder(), ...Object.values(assignments).map(visibleGroupName)]);
     const sizes = new Map<string, number>();
@@ -361,6 +365,10 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       const btn = add(g === UNGROUPED_GROUP ? t('homeGroupUngrouped') : g, 'group', g);
       btn.classList.add('home-side-group');
       btn.dataset.group = g;
+      const color = colors[g];
+      if (g !== UNGROUPED_GROUP && /^#[0-9a-f]{6}$/i.test(color)) {
+        btn.style.setProperty('--folder-color', color);
+      }
       const count = document.createElement('span');
       count.className = 'library-count';
       count.textContent = String(sizes.get(g) ?? 0);
@@ -428,10 +436,13 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
         columns.append(cell);
       }
       const title = startContent.querySelector('h1');
-      if (title) title.textContent = filters.querySelector('[aria-pressed=true] span')?.textContent || t('connectionLibrary');
+      if (title) title.textContent = filters.querySelector('[aria-pressed=true] span')?.textContent
+        || L('全部连接', 'All connections');
       if (visible.size) list.prepend(columns);
       const empty = list.querySelector('.home-side-empty');
-      if (empty && !searchInput.value.trim()) {
+      if (empty && searchInput.value.trim()) {
+        empty.append(button(L('清除筛选', 'Clear filter'), clearFilter));
+      } else if (empty) {
         if (category === 'pins') empty.lastChild!.textContent = L('点击连接旁的星标即可收藏', 'Use the star beside a connection to add it here');
         if (category === 'recent') empty.lastChild!.textContent = L('连接过的服务器会显示在这里', 'Servers you connect to will appear here');
         if (category === 'group' && groupFilter !== UNGROUPED_GROUP) empty.lastChild!.textContent =
@@ -618,8 +629,11 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     right.scrollTop = 0;
 
     const atHome = !draft && !item;
-    homeNav.classList.toggle('active', atHome);
-    homeNav.setAttribute('aria-current', atHome ? 'page' : 'false');
+    // In the library renderFilters owns the selection, including after Back.
+    if (!library || !atHome) {
+      homeNav.classList.toggle('active', atHome);
+      homeNav.setAttribute('aria-current', atHome ? 'page' : 'false');
+    }
     if (atHome) {
       right.appendChild(startContent);
       // The start lists render by id, so they can only be refreshed while attached.
@@ -658,8 +672,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     if (e.key === 'Escape' && searchInput.value) {
       e.preventDefault();
       e.stopPropagation();
-      searchInput.value = '';
-      searchInput.dispatchEvent(new Event('input'));
+      clearFilter();
     }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -672,7 +685,13 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       if (item) { e.preventDefault(); connect(item, e.shiftKey); }
     }
   });
-  homeNav.onclick = () => { if (browsing()) choose('all'); else void open(null); };
+  homeNav.onclick = async () => {
+    if (browsing()) choose('all');
+    else {
+      await open(null);
+      if (browsing() && category !== 'all') choose('all');
+    }
+  };
 
   /** Arrow keys walk the visible rows; Enter connects the selected one. */
   const visibleRowKeys = (): string[] =>

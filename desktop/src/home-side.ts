@@ -200,8 +200,8 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
       const pinned = isPinned(item.key);
       const status = item.sessions?.length ? 'connected' : item.attempt?.status;
       const label = item.sessions?.length ? t('connected') + ' · ' + item.sessions.length : item.attempt?.label;
-      const name = `<span class="hsr-name" title="${escapeHtml(item.detail)}">${escapeHtml(item.name)}</span>`;
-      row.innerHTML = `<span class="hsr-icon">${icon('ssh')}</span>`
+      const name = `<span class="hsr-name" title="${escapeHtml(library ? item.name : item.detail)}">${escapeHtml(item.name)}</span>`;
+      row.innerHTML = (library ? '' : `<span class="hsr-icon">${icon('ssh')}</span>`)
         + (supportsConnectionWorkflow
           ? `<span class="hsr-identity">${name}<bdi dir="ltr" class="hsr-address" title="${escapeHtml(item.detail)}">${escapeHtml(item.detail)}</bdi></span>`
           : name)
@@ -214,7 +214,7 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
         pin.setAttribute('aria-label', pin.title + ' ' + item.name);
         const group = document.createElement('span');
         group.className = 'library-group';
-        group.textContent = isUngrouped ? t('homeGroupUngrouped') : g;
+        group.title = group.textContent = isUngrouped ? t('homeGroupUngrouped') : g;
         const action = document.createElement('button');
         action.type = 'button';
         action.className = 'library-connect';
@@ -227,7 +227,7 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
         const details = document.createElement('button');
         details.type = 'button';
         details.className = 'library-details';
-        details.innerHTML = icon('more');
+        details.innerHTML = icon('chevronRight');
         details.title = L('连接详情', 'Connection details');
         details.setAttribute('aria-label', details.title + ' ' + item.name);
         details.onclick = e => { e.stopPropagation(); library.details(item); };
