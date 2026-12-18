@@ -32,6 +32,7 @@ export interface SessionInfo {
 
 export interface ManagedTerminal {
   viewReady: boolean;
+  paintWatch?: ReturnType<typeof import('./terminal-paint').watchTerminalPaint>;
   disposeClickFocus?: () => void;
   inlineCompletion?: InlineCompletion;
   id: string;

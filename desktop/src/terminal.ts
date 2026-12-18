@@ -1,3 +1,4 @@
+import { resumeVisibleRenderer, watchTerminalPaint } from './terminal-paint';
 import type { Terminal } from '@xterm/xterm';
 import { createTerminalView, openTerminalView } from './terminal-view';
 import { CommandTracker } from './command-tracker';
@@ -317,6 +318,7 @@ class TerminalRegistryClass {
   private openView(mt: ManagedTerminal): void {
     const { terminal, id: sessionId } = mt;
     openTerminalView(mt, this.settings);
+    if (isMacPlatform) mt.paintWatch = watchTerminalPaint(mt);
     setupPasteListener(terminal);
     if (!isWindowsPlatform) applyWKWebViewIMEFix(terminal);
     this._syncInlineCompletion(mt, !!this.settings?.cmdCompletionEnabled);
@@ -417,6 +419,7 @@ class TerminalRegistryClass {
     if (mt.container.classList.contains('active')) return;
     mt.container.classList.add('active');
     loadTerminalWebgl(mt);
+    mt.paintWatch?.expectPaint();
   }
 
   mountTo(sessionId: string, panel: HTMLElement): void {
@@ -480,6 +483,7 @@ class TerminalRegistryClass {
   hideAll(keepVisible?: ReadonlySet<string>): void {
     this.terminals.forEach((mt) => {
       if (keepVisible?.has(mt.id)) return;
+      mt.paintWatch?.cancel();
       mt.container.classList.remove('active');
       releaseTerminalWebgl(mt);
     });
@@ -616,10 +620,7 @@ class TerminalRegistryClass {
     // Restore xterm.js IntersectionObserver state + repaint buffer
     for (const mt of this.terminals.values()) {
       if (mt.ended) continue;
-      const termAny = mt.terminal as any;
-      const core = termAny._core;
-      core?._renderService?.onIntersectionChange?.(true);
-      core?.viewport?.onIntersectionChange?.(true);
+      resumeVisibleRenderer(mt);
       // On macOS, WKWebView/Metal may preserve a corrupt WebGL texture atlas
       // across wake. Clear it before repainting while retaining the existing
       // SIGWINCH path below for TUI state restoration.
@@ -931,6 +932,7 @@ class TerminalRegistryClass {
     for (const release of [
       () => mt.observer?.disconnect(),
       () => mt._resetScrollFloor?.(),
+      () => mt.paintWatch?.dispose(),
       () => mt.disposeClickFocus?.(),
       () => mt.inlineCompletion?.detach(),
       () => mt.ligaturesAddon?.dispose(),
