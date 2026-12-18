@@ -32,12 +32,8 @@ html.fs-mac.platform-macos.vibrancy-active #app {
   background: rgb(var(--bg-primary)) !important;
 }
 
-html.fs-mac.platform-macos.vibrancy-active #terminal-panel {
+html.fs-mac.platform-macos #terminal-panel {
   background: rgb(var(--terminal-rgb, var(--bg-primary))) !important;
-}
-
-html.fs-mac.platform-macos.vibrancy-active #window-toolbar {
-  background: rgb(var(--bg-toolbar)) !important;
 }
 
 html.fs-mac.platform-macos.vibrancy-active #tab-bar,
@@ -45,8 +41,7 @@ html.fs-mac.platform-macos.vibrancy-active .editor-tab-bar {
   background: rgb(var(--bg-toolbar)) !important;
 }
 
-html.fs-mac.platform-macos.vibrancy-active .status-bar-container,
-html.fs-mac.platform-macos.vibrancy-active #status {
+html.fs-mac.platform-macos.vibrancy-active .status-bar-container {
   background: rgb(var(--bg-status)) !important;
 }
 
