@@ -42,7 +42,7 @@ import { handleOscEvents, type OscHandlerCallbacks } from './terminal-osc';
 import { setShellType } from './terminal-shell-type';
 import { connectTerminal } from './terminal-websocket';
 import { sendToTerminal } from './terminal-transport';
-import { getHistoryKey, loadHistory } from './ai-capsule-history';
+import { getHistoryKey, loadHistory } from './command-history';
 import { suggestCommand } from './cmd-completion-history';
 import { InlineCompletion } from './cmd-completion';
 import { globalCompletionIndex } from './cmd-completion-data';

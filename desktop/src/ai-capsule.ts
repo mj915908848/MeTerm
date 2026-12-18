@@ -17,7 +17,8 @@ import type { ConversationSummary } from './ai-chat-history-store';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { loadSettings } from './themes';
 import { AgentCallbacks } from './ai-agent';
-import type { HistoryEntry, AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
+import { getHistoryKey, loadHistory, type HistoryEntry } from './command-history';
+import type { AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
 import { wireTabStateDelegation } from './ai-capsule-types';
 import { TabStateRegistry, resolveTabIdForSession } from './ai-capsule-tab-state';
 import { setSessionMetaProvider } from './ai-agent-session-meta';
@@ -37,7 +38,6 @@ import { bindChatContextMenu as bindChatContextMenuFn, resolveMessageIndex as re
 import { createTrustSwitcher as createTrustSwitcherFn } from './ai-capsule-trust';
 import { createThinkingToggle as createThinkingToggleFn } from './ai-capsule-thinking-toggle';
 import {
-  getHistoryKey, loadHistory as loadHistoryFn,
   addHistory as addHistoryFn, enterSearchMode as enterSearchModeFn,
   exitSearchMode as exitSearchModeFn,
   renderHistoryPanel as renderHistoryPanelFn, removeHistoryEntry as removeHistoryEntryFn,
@@ -86,8 +86,8 @@ import {
 import { startTerminalCapture as startTerminalCaptureFn } from './ai-capsule-terminal-capture';
 import { wireImageAttachmentHandlers, setActiveInstanceGetter } from './ai-capsule-image-attach';
 
-export type { HistoryEntry, AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
-export { MAX_HISTORY, HISTORY_STORAGE_KEY } from './ai-capsule-types';
+export type { AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
+export { MAX_HISTORY, HISTORY_STORAGE_KEY, type HistoryEntry } from './command-history';
 
 // ── Prompt vs Command detection ──
 
@@ -253,7 +253,7 @@ class AICapsuleManagerClass {
       historyKey,
       element,
       selectedModel: '',
-      history: this.loadHistory(historyKey),
+      history: loadHistory(historyKey),
       lineBuffer: '',
       unsubInput: null,
       unsubShellIdle: null,
@@ -680,10 +680,6 @@ class AICapsuleManagerClass {
   }
 
   // ─── History management (delegated to ai-capsule-history.ts) ──
-
-  private loadHistory(historyKey: string): HistoryEntry[] {
-    return loadHistoryFn(historyKey);
-  }
 
   private addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai', result?: CommandResult): void {
     addHistoryFn(instance, command, source, this.capsules, (inst) => this.renderHistoryPanel(inst), result);

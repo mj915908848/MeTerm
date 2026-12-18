@@ -404,7 +404,7 @@ test('terminal OSC detection reaches the correct AI pane without loading AI tool
     const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
     const api = {};
     new Function('exports', 'require', 'setInterval', js)(api, (id: string) => {
-      if (name === 'terminal') assert.doesNotMatch(id, /^\.\/ai-tools(?:-|$)/);
+      if (name === 'terminal') assert.doesNotMatch(id, /^\.\/ai-(?:tools|capsule-history)(?:-|$)/);
       return deps[id] ?? {};
     }, () => {});
     deps['./' + name] = api;

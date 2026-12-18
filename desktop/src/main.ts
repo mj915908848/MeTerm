@@ -93,7 +93,7 @@ import { installConnectionNavigation } from './connection-navigation';
 import { setupDomEventListeners, setupTauriEventListeners, setupPostReadyEventListeners } from './event-listeners';
 import { initTldr, getTldrCommands } from './tldr-help';
 import { globalCompletionIndex } from './cmd-completion-data';
-import { HISTORY_STORAGE_KEY } from './ai-capsule-types';
+import { HISTORY_STORAGE_KEY } from './command-history';
 
 // Prevent unhandled promise rejections from crashing the Tauri webview.
 // On macOS, unhandled rejections in WKWebView can silently kill the window.

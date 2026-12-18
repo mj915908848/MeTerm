@@ -1,44 +1,16 @@
 import { icon as uiIcon } from './icons';
-import { supportsCommandTracking, sshConfigMap } from './app-state';
+import { supportsCommandTracking } from './app-state';
 import { matchesStatus, resultLabel, type CommandResult } from './command-tracker';
 import { addResultActions } from './command-result-ui';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import { syncBarInputHeight } from './ai-capsule-bar-dom';
 import { t } from './i18n';
-import { DrawerManager } from './drawer';
-import { MAX_HISTORY, HISTORY_STORAGE_KEY } from './ai-capsule-types';
-import type { HistoryEntry, AICapsuleInstance } from './ai-capsule-types';
+import { MAX_HISTORY, loadHistory, saveHistory, storageKey, type HistoryEntry } from './command-history';
+import type { AICapsuleInstance } from './ai-capsule-types';
 import { loadSettings } from './themes';
 import { extractCommand, queryTldr } from './tldr-help';
 import { showTldrPopup } from './tldr-card';
 import { getPopupScrollViewport } from './overlay-scrollbar';
-
-export function getHistoryKey(sessionId: string): string {
-  const info = DrawerManager.getServerInfo(sessionId) ?? sshConfigMap.get(sessionId);
-  if (info) return `${info.username}@${info.host}:${info.port}`;
-  return 'local';
-}
-
-export function storageKey(historyKey: string): string {
-  return `${HISTORY_STORAGE_KEY}:${historyKey}`;
-}
-
-export function loadHistory(historyKey: string): HistoryEntry[] {
-  try {
-    const stored = localStorage.getItem(storageKey(historyKey));
-    if (stored) {
-      const entries = JSON.parse(stored);
-      if (Array.isArray(entries)) return entries.filter(e => typeof e?.command === 'string');
-    }
-  } catch { /* ignore */ }
-  return [];
-}
-
-export function saveHistory(historyKey: string, history: HistoryEntry[]): void {
-  try {
-    localStorage.setItem(storageKey(historyKey), JSON.stringify(history));
-  } catch { /* ignore */ }
-}
 
 export function addHistory(
   instance: AICapsuleInstance,

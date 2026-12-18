@@ -1,13 +1,5 @@
-import { AIAgent } from './ai-agent';
-
-export interface HistoryEntry {
-  cwd?: string;
-  durationMs?: number;
-  exitCode?: number;
-  command: string;
-  timestamp: number;
-  source: 'manual' | 'ai';
-}
+import type { AIAgent } from './ai-agent';
+import type { HistoryEntry } from './command-history';
 
 export type AIChatLayoutMode = 'bottom' | 'side';
 
@@ -202,9 +194,6 @@ export interface ChatConversation {
   createdAt: number;
   updatedAt: number;
 }
-
-export const MAX_HISTORY = 100;
-export const HISTORY_STORAGE_KEY = 'meterm-ai-history';
 
 // ─── TabState helpers ──────────────────────────────────────
 //
