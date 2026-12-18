@@ -691,6 +691,17 @@ fn extract_open_path(args: &[String]) -> Option<String> {
     None
 }
 
+// Entry point for the signed macOS development bundle only.
+#[cfg(all(
+    target_os = "macos",
+    debug_assertions,
+    feature = "development-mobile-control"
+))]
+#[no_mangle]
+pub extern "C" fn meterm_dev_run() {
+    run();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let _ = *APP_START; // initialize timer

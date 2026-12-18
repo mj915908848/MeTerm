@@ -249,6 +249,8 @@ make desktop-run-dev              # 构建、签名并打开 MeTerm Dev.app（co
 该目标不会打开或覆盖已安装的正式版 `MeTerm.app`。后续重建需保持同一签名身份，
 以确保开发 Keychain 的访问要求仍与应用匹配。
 
+macOS 开发包使用固定的启动程序，把 Rust 代码和前端资源放在包内同一团队签名的动态库中。通过 `make desktop-build-dev` 重建时，脚本验签后原子替换原路径的应用。请退出旧进程后再打开新包。
+
 预期签名证书的 CN 与 Team ID 会在构建时从本机钥匙串解析
 （`scripts/dev-relay-provenance.sh`），并以 `METERM_DEV_SIGNER_CN` /
 `METERM_DEV_TEAM_ID` 注入，因此证书名中的个人 Apple ID 与账号 Team ID 都不会

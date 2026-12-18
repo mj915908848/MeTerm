@@ -29,29 +29,7 @@ desktop-dev:
 # from /Applications/MeTerm.app. Stable signing keeps the dev-only Keychain ACL
 # usable across rebuilds without invoking any distribution/notarization flow.
 desktop-build-dev:
-	@set -eu; \
-		cd desktop; \
-		cn="$$(bash $(METERM_DEV_PROVENANCE_SH) --cn)"; \
-		team="$$(bash $(METERM_DEV_PROVENANCE_SH) --team-id)"; \
-		echo "desktop-build-dev: signing as $$cn (team $$team)" >&2; \
-		METERM_DEV_SIGNER_CN="$$cn" METERM_DEV_TEAM_ID="$$team" npm run tauri build -- --debug --bundles app --no-sign --features development-mobile-control,development-credential-recovery --config '{"identifier":"com.meterm.dev","productName":"MeTerm Dev","bundle":{"createUpdaterArtifacts":false}}'
-	@set -eu; \
-		cn="$$(bash $(METERM_DEV_PROVENANCE_SH) --cn)"; \
-		team="$$(bash $(METERM_DEV_PROVENANCE_SH) --team-id)"; \
-		identity="$$(bash $(METERM_DEV_PROVENANCE_SH) --identity)"; \
-		codesign --force --timestamp=none --options runtime \
-			--entitlements desktop/src-tauri/Entitlements.plist \
-			--sign "$$identity" --identifier com.meterm.dev \
-			'desktop/src-tauri/target/debug/bundle/macos/MeTerm Dev.app'; \
-		codesign --verify --deep --strict \
-			-R="identifier \"com.meterm.dev\" and anchor apple generic and certificate leaf[subject.OU] = \"$$team\" and certificate leaf[subject.CN] = \"$$cn\"" \
-			'desktop/src-tauri/target/debug/bundle/macos/MeTerm Dev.app'; \
-		actual_team="$$(codesign -dv --verbose=4 \
-			'desktop/src-tauri/target/debug/bundle/macos/MeTerm Dev.app/Contents/MacOS/meterm' 2>&1 | \
-			awk -F= '/^TeamIdentifier=/{print $$2; exit}')"; \
-		test "$$actual_team" = "$$team" || { \
-			echo "MeTerm Dev signing team mismatch: expected $$team, found $${actual_team:-<none>}" >&2; exit 1; \
-		}
+	@bash scripts/build-dev-macos.sh
 
 # Full mobile-control validation must run the signed bundle, not the unsigned
 # `tauri dev` executable, so its Keychain designated requirement stays stable.

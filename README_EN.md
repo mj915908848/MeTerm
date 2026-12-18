@@ -260,6 +260,8 @@ This target never opens or overwrites an installed production `MeTerm.app`.
 Use the same signing identity on later rebuilds so development Keychain access
 continues to match the app's designated requirement.
 
+The packaged macOS development app uses a small launcher and a same-team signed library containing Rust code and frontend assets. `make desktop-build-dev` verifies the signatures before atomically replacing the bundle at its usual path. Quit the old process before opening the new build.
+
 The expected signer common name and team ID are resolved from the local
 keychain at build time (`scripts/dev-relay-provenance.sh`) and injected as
 `METERM_DEV_SIGNER_CN` / `METERM_DEV_TEAM_ID`, so neither the personal Apple ID
