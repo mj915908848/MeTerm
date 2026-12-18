@@ -4,34 +4,24 @@ import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 const isWindows = navigator.userAgent.toLowerCase().includes('windows');
 
 /**
- * Reveal a window that was created with alphaValue=0 (macOS anti-flash).
- * Uses a CSS animation probe to detect first paint, then waits one extra
- * frame (setTimeout 0) to ensure the GPU compositor has committed the
- * WKWebView content before setting alpha=1.
+ * Let the mounted UI pass through a paint before revealing it. A hidden
+ * WebView can suspend frame callbacks, so bound the wait and cancel the
+ * losing callback. Propagate native failures to the caller.
  */
-export function revealAfterPaint(label: string): Promise<void> {
-  return new Promise<void>((resolve) => {
-    let revealed = false;
-    const doReveal = () => {
-      if (revealed) return;
-      revealed = true;
-      probe.remove();
-      style.remove();
-      // Wait for next event loop tick so GPU compositor commits the frame
-      setTimeout(() => {
-        void invoke('reveal_window', { label }).then(() => resolve());
-      }, 50);
+export async function revealAfterPaint(label: string): Promise<void> {
+  await new Promise<void>((resolve) => {
+    let frame: number;
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(deadline);
+      resolve();
     };
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;top:-1px;left:-1px;width:1px;height:1px;pointer-events:none;animation:_probe 1ms linear 1';
-    const style = document.createElement('style');
-    style.textContent = '@keyframes _probe{from{opacity:0.999}to{opacity:1}}';
-    document.head.appendChild(style);
-    probe.addEventListener('animationstart', doReveal, { once: true });
-    document.body.appendChild(probe);
-    // Fallback
-    setTimeout(() => doReveal(), 500);
+    const deadline = setTimeout(finish, 500);
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(finish);
+    });
   });
+  await invoke('reveal_window', { label });
 }
 
 export interface UtilityWindowOptions {
