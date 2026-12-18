@@ -152,7 +152,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       anchor = null;
       renderList();
       list.scrollTop = 0;
-      if (browsing()) right.scrollTop = 0;
+      if (browsing()) startContent.scrollTop = 0;
     });
     searchInput.addEventListener('filter-connections', event => {
       category = 'all';
@@ -280,6 +280,8 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     }
   };
 
+  let libraryScrollTop = 0;
+
   /**
    * Change what the right pane shows (a connection, its form, a new-connection
    * form, or the start content with `null`), asking first if a form has unsaved
@@ -291,12 +293,28 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     const same = key === shown && nextDraft === draft && nextEditing === editing;
     if (same && (key !== null || picked.length === 0)) return;
     if (!same && !(await confirmDiscard())) return;
+    // The overview owns the scroll offset. Moving the list into the
+    // sidebar collapses its content, so capture the offset before render.
+    if (browsing() && (key || nextDraft)) libraryScrollTop = startContent.scrollTop;
     shown = key;
     draft = nextDraft;
     editing = nextEditing;
     picked = key ? [key] : [];
     anchor = key;
     render();
+  };
+
+  const backToLibrary = async (): Promise<void> => {
+    const previous = shown;
+    await open(null);
+    if (!browsing()) return; // Includes a cancelled discard prompt.
+    startContent.scrollTop = libraryScrollTop;
+    list.focus({ preventScroll: true });
+    if (!previous) return;
+    const row = list.querySelector<HTMLElement>(`.home-side-row[data-key="${CSS.escape(previous)}"]`);
+    if (!row) return;
+    select([previous], previous);
+    row.scrollIntoView({ block: 'nearest' });
   };
 
   /** Switch the selected SSH connection between its view and its form. */
@@ -323,7 +341,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   function choose(next: typeof category, group = '') {
     category = next;
     groupFilter = group;
-    right.scrollTop = 0;
+    startContent.scrollTop = 0;
     picked = [];
     anchor = null;
     renderList();
@@ -650,7 +668,15 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     back.type = 'button';
     back.className = 'hcm-back';
     back.innerHTML = `${icon('chevronLeft')}<span>${escapeHtml(L('返回', 'Back'))}</span>`;
-    back.onclick = () => { void open(null); };
+    back.onclick = () => { void backToLibrary(); };
+    if (library) {
+      back.onkeydown = e => {
+        if (e.key !== 'ArrowLeft' || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void backToLibrary();
+      };
+    }
     body.appendChild(back);
     if (draft) showNewSsh(draft.prefill);
     else if (item?.type === 'ssh') showSsh(item);
@@ -689,7 +715,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     if (browsing()) choose('all');
     else {
       await open(null);
-      if (browsing() && category !== 'all') choose('all');
+      if (browsing()) choose('all');
     }
   };
 
@@ -715,6 +741,13 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       moveCursor(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'ArrowRight' && browsing() && picked.length === 1
+      && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      const key = picked[0];
+      if (!visibleRowKeys().includes(key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void open(key).then(() => body.querySelector<HTMLElement>('.hcm-back')?.focus());
     } else if (e.key === 'Enter' && !e.repeat && picked.length === 1) {
       const item = itemFor(picked[0]);
       if (item && visibleRowKeys().includes(item.key)) { e.preventDefault(); connect(item, e.shiftKey); }
