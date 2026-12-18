@@ -358,6 +358,10 @@ class SidebarManagerClass {
     TerminalRegistry.resizeAll();
   }
 
+  getRootPath(sessionId: string): string | undefined {
+    return this.sidebars.get(sessionId)?.tree?.getRootPath();
+  }
+
   has(sessionId: string): boolean {
     return this.sidebars.has(sessionId);
   }

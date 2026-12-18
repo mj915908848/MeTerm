@@ -36,7 +36,7 @@ import {
   type DownloadState,
   type DownloadQueueItem,
 } from './file-download';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { initializeDragAndDrop, setActiveDropTarget } from './file-drag-drop';
 import {
   renderFileList as _renderFileList,
   initializeColumnResize as _initializeColumnResize,
@@ -55,7 +55,6 @@ import {
   uploadFile as _uploadFile,
   uploadLocalFile as _uploadLocalFile,
   processNextUpload as _processNextUpload,
-  uploadDirectory as _uploadDirectory,
   downloadFile as _downloadFile,
   downloadSelection,
   processNextDownload as _processNextDownload,
@@ -68,12 +67,8 @@ import {
   sendDownloadCtrl as _sendDownloadCtrl,
   deleteRemotePartFile as _deleteRemotePartFile,
   revealInFileManager as _revealInFileManager,
-  handleDragEvent as _handleDragEvent,
   failAllTransfers as _failAllTransfers,
 } from './file-transfer-control';
-
-let _dragDropListenerRegistered = false;
-let _activeDragDropInstance: FileManager | null = null;
 
 export class FileManager {
   private sessionId: string;
@@ -232,7 +227,7 @@ export class FileManager {
       renderFileList: () => this.renderFileList(),
       updateSortArrows: () => this.updateSortArrows(),
     });
-    this.initializeDragAndDrop();
+    initializeDragAndDrop();
   }
 
   /** @internal — used by drag-drop and sidebar upload logic */
@@ -1370,149 +1365,7 @@ export class FileManager {
   }
 
   static setActiveDragDropTarget(fm: FileManager | null): void {
-    _activeDragDropInstance = fm;
-  }
-
-  private initializeDragAndDrop(): void {
-    if (_dragDropListenerRegistered) {
-      return;
-    }
-    _dragDropListenerRegistered = true;
-
-    const appWindow = getCurrentWebviewWindow();
-    let _sidebarHighlight: HTMLElement | null = null;
-
-    appWindow.onDragDropEvent(async (event) => {
-      const payload = event.payload as { type: string; paths?: string[]; position?: { x: number; y: number } };
-
-      // Tauri v2 drag-drop position coordinate system varies by platform:
-      // - macOS (WKWebView): already in logical (CSS) pixels — dividing by dpr would
-      //   halve coordinates on Retina and shift elementFromPoint well above the cursor.
-      // - Windows (WebView2) / Linux (WebKitGTK): physical pixels — must divide by dpr.
-      const dpr = isMacPlatform ? 1 : (window.devicePixelRatio || 1);
-      const cssX = payload.position ? payload.position.x / dpr : 0;
-      const cssY = payload.position ? payload.position.y / dpr : 0;
-
-      // Check if hovering/dropping over a sidebar
-      const elemAtPoint = payload.position ? document.elementFromPoint(cssX, cssY) : null;
-      const sidebarEl = elemAtPoint?.closest('.file-sidebar') as HTMLElement | null;
-
-      if (sidebarEl && sidebarEl.style.display !== 'none') {
-        const sessionId = sidebarEl.dataset.sessionId;
-        if (!sessionId) return;
-        const { DrawerManager } = await import('./drawer');
-        const drawerInst = DrawerManager._getInstanceForSidebar(sessionId);
-        const fm = drawerInst?.fileManager;
-        if (!fm) return;
-
-        if (payload.type === 'enter' || payload.type === 'over') {
-          // Highlight drop target in sidebar tree
-          const nodeEl = elemAtPoint?.closest('.tree-node[data-is-dir="true"]') as HTMLElement | null;
-          const treeContainer = sidebarEl.querySelector('.sidebar-tree-container') as HTMLElement;
-
-          // Determine new highlight target first, then clear old one if different
-          const newTarget: HTMLElement | null = nodeEl
-            ?? ((treeContainer?.contains(elemAtPoint) || elemAtPoint === treeContainer) ? treeContainer : null);
-
-          if (_sidebarHighlight && _sidebarHighlight !== newTarget) {
-            _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-          }
-
-          if (newTarget === nodeEl && nodeEl) {
-            nodeEl.classList.add('drop-target');
-            _sidebarHighlight = nodeEl;
-          } else if (newTarget === treeContainer) {
-            treeContainer.classList.add('drag-over');
-            _sidebarHighlight = treeContainer;
-          }
-        } else if (payload.type === 'leave') {
-          if (_sidebarHighlight) {
-            _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-            _sidebarHighlight = null;
-          }
-          sidebarEl.querySelectorAll<HTMLElement>('.drop-target, .drag-over').forEach(el => {
-            el.classList.remove('drop-target', 'drag-over');
-          });
-        } else if (payload.type === 'drop') {
-          if (_sidebarHighlight) {
-            _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-            _sidebarHighlight = null;
-          }
-          // Fallback: clear any lingering highlights across the whole sidebar
-          sidebarEl.querySelectorAll<HTMLElement>('.drop-target, .drag-over').forEach(el => {
-            el.classList.remove('drop-target', 'drag-over');
-          });
-
-          // Determine target directory
-          const nodeEl = elemAtPoint?.closest('.tree-node') as HTMLElement | null;
-          let targetDir: string | undefined;
-          if (nodeEl) {
-            const nodePath = nodeEl.dataset.path;
-            const isDir = nodeEl.dataset.isDir === 'true';
-            if (nodePath) {
-              if (isDir) {
-                targetDir = nodePath;
-              } else {
-                // Dropped on a file → use its parent directory
-                const lastSlash = nodePath.lastIndexOf('/');
-                targetDir = lastSlash > 0 ? nodePath.substring(0, lastSlash) : '/';
-              }
-            }
-          }
-          // Fall back to sidebar tree root
-          if (!targetDir) {
-            const { SidebarManager } = await import('./file-sidebar');
-            if (SidebarManager.has(sessionId)) {
-              // Access tree root path via the sidebar instance
-              const sidebarInst = (SidebarManager as any).sidebars.get(sessionId);
-              targetDir = sidebarInst?.tree?.getRootPath() || '/';
-            }
-          }
-
-          // Perform upload
-          const filePaths = payload.paths ?? [];
-          if (filePaths.length === 0) return;
-
-          const { stat: fsStat } = await import('@tauri-apps/plugin-fs');
-          const { validateFileName } = await import('./file-utils');
-          const ctx = fm._transferCtx();
-          ctx.setBatchUploadCount(filePaths.length);
-
-          for (const filePath of filePaths) {
-            try {
-              const info = await fsStat(filePath);
-              if (info.isDirectory) {
-                const dirName = filePath.replace(/\\/g, '/').split('/').pop() || 'unknown';
-                await _uploadDirectory(ctx, filePath, dirName);
-              } else {
-                const fileName = filePath.replace(/\\/g, '/').split('/').pop() || 'unknown';
-                if (!validateFileName(fileName)) continue;
-                await _uploadLocalFile(ctx, filePath, targetDir, true);
-              }
-            } catch (err) {
-              console.error(`Sidebar drop upload failed: ${filePath}`, err);
-            }
-          }
-          _resetBatchConflictState(ctx);
-
-          // Refresh sidebar tree
-          const { SidebarManager } = await import('./file-sidebar');
-          setTimeout(() => SidebarManager.refreshTree(sessionId), 500);
-        }
-        return; // handled by sidebar
-      }
-
-      // Clear sidebar highlight on leave/drop outside sidebar
-      if (_sidebarHighlight) {
-        _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-        _sidebarHighlight = null;
-      }
-
-      // Default: bottom drawer drag-drop handler
-      const target = _activeDragDropInstance;
-      if (!target) return;
-      await _handleDragEvent(target._transferCtx(), payload, target.listElement);
-    });
+    setActiveDropTarget(fm && { context: () => fm._transferCtx(), listElement: fm.listElement });
   }
 
   // ===================== 传输历史（委托到 TransferHistoryManager） =====================
