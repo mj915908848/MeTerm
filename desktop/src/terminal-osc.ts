@@ -1,13 +1,13 @@
 import { encodeMessage, MsgFileList, MsgInput } from './protocol';
 import { sanitizeNotificationText } from './terminal-patches';
 import { prefetchDirCache } from './terminal-file-link';
-import { DrawerManager } from './drawer';
 import { sendToTerminal } from './terminal-transport';
 import { readText as clipboardReadText, writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import type { ManagedTerminal } from './terminal-types';
 import { recordPrompt, trackPromptEnd } from './terminal-command-block';
 
 export interface OscHandlerCallbacks {
+  isSSH: (sessionId: string) => boolean;
   /** Called when shell state transitions to idle (OSC 7768) */
   onShellIdle: (sessionId: string) => void;
   /** Called when hook reports its shell type via OSC 7766 meterm_init */
@@ -48,7 +48,7 @@ export function handleOscEvents(
           // (the agent's working directory). OSC 7 has no token, so any program
           // output could forge it; it still drives the file drawer listing.
           if (!mt.shellState.hookInjected) mt.shellState.cwd = cwd;
-          if (DrawerManager.getServerInfo(mt.id)) {
+          if (callbacks.isSSH(mt.id)) {
             // SSH session: request remote directory listing via SFTP
             try {
               const req = JSON.stringify({ path: cwd });
@@ -101,7 +101,7 @@ export function handleOscEvents(
         mt.shellState.promptOpen = true;
         mt.terminal.write('', () => trackPromptEnd(mt));
         // Only prefetch local directories — SSH sessions use SFTP via 'cwd' handler
-        if (includePrefetch && ev.cwd && !DrawerManager.getServerInfo(mt.id)) {
+        if (includePrefetch && ev.cwd && !callbacks.isSSH(mt.id)) {
           prefetchDirCache(ev.cwd);
         }
         callbacks.onShellIdle(mt.id);

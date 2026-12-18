@@ -69,6 +69,7 @@ export interface ManagedTerminal {
   _hasUserInput: boolean;
   /** Suppress MsgRoleChange during cross-window tab transfer grace period */
   _transferGrace: boolean;
+  replayTimer?: ReturnType<typeof setTimeout> | null;
   graceTimer?: ReturnType<typeof setTimeout> | null;
   /** Whether this session was kicked by the host */
   kicked?: boolean;

@@ -40,7 +40,7 @@ import { clearMirror, isMirrored } from './viewer-mirror';
 import { setupKeyHandler, setupPasteListener, applyWKWebViewIMEFix } from './terminal-ime';
 import { handleOscEvents, type OscHandlerCallbacks } from './terminal-osc';
 import { setShellType } from './terminal-shell-type';
-import { connectTerminal } from './terminal-websocket';
+import { connectTerminal, type WsCallbacks } from './terminal-websocket';
 import { sendToTerminal } from './terminal-transport';
 import { getHistoryKey, loadHistory } from './command-history';
 import { suggestCommand } from './cmd-completion-history';
@@ -630,6 +630,7 @@ class TerminalRegistryClass {
   }
 
   private oscCallbacks: OscHandlerCallbacks = {
+    isSSH: id => !!DrawerManager.getServerInfo(id),
     onShellIdle: (sid) => {
       const listeners = this.shellStateListeners.get(sid);
       if (listeners) listeners.forEach(cb => cb());
@@ -637,7 +638,9 @@ class TerminalRegistryClass {
     onShellTypeDetected: setShellType,
   };
 
-  private wsCallbacks = {
+  private wsCallbacks: WsCallbacks = {
+    onTransportReady: (id, transport) => DrawerManager.setTransport(id, transport),
+    onDisconnect: id => DrawerManager.notifyDisconnect(id),
     scheduleSettleResize: (mt: ManagedTerminal) => this.scheduleSettleResize(mt),
     getSettings: () => this.settings,
     sendEncoding: (mt: ManagedTerminal, encoding: string) => this.sendEncoding(mt, encoding),
@@ -672,6 +675,7 @@ class TerminalRegistryClass {
     }
     this.showTerminal(mt);
     requestAnimationFrame(() => {
+      if (this.terminals.get(sessionId) !== mt || !mt.container.classList.contains('active')) return;
       this.scheduleSettleResize(mt);
       mt.terminal.focus();
     });
@@ -688,6 +692,7 @@ class TerminalRegistryClass {
     }
     this.showTerminal(mt);
     requestAnimationFrame(() => {
+      if (this.terminals.get(sessionId) !== mt || !mt.container.classList.contains('active')) return;
       this.scheduleSettleResize(mt);
     });
   }
@@ -748,7 +753,11 @@ class TerminalRegistryClass {
       return;
     }
     this.showTerminal(mt);
-    requestAnimationFrame(() => this.scheduleSettleResize(mt));
+    requestAnimationFrame(() => {
+      if (this.terminals.get(sessionId) === mt && mt.container.classList.contains('active')) {
+        this.scheduleSettleResize(mt);
+      }
+    });
   }
 
   private changingTool = false;
@@ -821,18 +830,18 @@ class TerminalRegistryClass {
    * if a second SIGWINCH arrives before the first is handled, it is
    * silently dropped by the kernel.
    */
-  async forceFullRefresh(): Promise<void> {
+  async forceFullRefresh(sessions: Iterable<ManagedTerminal> = this.terminals.values()): Promise<void> {
     const targets: { mt: ManagedTerminal; cols: number; rows: number }[] = [];
 
-    this.terminals.forEach((mt) => {
-      if (!mt.container.classList.contains('active') || mt.ended) return;
+    for (const mt of sessions) {
+      if (!mt.container.classList.contains('active') || mt.ended) continue;
       // 镜像(被远端主控)会话:PTY 尺寸归主控,shrink/restore 会打碎镜像且越权 resize
-      if (isMirrored(mt.id)) return;
+      if (isMirrored(mt.id)) continue;
       const cols = mt.terminal.cols;
       const rows = mt.terminal.rows;
-      if (cols <= 1 || rows <= 0) return;
+      if (cols <= 1 || rows <= 0) continue;
       targets.push({ mt, cols, rows });
-    });
+    }
 
     if (targets.length === 0) return;
 
@@ -847,6 +856,7 @@ class TerminalRegistryClass {
 
     // Step 2: restore correct dimensions via fitAddon + backend.
     for (const { mt } of targets) {
+      if (mt.ended || this.terminals.get(mt.id) !== mt || isMirrored(mt.id)) continue;
       mt.fitAddon.fit();
       const newCols = mt.terminal.cols;
       const newRows = mt.terminal.rows;
@@ -1304,20 +1314,14 @@ class TerminalRegistryClass {
    * before reconnect and restore it after the replay finishes.
    */
   reconnectAll(port?: number, token?: string): void {
-    // Snapshot mouse modes BEFORE reconnect (RIS will wipe them).
-    const mouseSnapshots = new Map<string, { protocol: string; encoding: string }>();
-
     for (const mt of this.terminals.values()) {
       if (mt.ended || mt.ipcConnecting) continue;
 
-      // Save mouse mode state from xterm.js internals
+      let mouseRestore: string | undefined;
       try {
         const cms = (mt.terminal as any)._core?.coreMouseService;
         if (cms) {
-          mouseSnapshots.set(mt.id, {
-            protocol: cms.activeProtocol ?? 'NONE',
-            encoding: cms.activeEncoding ?? 'DEFAULT',
-          });
+          mouseRestore = buildMouseModeRestoreSeq(cms.activeProtocol, cms.activeEncoding);
         }
       } catch { /* ignore */ }
 
@@ -1335,22 +1339,18 @@ class TerminalRegistryClass {
 
       // Reconnect
       connectTerminal(mt, this.wsCallbacks, isMacPlatform || isWindowsPlatform);
-    }
 
-    // After ring-buffer replay completes:
-    //  1. Restore mouse modes (RIS wiped them).
-    //  2. Trigger SIGWINCH so TUI apps fully redraw (ring buffer is partial).
-    // 1.5s is generous enough for typical ring-buffer sizes over IPC.
-    if (mouseSnapshots.size > 0) {
-      setTimeout(() => {
-        for (const [id, snap] of mouseSnapshots) {
-          const mt = this.terminals.get(id);
-          if (!mt || mt.ended) continue;
-          const seq = buildMouseModeRestoreSeq(snap.protocol, snap.encoding);
-          if (seq) mt.terminal.write(seq);
-        }
-        void this.forceFullRefresh();
-      }, 1500);
+      // Restore only this incarnation after the ring-buffer replay. A new
+      // reconnect or a transfer cancels the previous timer.
+      if (mouseRestore !== undefined && !mt.ended) {
+        const timer = setTimeout(() => {
+          if (mt.replayTimer !== timer || mt.ended || this.terminals.get(mt.id) !== mt) return;
+          mt.replayTimer = null;
+          if (mouseRestore) mt.terminal.write(mouseRestore);
+          void this.forceFullRefresh([mt]);
+        }, 1500);
+        mt.replayTimer = timer;
+      }
     }
   }
 

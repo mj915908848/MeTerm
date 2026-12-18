@@ -455,3 +455,32 @@ test('a failed renderer disposer cannot strand the terminal or its listeners', t
   assert.equal(removed, true);
   assert.deepEqual(h.disposed, ['s1']);
 });
+
+test('replay timers cannot restore mouse modes on a newer connection or a reused id', () => {
+  const timers: Array<() => void> = [];
+  const writes: string[] = [];
+  const mt = {
+    ...fakeTerminal(), id: 'same',
+    terminal: { _core: { coreMouseService: { activeProtocol: 'DRAG' } }, write: (s: string) => writes.push(s) },
+  };
+  const registry = {
+    terminals: new Map([['same', mt]]),
+    forceFullRefresh: () => writes.push('refresh'),
+  };
+  const reconnect = loadMethod<() => void>('reconnectAll', ['port', 'token'], {
+    disconnectTerminal, startTransferGrace() {}, connectTerminal() {},
+    isMacPlatform: true, isWindowsPlatform: false,
+    buildMouseModeRestoreSeq: () => 'restore',
+    setTimeout: (fn: () => void) => { timers.push(fn); return {}; },
+  });
+  reconnect.call(registry);
+  reconnect.call(registry);
+  timers[0]();
+  assert.deepEqual(writes, []);
+  timers[1]();
+  assert.deepEqual(writes, ['restore', 'refresh']);
+  reconnect.call(registry);
+  registry.terminals.set('same', { ...mt });
+  timers[2]();
+  assert.deepEqual(writes, ['restore', 'refresh']);
+});

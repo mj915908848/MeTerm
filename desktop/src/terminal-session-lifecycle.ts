@@ -25,6 +25,8 @@ export function notifyTerminalSessionDisposed(sessionId: string): void {
 export function disconnectTerminal(mt: ManagedTerminal): void {
   if (mt.reconnectTimer != null) clearTimeout(mt.reconnectTimer);
   mt.reconnectTimer = null;
+  if (mt.replayTimer != null) clearTimeout(mt.replayTimer);
+  mt.replayTimer = null;
   if (mt.graceTimer != null) clearTimeout(mt.graceTimer);
   mt.graceTimer = null;
   mt._transferGrace = false;
