@@ -367,9 +367,6 @@ function buildTransferPayload(tabId: string, targetLabel: string): TabTransferPa
   const leaves = getAllLeaves(tab.splitRoot);
   const sessions: TabTransferSessionInfo[] = leaves.map((leaf) => {
     const mt = TerminalRegistry.get(leaf.sessionId);
-    // Mark source terminal as transferring to suppress MsgRoleChange events
-    // that may arrive when the target window connects with the same clientId.
-    if (mt) mt._transferGrace = true;
     const isSSH = DrawerManager.has(leaf.sessionId);
     const sshInfo = isSSH ? DrawerManager.getServerInfo(leaf.sessionId) : undefined;
     const info: TabTransferSessionInfo = {
@@ -384,17 +381,7 @@ function buildTransferPayload(tabId: string, targetLabel: string): TabTransferPa
     // Close source connection immediately after capturing data to prevent
     // overlap with the target window's new connection (which would cause
     // the server to count 2 connected clients and show the viewer capsule).
-    if (mt) {
-      mt.ended = true;
-      if (mt.transport) {
-        mt.transport.close();
-        mt.transport = null;
-      }
-      if (mt.ws) {
-        mt.ws.close();
-        mt.ws = null;
-      }
-    }
+    if (mt) TerminalRegistry.releaseForTransfer(mt.id);
     return info;
   });
 

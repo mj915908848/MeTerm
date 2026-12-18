@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { notifyTerminalSessionDisposed, onTerminalSessionDisposed } from '../src/terminal-session-lifecycle.ts';
+import { disconnectTerminal, notifyTerminalSessionDisposed, onTerminalSessionDisposed } from '../src/terminal-session-lifecycle.ts';
 import { getShellType, knownShellType, setShellType } from '../src/terminal-shell-type.ts';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -119,11 +119,14 @@ function harness(t: TestContext) {
   // learns that teardown dropped the SSH dir probe.
   const thumbnailFeedsDiscarded: unknown[] = [];
   const scope = {
+    disconnectTerminal, clearMirror: () => {},
     clearSSHDirProbe: (sessionId: string) => { probed.push(sessionId); },
     discardThumbnailFeed: (mt: unknown) => { thumbnailFeedsDiscarded.push(mt); },
     releaseTerminalWebgl: (mt: ReturnType<typeof fakeTerminal>) => { mt.webglAddon.dispose(); },
     clearTimeout,
   };
+  registry.disposeSession = loadMethod('disposeSession', ['sessionId'], scope);
+  registry.releaseForTransfer = loadMethod('releaseForTransfer', ['sessionId'], scope);
   const detach = loadMethod<(id: string) => void>('detach', ['sessionId'], scope);
   const destroy = loadMethod<(id: string) => void>('destroy', ['sessionId'], scope);
 
@@ -424,4 +427,31 @@ test('terminal OSC detection reaches the correct AI pane without loading AI tool
   notifyTerminalSessionDisposed('shell-left');
   assert.equal(buildToolContext('shell-left').shellType, 'bash');
   assert.equal(buildToolContext('shell-right').shellType, 'fish');
+});
+
+test('transfer releases ownership before native close, then teardown runs exactly once', t => {
+  const h = harness(t);
+  const mt = (h.registry.terminals as Map<string, ReturnType<typeof fakeTerminal>>).get('s1')!;
+  const closes: unknown[] = [];
+  mt.transport.close = () => {
+    closes.push([mt.ended, mt.transport, mt.ws]);
+  };
+  h.call(h.registry.releaseForTransfer as (id: string) => void, 's1');
+  assert.deepEqual(h.disposed, []);
+  assert.deepEqual(closes, [[true, null, null]]);
+  h.call(h.detach, 's1');
+  h.call(h.destroy, 's1');
+  assert.deepEqual(closes, [[true, null, null]]);
+  assert.deepEqual(h.disposed, ['s1']);
+});
+
+test('a failed renderer disposer cannot strand the terminal or its listeners', t => {
+  const h = harness(t);
+  const mt = (h.registry.terminals as Map<string, ReturnType<typeof fakeTerminal>>).get('s1')!;
+  let removed = false;
+  mt.canvasAddon.dispose = () => { throw new Error('renderer unavailable'); };
+  mt.container.remove = () => { removed = true; };
+  h.call(h.destroy, 's1');
+  assert.equal(removed, true);
+  assert.deepEqual(h.disposed, ['s1']);
 });

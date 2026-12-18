@@ -1,3 +1,5 @@
+import type { ManagedTerminal } from './terminal-types';
+
 type SessionDisposedListener = (sessionId: string) => void;
 
 const sessionDisposedListeners = new Set<SessionDisposedListener>();
@@ -17,4 +19,27 @@ export function notifyTerminalSessionDisposed(sessionId: string): void {
       // A misbehaving disposer must not break session teardown.
     }
   }
+}
+
+/** Drop ownership before closing. A synchronous close must not schedule a retry. */
+export function disconnectTerminal(mt: ManagedTerminal): void {
+  if (mt.reconnectTimer != null) clearTimeout(mt.reconnectTimer);
+  mt.reconnectTimer = null;
+  if (mt.graceTimer != null) clearTimeout(mt.graceTimer);
+  mt.graceTimer = null;
+  mt._transferGrace = false;
+  const { transport, ws } = mt;
+  mt.transport = null;
+  mt.ws = null;
+  try { transport?.close(); } catch (error) { console.warn('IPC close failed', error); }
+  try { ws?.close(); } catch (error) { console.warn('WebSocket close failed', error); }
+}
+
+export function startTransferGrace(mt: ManagedTerminal): void {
+  if (mt.graceTimer != null) clearTimeout(mt.graceTimer);
+  mt._transferGrace = true;
+  mt.graceTimer = setTimeout(() => {
+    mt.graceTimer = null;
+    mt._transferGrace = false;
+  }, 3000);
 }

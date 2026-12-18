@@ -36,7 +36,7 @@ import {
   terminalBehaviorOptions,
 } from './terminal-settings';
 import { scheduleResize as _scheduleResize, sendResize } from './terminal-resize';
-import { isMirrored } from './viewer-mirror';
+import { clearMirror, isMirrored } from './viewer-mirror';
 import { setupKeyHandler, setupPasteListener, applyWKWebViewIMEFix } from './terminal-ime';
 import { handleOscEvents, type OscHandlerCallbacks } from './terminal-osc';
 import { setShellType } from './terminal-shell-type';
@@ -50,7 +50,7 @@ import { setupClickToMoveCursor } from './terminal-click-move';
 import { discardThumbnailFeed } from './terminal-thumbnail-feed';
 import { loadTerminalWebgl, releaseTerminalWebgl, scheduleTerminalRendererRecovery } from './terminal-render-recovery';
 import {
-  onTerminalSessionDisposed,
+  disconnectTerminal, startTransferGrace, onTerminalSessionDisposed,
   notifyTerminalSessionDisposed,
 } from './terminal-session-lifecycle';
 
@@ -1053,48 +1053,15 @@ class TerminalRegistryClass {
   }
 
   detach(sessionId: string): void {
+    this.disposeSession(sessionId);
+  }
+
+  /** Keep the source view until transfer acknowledgement, but yield the native client now. */
+  releaseForTransfer(sessionId: string): void {
     const mt = this.terminals.get(sessionId);
     if (!mt) return;
-    // Mark as ended to prevent reconnection attempts from onclose handler
     mt.ended = true;
-    // Stop timers and observers
-    if (mt.reconnectTimer) clearTimeout(mt.reconnectTimer);
-    if (mt.resizeDebounce !== null) clearTimeout(mt.resizeDebounce);
-    mt.settleTimers.forEach((timer) => clearTimeout(timer));
-    if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
-    if (mt.observer) mt.observer.disconnect();
-    // Detach inline completion
-    const ic = mt.inlineCompletion;
-    if (ic) ic.detach();
-    this.inputListeners.delete(sessionId);
-    this.outputListeners.delete(sessionId);
-    this.shellStateListeners.delete(sessionId);
-    // Close transport (IPC) and WebSocket
-    if (mt.transport) mt.transport.close();
-    if (mt.ws) mt.ws.close();
-    // Dispose xterm instances
-    if (mt.ligaturesAddon) mt.ligaturesAddon.dispose();
-    if (mt.canvasAddon) mt.canvasAddon.dispose();
-    releaseTerminalWebgl(mt);
-    mt._oscMarkerResolvers.clear();
-    discardThumbnailFeed(mt);
-    mt.thumbnailTerminal?.dispose();
-    mt.terminal.dispose();
-    mt.thumbnailContainer.remove();
-    mt.container.remove();
-    // Remove from registry
-    this.terminals.delete(sessionId);
-    this.resizeGeneration.delete(sessionId);
-    // Per-session liveness bookkeeping — `destroy()` always cleared these,
-    // `detach()` did not, so a detached-then-reused id kept its stale ping
-    // timestamps and SSH dir probe.
-    this.pingTimestamps.delete(sessionId);
-    this.lastPongTime.delete(sessionId);
-    this.clearShellTitleScan(sessionId);
-    this.thumbnailCache.delete(sessionId);
-    this.lastInputPingTime.delete(sessionId);
-    clearSSHDirProbe(sessionId);
-    this.notifySessionDisposed(sessionId);
+    disconnectTerminal(mt);
   }
 
   /**
@@ -1323,7 +1290,7 @@ class TerminalRegistryClass {
     // false "remote control" overlays caused by the old connection still
     // being active when the new one connects.
     if (mt._transferGrace) {
-      setTimeout(() => { mt._transferGrace = false; }, 3000);
+      startTransferGrace(mt);
     }
   }
 
@@ -1358,30 +1325,13 @@ class TerminalRegistryClass {
       if (port !== undefined && port > 0) mt._port = port;
       if (token !== undefined && token !== '') mt._token = token;
 
-      // Cancel any pending reconnect timer
-      if (mt.reconnectTimer) {
-        clearTimeout(mt.reconnectTimer);
-        mt.reconnectTimer = null;
-      }
-
-      // Reset reconnect counter
+      disconnectTerminal(mt);
       mt.reconnectAttempt = 0;
-
-      // Close existing transport/WebSocket if still open/connecting
-      if (mt.transport) {
-        try { mt.transport.close(); } catch { /* ignore */ }
-        mt.transport = null;
-      }
-      if (mt.ws) {
-        try { mt.ws.close(); } catch { /* ignore */ }
-        mt.ws = null;
-      }
 
       // Suppress role-change events during the reconnect window to prevent
       // false "remote control" overlays when both old and new server-side
       // connections are briefly active for the same session.
-      mt._transferGrace = true;
-      setTimeout(() => { mt._transferGrace = false; }, 3000);
+      startTransferGrace(mt);
 
       // Reconnect
       connectTerminal(mt, this.wsCallbacks, isMacPlatform || isWindowsPlatform);
@@ -1405,47 +1355,22 @@ class TerminalRegistryClass {
   }
 
   destroy(sessionId: string): void {
+    this.disposeSession(sessionId);
+  }
+
+  private disposeSession(sessionId: string): void {
     const mt = this.terminals.get(sessionId);
-    if (!mt) {
-      return;
-    }
+    if (!mt) return;
+    // Invalidate callbacks before any disposer can re-enter the registry.
+    this.terminals.delete(sessionId);
     mt.ended = true;
-    const completion = mt.inlineCompletion;
-    if (completion) completion.detach();
+    disconnectTerminal(mt);
+    if (mt.resizeDebounce !== null) clearTimeout(mt.resizeDebounce);
+    mt.settleTimers.forEach(timer => clearTimeout(timer));
+    if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
     this.inputListeners.delete(sessionId);
     this.outputListeners.delete(sessionId);
     this.shellStateListeners.delete(sessionId);
-    if (mt.reconnectTimer) {
-      clearTimeout(mt.reconnectTimer);
-    }
-    if (mt.resizeDebounce !== null) {
-      clearTimeout(mt.resizeDebounce);
-    }
-    mt.settleTimers.forEach((timer) => clearTimeout(timer));
-    if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
-    if (mt.observer) {
-      mt.observer.disconnect();
-    }
-    if (mt.ligaturesAddon) {
-      mt.ligaturesAddon.dispose();
-    }
-    if (mt.canvasAddon) {
-      mt.canvasAddon.dispose();
-    }
-    releaseTerminalWebgl(mt);
-    if (mt.transport) {
-      mt.transport.close();
-    }
-    if (mt.ws) {
-      mt.ws.close();
-    }
-    mt._oscMarkerResolvers.clear();
-    discardThumbnailFeed(mt);
-    mt.thumbnailTerminal?.dispose();
-    mt.terminal.dispose();
-    mt.thumbnailContainer.remove();
-    mt.container.remove();
-    this.terminals.delete(sessionId);
     this.resizeGeneration.delete(sessionId);
     this.pingTimestamps.delete(sessionId);
     this.lastPongTime.delete(sessionId);
@@ -1453,6 +1378,25 @@ class TerminalRegistryClass {
     this.thumbnailCache.delete(sessionId);
     this.lastInputPingTime.delete(sessionId);
     clearSSHDirProbe(sessionId);
+    clearMirror(sessionId);
+    mt._oscMarkerResolvers.clear();
+
+    // An add-on may already have lost its rendering context. Still release
+    // every other resource and notify consumers exactly once.
+    for (const release of [
+      () => mt.observer?.disconnect(),
+      () => mt.inlineCompletion?.detach(),
+      () => mt.ligaturesAddon?.dispose(),
+      () => mt.canvasAddon?.dispose(),
+      () => releaseTerminalWebgl(mt),
+      () => discardThumbnailFeed(mt),
+      () => mt.thumbnailTerminal?.dispose(),
+      () => mt.terminal.dispose(),
+      () => mt.thumbnailContainer.remove(),
+      () => mt.container.remove(),
+    ]) {
+      try { release(); } catch (error) { console.warn('Terminal cleanup failed', error); }
+    }
     this.notifySessionDisposed(sessionId);
   }
 }
