@@ -1,4 +1,4 @@
-import { failureMessage } from '../src/ssh-failure.ts';
+import { failureMessage, sshEndpoint } from '../src/ssh-failure.ts';
 import * as symbols from '../src/icons.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +45,7 @@ function setup(t, platform = 'mac', failure = '') {
     './tabs': { TabManager: { findTabBySessionId: () => ({id:'tab'}), getActiveSessionId: () => null } },
     './drawer': { DrawerManager: {notifyDisconnect() {}} },
     './i18n': { t: key => key, getLanguage: () => 'zh' },
-    './ssh-failure': { failureMessage },
+    './ssh-failure': { failureMessage, sshEndpoint },
     './ssh-saved-session': { createSSHSessionForConfig: async config => { attempts.push(config.host); if (failure) throw new Error(failure); return 'new'; } },
     './session-manager': {
       attachRemoteSession: (_tab, _old, id) => { attached.push(id); return false; },
@@ -58,6 +58,7 @@ function setup(t, platform = 'mac', failure = '') {
   const overlay = mt.container.children[0];
   return {
     attempts, attached, released, dispose: () => dispose('a'), remove: () => api.removeReconnectOverlay('a'),
+    status: overlay.children.find(el => el.className === 'ssh-reconnect-msg')!.children[0],
     error: overlay.children.find(el => el.className === 'ssh-reconnect-error')!,
     manual: overlay.children.find(el => el.className === 'ssh-reconnect-btn')!,
     wait: overlay.children.find(el => el.className.includes('ssh-online-retry')),
@@ -103,8 +104,10 @@ test('one opt-in attempt after stable connectivity and a visible window', async 
 test('cancel and terminal disposal both disarm a pending retry', t => {
   const w = setup(t, 'windows');
   w.wait!.click();
+  assert.equal(w.status.textContent, 'sshWaitingOnline');
   w.network(true);
   w.wait!.click();
+  assert.equal(w.status.textContent, 'disconnected');
   w.tick();
   w.network(false);
   w.wait!.click();
@@ -134,8 +137,10 @@ test('unsupported platforms do not offer an online login', t => {
 test('failed retry restores the button and shows only an actionable reason', async t => {
   const w = setup(t, 'mac', 'permission denied (private details)');
   const login = w.manual.click();
+  assert.equal(w.status.textContent, 'reconnecting');
   assert.equal(w.manual.disabled, true);
   await login;
+  assert.equal(w.status.textContent, 'disconnected');
   assert.equal(w.manual.disabled, false);
   assert.equal(w.manual.ariaBusy, 'false');
   assert.equal(w.error.textContent, '认证失败，请检查账号和凭据。');

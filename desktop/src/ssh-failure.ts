@@ -2,6 +2,11 @@ import type { Tab } from './tabs';
 import type { SSHConnectionConfig } from './ssh';
 import { sameConnection } from './connection-identity.ts';
 
+export function sshEndpoint({ username, host, port }: Pick<SSHConnectionConfig, 'username' | 'host' | 'port'>): string {
+  const address = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+  return `${username}@${address}:${port || 22}`;
+}
+
 const networkFailure = /ssh_network_(unreachable|denied)|no route to host|network is unreachable|tcp connect .*?(permission denied|operation not permitted)/i;
 
 export function networkRecoveryHint(error: string, zh: boolean): string {

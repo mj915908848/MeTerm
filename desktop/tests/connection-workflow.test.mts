@@ -12,6 +12,7 @@ const config = { name: 'web', host: 'web.internal', port: 22, username: 'admin',
 
 class El {
   children: El[] = [];
+  open = false;
   style: any = {};
   textContent = '';
   onclick?: () => void;
@@ -167,10 +168,14 @@ test('AI sends only the approved failure category preview without tools, credent
   });
   assert.equal(mod.renderSSHFailure(tab, panel), true);
   const card = panel.children[0].children[0];
-  const [, , , actions, diagnosisPanel] = card.children;
-  actions.children[2].onclick!();
+  const [, , , actions, details, diagnosisPanel] = card.children;
+  assert.equal(actions.children.length, 2);
+  assert.equal(details.children[1].textContent, raw);
   assert.equal(calls.length, 0);
-  const [, preview, send, answer] = diagnosisPanel.children;
+  const [, , preview, send, answer] = diagnosisPanel.children;
+  send.onclick!();
+  assert.equal(calls.length, 0);
+  diagnosisPanel.open = true;
   send.onclick!();
   assert.deepEqual(calls, [{ messages: [{ role: 'user', content: preview.textContent }], tools: undefined }]);
   assert.match(preview.textContent, /超时/);
@@ -264,8 +269,8 @@ test('macOS LAN guidance stays local and never labels an authentication error as
   });
   mod.renderSSHFailure(tab, panel);
   const card = panel.children[0].children[0];
-  assert.equal(card.children[4].textContent, recoveryHint);
-  const preview = card.children[5].children[1].textContent;
+  assert.equal(card.children[3].textContent, recoveryHint);
+  const preview = card.children[6].children[2].textContent;
   assert.ok(preview.includes(reason));
   assert.doesNotMatch(preview, /MeTerm Dev|本地网络/);
 });
@@ -275,4 +280,11 @@ test('Windows network failures keep platform-specific guidance', t => {
   const message = failure.failureMessage('ssh_network_unreachable', false);
   assert.match(message, /firewall/);
   assert.doesNotMatch(message, /MeTerm Dev|Local Network/);
+});
+
+test('failure and reconnect labels disambiguate IPv6 addresses and ports', () => {
+  for (const host of ['2001:db8::1', '[2001:db8::1]']) {
+    assert.equal(failure.sshEndpoint({ ...config, host, port: 2222 }), 'admin@[2001:db8::1]:2222');
+  }
+  assert.equal(failure.sshEndpoint(config), 'admin@web.internal:22');
 });

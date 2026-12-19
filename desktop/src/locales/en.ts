@@ -104,6 +104,7 @@ export const en = {
   statusTooltipSessions: 'Tabs: {count}',
   statusStartFailed: 'Failed to start meterm',
   reconnect: 'Reconnect',
+  sshWaitingOnline: 'Waiting to reconnect',
   retryWhenOnline: 'Reconnect once when online',
   cancelOnlineRetry: 'Cancel scheduled reconnect',
   active: 'Active',

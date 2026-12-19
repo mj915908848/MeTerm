@@ -106,6 +106,7 @@ export const zh = {
   statusTooltipSessions: '标签：{count}',
   statusStartFailed: '启动 meterm 失败',
   reconnect: '重新连接',
+  sshWaitingOnline: '等待联网后重连',
   retryWhenOnline: '联网后重连一次',
   cancelOnlineRetry: '取消联网重连',
   active: '当前',

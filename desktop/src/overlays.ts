@@ -4,7 +4,7 @@ import { icon as uiIcon } from './icons';
  * Extracted from main.ts. Uses callback injection for main-loop functions to avoid circular deps.
  */
 import { t, getLanguage } from './i18n';
-import { failureMessage } from './ssh-failure';
+import { failureMessage, sshEndpoint } from './ssh-failure';
 import { escapeHtml, StatusBar } from './status-bar';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
@@ -43,7 +43,7 @@ export function setOverlayCallbacks(opts: {
 
 export function showSSHConnectingPlaceholder(config: SSHConnectionConfig): void {
   showConnectingPlaceholder(
-    `${t('connecting')} ${config.username}@${config.host}:${config.port}...`,
+    `${t('connecting')} ${sshEndpoint(config)}…`,
   );
 }
 
@@ -123,8 +123,13 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   const msgEl = document.createElement('div');
   msgEl.className = 'ssh-reconnect-msg';
   msgEl.role = 'status';
-  msgEl.textContent = `${config.username}@${config.host}:${config.port || 22} · ${t('disconnected')}`;
-  msgEl.title = msgEl.textContent;
+  const state = document.createElement('strong');
+  state.textContent = t('disconnected');
+  const address = document.createElement('span');
+  address.textContent = sshEndpoint(config);
+  address.title = address.textContent;
+  msgEl.appendChild(state);
+  msgEl.appendChild(address);
 
   const btn = document.createElement('button');
   btn.className = 'ssh-reconnect-btn';
@@ -157,6 +162,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     wait.className = 'ssh-reconnect-btn ssh-online-retry';
     overlay.insertBefore(wait, errorEl);
     const watcher = watchOnlineRetry(window, document, (offline, armed) => {
+      if (!reconnecting) state.textContent = t(armed ? 'sshWaitingOnline' : 'disconnected');
       wait.hidden = !offline && !armed;
       wait.textContent = t(armed ? 'cancelOnlineRetry' : 'retryWhenOnline');
     }, () => {
@@ -173,7 +179,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     btn.ariaBusy = 'true';
     btn.disabled = true;
     btn.classList.add('is-reconnecting');
-    btn.querySelector('span')!.textContent = t('connecting') || 'Connecting...';
+    state.textContent = t('reconnecting');
     overlay.classList.add('reconnecting');
     errorEl.textContent = '';
     if (focused()) StatusBar.setConnection('connecting', `${config.username}@${config.host}`);
@@ -200,7 +206,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
       overlay.classList.remove('reconnecting');
 
       if (!current()) return;
-      btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
+      state.textContent = t('disconnected');
       errorEl.textContent = failureMessage(String(err), getLanguage() === 'zh');
       if (focused()) StatusBar.setConnection('disconnected', `${config.username}@${config.host}`);
     } finally {

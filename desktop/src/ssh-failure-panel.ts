@@ -1,7 +1,8 @@
+import { icon } from './icons';
 import { classifyError } from './ai-agent-errors';
 import { getLanguage, t } from './i18n';
 import { loadSavedConnections, showSSHModal } from './ssh';
-import { failures, retryConfig, failedTarget } from './ssh-failure';
+import { failures, retryConfig, failedTarget, sshEndpoint } from './ssh-failure';
 import { TabManager, type Tab } from './tabs';
 import { isVisibleTab } from './session-manager';
 import { StatusBar } from './status-bar';
@@ -18,11 +19,12 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
   root.className = 'ssh-connecting-placeholder ssh-failure';
   const card = document.createElement('section');
   const title = document.createElement('h2');
-  title.textContent = t('sshFailed');
+  title.innerHTML = icon('unplug', 20);
+  title.append(t('sshFailed'));
   const address = document.createElement('div');
+  address.className = 'ssh-failure-address';
   const refresh = () => {
-    const c = failure.target;
-    address.textContent = c.username + '@' + c.host + ':' + (c.port || 22);
+    address.textContent = sshEndpoint(failure.target);
   };
   refresh();
   const reason = document.createElement('p');
@@ -34,10 +36,14 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
   function action(label: string, click: () => void, primary = false) {
     const button = document.createElement('button');
     button.className = 'ssh-btn ' + (primary ? 'ssh-btn-primary' : 'ssh-btn-secondary');
-    button.textContent = label;
+    button.type = 'button';
+    button.innerHTML = icon(primary ? 'refreshCw' : 'pencil', 14);
+    const text = document.createElement('span');
+    text.textContent = label;
+    button.append(text);
     button.onclick = () => { if (current()) click(); };
     actions.append(button);
-    return button;
+    return { button, text, label };
   }
   const edit = () => {
     const config = retryConfig(failure, loadSavedConnections());
@@ -59,31 +65,47 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
       edit();
       return;
     }
-    retry.disabled = true;
+    retry.button.disabled = true;
+    retry.button.setAttribute('aria-busy', 'true');
+    retry.text.textContent = t('reconnecting');
     try {
       const { handleSSHConnect } = await import('./ssh-handler');
       if (current()) await handleSSHConnect(config, tab);
-    } finally { retry.disabled = false; }
+    } finally {
+      retry.button.disabled = false;
+      retry.button.setAttribute('aria-busy', 'false');
+      retry.text.textContent = retry.label;
+    }
   }, true);
   action(tr('编辑连接', 'Edit connection'), edit);
-  const diagnosis = document.createElement('div');
-  diagnosis.hidden = true;
-  action(tr('AI 诊断', 'AI diagnosis'), () => {
-    diagnosis.hidden = !diagnosis.hidden;
-  });
-  const details = document.createElement('details');
-  const summary = document.createElement('summary');
-  summary.textContent = tr('错误详情', 'Error details');
-  const error = document.createElement('pre');
-  error.textContent = failure.details;
-  details.append(summary, error);
-  card.append(title, address, reason, actions);
+  card.append(title, address, reason);
   if (failure.recoveryHint) {
     const hint = document.createElement('p');
+    hint.className = 'ssh-recovery-hint';
     hint.textContent = failure.recoveryHint;
     card.append(hint);
   }
-  card.append(diagnosis, details);
+  card.append(actions);
+
+  // Keep the local error and the model preview visually separate.
+  function disclosure(label: string, symbol: 'fileText' | 'ai') {
+    const section = document.createElement('details');
+    section.name = 'ssh-failure-information';
+    const summary = document.createElement('summary');
+    summary.innerHTML = icon(symbol, 15);
+    summary.append(label);
+    section.append(summary);
+    card.append(section);
+    return section;
+  }
+  if (failure.details) {
+    const details = disclosure(tr('错误详情', 'Error details'), 'fileText');
+    const error = document.createElement('pre');
+    error.textContent = failure.details;
+    details.append(error);
+  }
+  const diagnosis = disclosure(tr('AI 诊断', 'AI diagnosis'), 'ai');
+  diagnosis.className = 'ssh-diagnosis';
   root.append(card);
   panel.append(root);
   StatusBar.setError(failure.reason);
@@ -96,13 +118,14 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
   const evidence = document.createElement('pre');
   evidence.textContent = prompt;
   const send = document.createElement('button');
+  send.type = 'button';
   send.className = 'ssh-btn ssh-btn-secondary';
   send.textContent = tr('确认发送', 'Send');
   const answer = document.createElement('pre');
   answer.setAttribute('role', 'status');
   diagnosis.append(preview, evidence, send, answer);
   send.onclick = () => {
-    if (!current() || send.disabled) return;
+    if (!current() || !diagnosis.open || send.disabled) return;
     const s = loadSettings();
     const model = resolveActiveModel(s.aiProviders, s.aiActiveModel);
     if (!model) { answer.textContent = tr('请先配置 AI 模型。', 'Configure an AI model first.'); return; }
