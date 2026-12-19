@@ -44,7 +44,7 @@ async function refreshKeyHints(keyInput: HTMLInputElement, badge: HTMLElement): 
       badge.textContent = t('sshAgentBadge').replace('{count}', String(agent.key_count));
       badge.title = t('sshAgentBadgeHint');
       badge.dataset.ready = '1';
-      badge.style.display = '';
+      badge.style.display = keyInput.style.display === 'none' ? 'none' : '';
     } else {
       badge.dataset.ready = '0';
       badge.style.display = 'none';
@@ -676,15 +676,18 @@ function createConnectionForm(
   const form = document.createElement('div');
   form.className = supportsConnectionWorkflow ? 'ssh-form ssh-editor' : 'ssh-form';
 
+  // The inline editor and the dialog may coexist. Labels must target their own form.
+  const fieldId = (name: string) => (options.embedded ? 'ssh-inline-' : 'ssh-') + name;
+
   // Connection name
   const nameGroup = document.createElement('div');
   nameGroup.className = 'ssh-form-group';
   const nameLabel = document.createElement('label');
   nameLabel.textContent = t('sshConnectionName');
-  nameLabel.setAttribute('for', 'ssh-name');
+  nameLabel.setAttribute('for', fieldId('name'));
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
-  nameInput.id = 'ssh-name';
+  nameInput.id = fieldId('name');
   nameInput.className = 'ssh-input';
   nameInput.autocapitalize = 'off';
   nameInput.autocomplete = 'off';
@@ -693,7 +696,12 @@ function createConnectionForm(
   nameInput.value = prefill?.name || '';
   nameGroup.appendChild(nameLabel);
   nameGroup.appendChild(nameInput);
-  form.appendChild(nameGroup);
+  const identity = document.createElement('div');
+  identity.className = 'ssh-form-row ssh-identity';
+  if (supportsConnectionWorkflow) {
+    identity.appendChild(nameGroup);
+    form.appendChild(identity);
+  } else form.appendChild(nameGroup);
 
   // Host + Port row
   const hostRow = document.createElement('div');
@@ -703,10 +711,10 @@ function createConnectionForm(
   hostGroup.className = 'ssh-form-group ssh-form-group-flex';
   const hostLabel = document.createElement('label');
   hostLabel.textContent = t('sshHost');
-  hostLabel.setAttribute('for', 'ssh-host');
+  hostLabel.setAttribute('for', fieldId('host'));
   const hostInput = document.createElement('input');
   hostInput.type = 'text';
-  hostInput.id = 'ssh-host';
+  hostInput.id = fieldId('host');
   hostInput.className = 'ssh-input';
   hostInput.autocapitalize = 'off';
   hostInput.autocomplete = 'off';
@@ -721,12 +729,12 @@ function createConnectionForm(
   portGroup.className = 'ssh-form-group ssh-form-group-port';
   const portLabel = document.createElement('label');
   portLabel.textContent = t('sshPort');
-  portLabel.setAttribute('for', 'ssh-port');
+  portLabel.setAttribute('for', fieldId('port'));
   const portInput = document.createElement('input');
   portInput.type = 'text';
   portInput.inputMode = 'numeric';
   portInput.pattern = '[0-9]*';
-  portInput.id = 'ssh-port';
+  portInput.id = fieldId('port');
   portInput.className = 'ssh-input';
   portInput.value = String(prefill?.port || 22);
   // Select all on focus so paste replaces the default value
@@ -765,10 +773,10 @@ function createConnectionForm(
   userGroup.className = 'ssh-form-group ssh-form-group-flex';
   const userLabel = document.createElement('label');
   userLabel.textContent = t('sshUsername');
-  userLabel.setAttribute('for', 'ssh-username');
+  userLabel.setAttribute('for', fieldId('username'));
   const userInput = document.createElement('input');
   userInput.type = 'text';
-  userInput.id = 'ssh-username';
+  userInput.id = fieldId('username');
   userInput.className = 'ssh-input';
   userInput.autocapitalize = 'off';
   userInput.autocomplete = 'off';
@@ -784,7 +792,7 @@ function createConnectionForm(
 
   // Shared authentication state for the desktop picker and legacy icon toggle.
   const authSelect = document.createElement('select');
-  authSelect.id = 'ssh-authMethod';
+  authSelect.id = fieldId('authMethod');
   authSelect.style.display = 'none';
   const optPwd = document.createElement('option');
   optPwd.value = 'password';
@@ -795,7 +803,7 @@ function createConnectionForm(
   authSelect.value = prefill?.authMethod || 'password';
 
   const credLabel = document.createElement('label');
-  credLabel.id = 'ssh-cred-label';
+  credLabel.id = fieldId('cred-label');
   credLabel.textContent = authSelect.value === 'password' ? t('sshPassword') : t('sshPrivateKey');
 
   const credInputWrap = document.createElement('div');
@@ -803,7 +811,7 @@ function createConnectionForm(
 
   const pwdInput = document.createElement('input');
   pwdInput.type = 'password';
-  pwdInput.id = 'ssh-password';
+  pwdInput.id = fieldId('password');
   pwdInput.className = 'ssh-input';
   pwdInput.autocapitalize = 'off';
   pwdInput.autocomplete = 'off';
@@ -815,19 +823,20 @@ function createConnectionForm(
   const pwdToggleBtn = document.createElement('button');
   pwdToggleBtn.type = 'button';
   pwdToggleBtn.className = 'ssh-pwd-toggle';
-  pwdToggleBtn.title = 'Show/Hide';
+  pwdToggleBtn.title = t('sshShowPassword');
   const eyeOpenSvg = uiIcon('eye', 16, 'ssh-pwd-icon ssh-pwd-icon-show');
   const eyeClosedSvg = uiIcon('eyeOff', 16, 'ssh-pwd-icon ssh-pwd-icon-hide');
   pwdToggleBtn.innerHTML = eyeOpenSvg + eyeClosedSvg;
   pwdToggleBtn.addEventListener('click', () => {
     const isHidden = pwdInput.type === 'password';
+    pwdToggleBtn.title = isHidden ? t('sshHidePassword') : t('sshShowPassword');
     pwdInput.type = isHidden ? 'text' : 'password';
     pwdToggleBtn.classList.toggle('is-visible', isHidden);
   });
 
   const keyInput = document.createElement('input');
   keyInput.type = 'text';
-  keyInput.id = 'ssh-privateKey';
+  keyInput.id = fieldId('privateKey');
   keyInput.className = 'ssh-input';
   keyInput.autocapitalize = 'off';
   keyInput.autocomplete = 'off';
@@ -920,7 +929,7 @@ function createConnectionForm(
   keyLadderRow.style.fontSize = '12px';
   const keyLadderCheckbox = document.createElement('input');
   keyLadderCheckbox.type = 'checkbox';
-  keyLadderCheckbox.id = 'ssh-use-desktop-key-ladder';
+  keyLadderCheckbox.id = fieldId('use-desktop-key-ladder');
   keyLadderCheckbox.checked = prefill?.usesDesktopKeyLadder === true;
   const keyLadderText = document.createElement('span');
   keyLadderText.textContent = t('sshUseDesktopKeyLadder');
@@ -949,6 +958,12 @@ function createConnectionForm(
     keyInput.style.display = isPassword ? 'none' : '';
     keyBrowseBtn.style.display = isPassword ? 'none' : '';
     agentBadge.style.display = isPassword ? 'none' : (agentBadge.dataset.ready === '1' ? '' : 'none');
+    credLabel.htmlFor = isPassword ? pwdInput.id : keyInput.id;
+    if (!isPassword) {
+      pwdInput.type = 'password';
+      pwdToggleBtn.title = t('sshShowPassword');
+      pwdToggleBtn.classList.toggle('is-visible', false);
+    }
     credLabel.textContent = isPassword ? t('sshPassword') : t('sshPrivateKey');
     authToggleBtn.title = isPassword ? t('sshAuthKey') : t('sshAuthPassword');
     // Toggle icon: show lock for password mode, key for key mode
@@ -971,7 +986,7 @@ function createConnectionForm(
   // Status message area
   const statusMsg = document.createElement('div');
   statusMsg.className = 'ssh-form-status';
-  statusMsg.id = 'ssh-form-status';
+  statusMsg.id = fieldId('form-status');
   statusMsg.setAttribute('role', 'status');
   if (!supportsConnectionWorkflow) form.appendChild(statusMsg);
 
@@ -982,8 +997,15 @@ function createConnectionForm(
   proxySummary.className = 'ssh-proxy-summary';
   const proxyArrow = document.createElement('span');
   proxyArrow.className = 'ssh-proxy-arrow';
-  proxyArrow.textContent = '▾';
-  proxySummary.append(t('advancedOptions'), proxyArrow);
+  const route = document.createElement('span');
+  route.className = 'ssh-proxy-route';
+  if (supportsConnectionWorkflow) {
+    proxyArrow.innerHTML = uiIcon('chevronRight', 14);
+    proxySummary.append(proxyArrow, t('sshProxySettings'), route);
+  } else {
+    proxyArrow.textContent = '▾';
+    proxySummary.append(t('advancedOptions'), proxyArrow);
+  }
   proxySection.appendChild(proxySummary);
 
   // Proxy type selector
@@ -992,7 +1014,8 @@ function createConnectionForm(
   const proxyTypeLabel = document.createElement('label');
   proxyTypeLabel.textContent = t('sshProxyType');
   const proxyTypeSelect = document.createElement('select');
-  proxyTypeSelect.id = 'ssh-proxy-type';
+  proxyTypeSelect.id = fieldId('proxy-type');
+  proxyTypeLabel.htmlFor = proxyTypeSelect.id;
   proxyTypeSelect.className = 'ssh-input';
   for (const [val, label] of [['', t('sshProxyNone')], ['socks5', 'SOCKS5'], ['http', 'HTTP CONNECT']]) {
     const opt = document.createElement('option');
@@ -1016,7 +1039,8 @@ function createConnectionForm(
   proxyHostLabel.textContent = t('sshProxyHost');
   const proxyHostInput = document.createElement('input');
   proxyHostInput.type = 'text';
-  proxyHostInput.id = 'ssh-proxy-host';
+  proxyHostInput.id = fieldId('proxy-host');
+  proxyHostLabel.htmlFor = proxyHostInput.id;
   proxyHostInput.className = 'ssh-input';
   proxyHostInput.value = prefill?.proxyHost || '';
   proxyHostInput.placeholder = '127.0.0.1';
@@ -1032,7 +1056,8 @@ function createConnectionForm(
   proxyPortInput.type = 'text';
   proxyPortInput.inputMode = 'numeric';
   proxyPortInput.pattern = '[0-9]*';
-  proxyPortInput.id = 'ssh-proxy-port';
+  proxyPortInput.id = fieldId('proxy-port');
+  proxyPortLabel.htmlFor = proxyPortInput.id;
   proxyPortInput.className = 'ssh-input';
   proxyPortInput.value = prefill?.proxyPort ? String(prefill.proxyPort) : '';
   proxyPortInput.placeholder = '1080';
@@ -1062,7 +1087,8 @@ function createConnectionForm(
   proxyUserLabel.textContent = t('sshProxyUsername');
   const proxyUserInput = document.createElement('input');
   proxyUserInput.type = 'text';
-  proxyUserInput.id = 'ssh-proxy-username';
+  proxyUserInput.id = fieldId('proxy-username');
+  proxyUserLabel.htmlFor = proxyUserInput.id;
   proxyUserInput.className = 'ssh-input';
   proxyUserInput.value = prefill?.proxyUsername || '';
   proxyUserInput.autocomplete = 'off';
@@ -1075,7 +1101,8 @@ function createConnectionForm(
   proxyPassLabel.textContent = t('sshProxyPassword');
   const proxyPassInput = document.createElement('input');
   proxyPassInput.type = 'password';
-  proxyPassInput.id = 'ssh-proxy-password';
+  proxyPassInput.id = fieldId('proxy-password');
+  proxyPassLabel.htmlFor = proxyPassInput.id;
   proxyPassInput.className = 'ssh-input';
   proxyPassInput.value = prefill?.proxyPassword || '';
   proxyPassGroup.appendChild(proxyPassLabel);
@@ -1085,14 +1112,19 @@ function createConnectionForm(
   proxyAuthRow.appendChild(proxyPassGroup);
   proxySection.appendChild(proxyAuthRow);
 
+  const updateRoute = () => {
+    route.textContent = proxyTypeSelect.selectedOptions?.[0]?.textContent || t('sshProxyNone');
+  };
+  updateRoute();
   proxyTypeSelect.addEventListener('change', () => {
+    updateRoute();
     const show = proxyTypeSelect.value !== '';
     proxyHostRow.style.display = show ? '' : 'none';
     proxyAuthRow.style.display = show ? '' : 'none';
   });
 
   if (prefill?.proxyType) proxySection.open = true;
-  form.appendChild(proxySection);
+  if (!supportsConnectionWorkflow) form.appendChild(proxySection);
 
   // Read through this form's own elements, never `document.getElementById`: the
   // home page embeds a form while the modal can open another, and an id lookup
@@ -1128,11 +1160,13 @@ function createConnectionForm(
 
   // ── Group selector ──
   const groupRow = document.createElement('div');
-  groupRow.className = 'ssh-form-row ssh-group-row';
+  groupRow.className = supportsConnectionWorkflow ? 'ssh-form-group' : 'ssh-form-row ssh-group-row';
   const groupLabel = document.createElement('label');
   groupLabel.className = 'ssh-form-label';
-  groupLabel.textContent = t('homeGroupMoveToGroup');
+  groupLabel.textContent = supportsConnectionWorkflow ? t('sshGroup') : t('homeGroupMoveToGroup');
   const groupSelect = document.createElement('select');
+  groupSelect.id = fieldId('group');
+  groupLabel.htmlFor = groupSelect.id;
   groupSelect.className = 'ssh-select ssh-group-select';
   const noneOpt = document.createElement('option');
   noneOpt.value = '';
@@ -1151,8 +1185,10 @@ function createConnectionForm(
   }
   groupRow.appendChild(groupLabel);
   groupRow.appendChild(groupSelect);
-  if (supportsConnectionWorkflow) form.append(groupRow, proxySection, statusMsg);
-  else form.appendChild(groupRow);
+  if (supportsConnectionWorkflow) {
+    identity.appendChild(groupRow);
+    form.append(proxySection, statusMsg);
+  } else form.appendChild(groupRow);
 
   // Buttons row
   const btnRow = document.createElement('div');
@@ -1172,8 +1208,14 @@ function createConnectionForm(
     proxyPortInput.value, keyLadderCheckbox.checked, groupSelect.value]);
   let savedSnapshot = snapshot();
   let invalid: HTMLInputElement | undefined;
+  const fieldError = document.createElement('div');
+  fieldError.className = 'ssh-field-error';
+  fieldError.id = fieldId('field-error');
+  fieldError.setAttribute('role', 'alert');
   const resetFeedback = () => {
     invalid?.removeAttribute('aria-invalid');
+    invalid?.removeAttribute('aria-describedby');
+    fieldError.remove();
     invalid = undefined;
     clearStatus();
   };
@@ -1184,8 +1226,11 @@ function createConnectionForm(
     const reject = (input: HTMLInputElement, message: string) => {
       invalid = input;
       input.setAttribute('aria-invalid', 'true');
-      showStatus(message, 'error');
+      input.setAttribute('aria-describedby', fieldError.id);
+      fieldError.textContent = message;
+      input.closest('.ssh-form-row')?.after(fieldError);
       input.focus();
+      fieldError.scrollIntoView({ block: 'nearest' });
       return false;
     };
     const required = (field: string) => t('sshRequiredField').replace('{field}', field);
@@ -1219,7 +1264,8 @@ function createConnectionForm(
   const saveBtn = actionButton('save', t('sshSaveConnection'),
     options.embedded && supportsConnectionWorkflow ? 'ssh-btn-primary' : 'ssh-btn-secondary');
   const connectBtn = actionButton('connect', t('sshConnectBtn'), 'ssh-btn-primary');
-  const connectSaveBtn = actionButton('connect-save', t('sshConnectAndSave'), 'ssh-btn-primary ssh-btn-connect-save');
+  const connectSaveBtn = actionButton('connect-save', t('sshConnectAndSave'),
+    supportsConnectionWorkflow ? 'ssh-btn-secondary' : 'ssh-btn-primary ssh-btn-connect-save');
   const actions = [testBtn, saveBtn, connectBtn, connectSaveBtn];
 
   async function runAction(action: Action) {
@@ -1340,7 +1386,11 @@ export function showSSHModal(
 
   const header = document.createElement('div');
   header.className = 'ssh-modal-header';
-  header.innerHTML = `<h3>${t('sshNewConnection')}</h3>`;
+  const title = supportsConnectionWorkflow ? t(prefill ? 'sshEditTitle' : 'sshNewTitle') : t('sshNewConnection');
+  header.innerHTML = `<h3>${title}</h3>`;
+  modal.tabIndex = -1;
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-label', title);
 
   const formEl = createConnectionForm(prefill, (config) => {
     const connect = connectHere ?? onConnectHandler;
@@ -1364,6 +1414,7 @@ export function showSSHModal(
       return;
     }
     confirmOpen = true;
+    const previousFocus = document.activeElement;
     // Show inline confirm bar
     const confirmBar = document.createElement('div');
     confirmBar.className = 'ssh-confirm-bar';
@@ -1377,18 +1428,24 @@ export function showSSHModal(
     discardBtn.className = 'ssh-btn ssh-btn-danger ssh-btn-sm';
     discardBtn.textContent = t('sshUnsavedDiscard');
 
-    cancelBtn.onclick = () => { confirmBar.remove(); confirmOpen = false; };
+    cancelBtn.onclick = () => {
+      confirmBar.remove();
+      confirmOpen = false;
+      if (previousFocus instanceof HTMLElement && modal.contains(previousFocus)) previousFocus.focus();
+    };
     discardBtn.onclick = () => { confirmBar.remove(); confirmOpen = false; closeSSHModal(); };
 
     confirmBar.appendChild(msgSpan);
     confirmBar.appendChild(cancelBtn);
     confirmBar.appendChild(discardBtn);
     modal.appendChild(confirmBar);
+    cancelBtn.focus();
   };
 
   const closeBtn = document.createElement('button');
   closeBtn.className = 'ssh-modal-close';
   closeBtn.innerHTML = uiIcon('x', 13);
+  closeBtn.title = t('windowClose');
   closeBtn.onclick = guardedClose;
   header.appendChild(closeBtn);
 
@@ -1396,19 +1453,31 @@ export function showSSHModal(
   modal.appendChild(body);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  formEl.querySelector('input')?.focus({ preventScroll: true });
 
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) guardedClose();
   });
-  const escHandler = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      guardedClose();
-      if (!document.querySelector('.ssh-modal-overlay')) {
-        document.removeEventListener('keydown', escHandler);
+  overlay.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Tab') {
+      const scope = modal.querySelector('.ssh-confirm-bar') ?? modal;
+      const stops = Array.from(scope.querySelectorAll<HTMLElement>('button, input, select, summary'))
+        .filter(el => !el.matches(':disabled') && el.getClientRects().length);
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (first && (document.activeElement === modal || document.activeElement === (e.shiftKey ? first : last))) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
       }
+      return;
     }
-  };
-  document.addEventListener('keydown', escHandler);
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (confirmOpen) modal.querySelector<HTMLButtonElement>('.ssh-confirm-bar .ssh-btn-secondary')?.click();
+    else guardedClose();
+  });
 }
 
 // ─── Home view delegated to home-dashboard.ts ───
