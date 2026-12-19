@@ -19,7 +19,7 @@ for (const mac of [true, false]) {
   });
   test(platform + ' rejects conflicts and protected combinations, including on individual reset', () => {
     const base = defaults(mac);
-    assert.equal(conflict(base, 'search', base.workspaces, mac), 'workspaces');
+    assert.equal(conflict(base, 'search', base.find, mac), 'find');
     for (const value of ['T', 'N', 'Q', 'C', 'V', 'Shift+Z', 'Shift+C', 'Shift+V', 'Shift+1', '', 'Alt+X']) {
       assert.equal(conflict(base, 'search', value, mac), 'reserved');
     }

@@ -32,10 +32,6 @@ export function createSaveHostNoteTool(): ToolHandler {
         properties: {
           note: { type: 'string', description: 'One short fact per line: the lines to add (append) or the full new notes (replace)' },
           mode: { type: 'string', description: '"append" (default) or "replace"' },
-          pane: {
-            type: 'number',
-            description: 'Optional pane on the locked host. Omit for the locked target.',
-          },
         },
         required: ['note'],
       },

@@ -1643,6 +1643,6 @@ html.vibrancy-active .speed-limit-popup {
   cursor: pointer;
 }
 .session-queue button:hover { background: var(--fill-hover); }
-.session-queue button[aria-pressed="true"] { background: var(--accent); color: white; }
+.session-queue button[aria-pressed="true"] { background: var(--action); color: var(--on-accent); }
 .session-queue option { background: rgb(var(--bg-settings)); }
 .session-queue button:disabled { opacity: .6; cursor: wait; }

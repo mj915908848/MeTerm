@@ -17,58 +17,12 @@
   overflow: hidden;
 }
 
-/* Tab bar — overlaps with overlay titlebar area, like main window toolbar */
-.editor-tab-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 32px;
-  min-height: 32px;
-  box-sizing: border-box;
-  background: rgba(var(--bg-toolbar, 33, 33, 35), var(--app-window-opacity, 1));
-  border-bottom: 1px solid var(--border-toolbar, rgba(128, 128, 128, 0.15));
-  -webkit-user-select: none;
-  user-select: none;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-/* Drag layer — absolute behind tabs, same as #window-toolbar-drag-layer */
-.editor-tab-bar-drag {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  -webkit-app-region: drag;
-  app-region: drag;
-  pointer-events: auto;
-}
-
-/* Tabs area — sits above drag layer */
-.editor-tabs-area {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px 0 78px; /* left padding for macOS traffic lights */
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  z-index: 2;
-  position: relative;
-}
-
-html.platform-windows .editor-tabs-area {
-  padding-left: 8px;
-}
-
+/* The shell and drag regions are loaded synchronously from toolbar.css. */
 .editor-tabs-area::-webkit-scrollbar {
   height: 0;
 }
 
-/* Tab buttons need no-drag so clicks work. */
 .editor-tabs-area .title-tab {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
   /* Content-sized: the width applyEditorTabWidths() writes must win, and the
      app-wide 340px cap — which exists for the toolbar's short connection names —
      would clip a host:/path long before the row runs out of room. The floor stays
@@ -130,12 +84,13 @@ html.platform-windows .editor-tabs-area {
 .editor-statusbar {
   display: flex;
   align-items: center;
-  height: 24px;
-  min-height: 24px;
+  height: 29px;
+  min-height: 29px;
+  box-sizing: border-box;
   padding: 0 12px;
   font-size: 11px;
   color: var(--text-secondary, #a8a8a8);
-  background: rgba(var(--bg-toolbar, 33, 33, 35), var(--app-window-opacity, 1));
+  background: var(--window-chrome);
   border-top: 1px solid var(--border-toolbar, rgba(128, 128, 128, 0.1));
   white-space: nowrap;
   gap: 12px;
@@ -613,13 +568,7 @@ html.platform-windows .editor-tabs-area {
   background: rgba(0, 0, 0, 0.14);
 }
 
-/* Vibrancy — make all areas transparent so system blur shows through */
-html.vibrancy-active .editor-tab-bar {
-  background: rgba(var(--vibrancy-toolbar, var(--bg-toolbar)), var(--vibrancy-tint, 0.55));
-}
-html.vibrancy-active .editor-statusbar {
-  background: rgba(var(--vibrancy-toolbar, var(--bg-toolbar)), var(--vibrancy-tint, 0.55));
-}
+/* Blur only the document, keeping controls legible. */
 html.vibrancy-active .editor-content .cm-editor {
   background: transparent;
 }

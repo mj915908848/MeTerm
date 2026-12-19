@@ -14,7 +14,6 @@ import { renderTerminalTools, type ToolButtons } from './terminal-tools';
 import { TabManager } from './tabs';
 import { icon } from './icons';
 import { t } from './i18n';
-import { invoke } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -24,13 +23,14 @@ import { updateSSHHomeView, exportConnectionsToFile, formatSSHExportResult, impo
 import { showHomeView, showGalleryView, openSettings } from './view-manager';
 import { createNewSession, duplicateSession, closeAllSessions, createNewWindowNearCurrent } from './session-actions';
 import { renderTabs } from './tab-renderer';
-import { sshConfigMap, jumpServerConfigMap, settings, isHomeView, isGalleryView, isWindowsPlatform, isMacPlatform, supportsConnectionWorkflow, activeJumpServers } from './app-state';
-import { toggleJumpServerPanel, isJumpServerPanelOpen, showJsConnectionContextMenu } from './jumpserver-panel';
+import { sshConfigMap, settings, isHomeView, isGalleryView, isWindowsPlatform, isMacPlatform, supportsConnectionWorkflow } from './app-state';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
 import { toggleFileManager, isFileManagerOpen } from './file-manager-toggle';
 import { ServerInfoPanel, hasRemoteServerInfo } from './server-info-panel';
-import { isQuickSwitcherOpen, toggleQuickSwitcher } from './quick-switcher';
+import { NEW_ACTIONS } from './connection-sidebar';
+import { sessionMenu } from './session-menu';
+import { isQuickSwitcherOpen, openQuickSwitcher, toggleQuickSwitcher } from './quick-switcher';
 import appIconUrl from '../src-tauri/icons/icon.svg';
 
 /** Platforms that need custom window controls (no native overlay titlebar). */
@@ -45,8 +45,6 @@ let isAlwaysOnTop = false;
 // history popup, auto-open on connect — so the agent button's active state can
 // never go stale. The announcement is dispatched by ai-capsule-chat-ops.ts on
 // every state change. Registered once, lazily, from renderToolbarActions.
-// (The JumpServer button is kept in sync the same way, by the panel calling
-// renderToolbarActions directly — see jumpserver-panel.ts.)
 let _aiChatToggleHooked = false;
 
 async function toggleAlwaysOnTop(): Promise<void> {
@@ -120,19 +118,6 @@ export function showWindowsToolbarMenu(anchor: HTMLElement): void {
 
   const addDivider = (): void => {
     menu.appendChild(document.createElement('div')).className = 'custom-context-menu-divider';
-  };
-
-  const addCheckItem = (label: string, checked: boolean, onClick: () => void | Promise<void>): HTMLButtonElement => {
-    const item = document.createElement('button');
-    item.className = 'custom-context-menu-item';
-    item.type = 'button';
-    item.textContent = checked ? `✓ ${label}` : `    ${label}`;
-    item.onclick = () => {
-      cleanup();
-      void onClick();
-    };
-    menu.appendChild(item);
-    return item;
   };
 
   addItem(t('appMenuNewWindow'), async () => {
@@ -294,7 +279,7 @@ export function renderToolbarActions(): void {
   connBtn.className = `toolbar-action-btn conn-toggle-btn${isQuickSwitcherOpen() ? ' active' : ''}`;
   connBtn.type = 'button';
   connBtn.title = `${t('connectionsWindowTitle')} (${isMacPlatform ? '⌘⇧O' : 'Ctrl+Shift+O'})`;
-  connBtn.innerHTML = `<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span>`;
+  connBtn.innerHTML = `<span class="tab-icon">${icon(supportsConnectionWorkflow ? 'search' : 'server')}</span>`;
   connBtn.onclick = () => { toggleQuickSwitcher(); };
   if (isMacPlatform || isWindowsPlatform) {
     connBtn.title = t('globalSearch') + ' (' + shortcutLabel('search', settings?.shortcuts, isMacPlatform) + ')';
@@ -302,17 +287,6 @@ export function renderToolbarActions(): void {
     connBtn.dataset.key = shortcutLabel('search', settings?.shortcuts, isMacPlatform);
     if (!isHomeView) toolbarRightEl.appendChild(connBtn);
   } else toolbarLeftEl.appendChild(connBtn);
-
-  if (isMacPlatform || isWindowsPlatform) {
-    const spaces = document.createElement('button');
-    spaces.type = 'button';
-    spaces.className = 'toolbar-action-btn';
-    spaces.title = t('wsTitle') + ' (' + shortcutLabel('workspaces', settings?.shortcuts, isMacPlatform) + ')';
-    spaces.setAttribute('aria-label', spaces.title);
-    spaces.innerHTML = '<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 8h12M6 12h12M6 16h8"/></svg></span>';
-    spaces.onclick = () => { void import('./workspaces').then(m => m.openWorkspaces()); };
-    toolbarLeftEl.appendChild(spaces);
-  }
 
   // Session-scoped buttons: the server-info panel and the file manager both need
   // an active terminal.
@@ -326,7 +300,7 @@ export function renderToolbarActions(): void {
     siBtn.className = `toolbar-action-btn server-info-toggle-btn${ServerInfoPanel.isOpen() ? ' active' : ''}`;
     siBtn.type = 'button';
     siBtn.title = t('serverInfoToggle');
-    siBtn.innerHTML = `<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><line x1="7" y1="7.5" x2="7.01" y2="7.5"/><line x1="7" y1="16.5" x2="7.01" y2="16.5"/></svg></span>`;
+    siBtn.innerHTML = `<span class="tab-icon">${icon('monitor')}</span>`;
     siBtn.onclick = () => { ServerInfoPanel.toggle(); };
     if (supportsConnectionWorkflow) tools.monitor = siBtn;
     else toolbarLeftEl.appendChild(siBtn);
@@ -341,7 +315,7 @@ export function renderToolbarActions(): void {
       fmBtn.className = `toolbar-action-btn ${isFileManagerOpen(activeSessionId) ? 'active' : ''}`;
       fmBtn.type = 'button';
       fmBtn.title = t('fileManager');
-      fmBtn.innerHTML = `<span class="tab-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="12.2" y1="9" x2="17.8" y2="9"/><line x1="12.2" y1="12.5" x2="17.8" y2="12.5"/><line x1="12.2" y1="16" x2="17.8" y2="16"/></svg></span>`;
+      fmBtn.innerHTML = `<span class="tab-icon">${icon('folder')}</span>`;
       fmBtn.onclick = () => {
         toggleFileManager(activeSessionId, supportsConnectionWorkflow ? 'rail' : 'external');
       };
@@ -367,32 +341,39 @@ export function renderToolbarActions(): void {
   newBtn.className = 'toolbar-action-btn';
   newBtn.type = 'button';
   const duplicateId = supportsConnectionWorkflow && hasActiveSession && siSessionId
-    && (sshConfigMap.has(siSessionId) || jumpServerConfigMap.has(siSessionId)) ? siSessionId : null;
-  newBtn.title = duplicateId
-    ? t('openAnotherSession') + ' (' + shortcutLabel('duplicate', settings.shortcuts, isMacPlatform) + ')'
-    : t('newTerminal');
+    && (sshConfigMap.has(siSessionId)) ? siSessionId : null;
+  newBtn.title = t('sshNewConnection');
+  newBtn.setAttribute('aria-label', newBtn.title);
+  newBtn.setAttribute('aria-haspopup', 'menu');
+  newBtn.setAttribute('aria-expanded', 'false');
   newBtn.innerHTML = `<span class="tab-icon">${icon('plus')}</span>`;
-  newBtn.onclick = async () => {
-    if (duplicateId) await duplicateSession(duplicateId);
-    else await createNewSession();
+  let closeMenu: (() => void) | undefined;
+  newBtn.onclick = () => {
+    if (newBtn.getAttribute('aria-expanded') === 'true') return closeMenu?.();
+    document.getElementById('custom-context-menu')?.remove();
+    const rect = newBtn.getBoundingClientRect();
+    const menu = document.createElement('div');
+    menu.id = 'custom-context-menu';
+    menu.className = 'custom-context-menu';
+    menu.setAttribute('aria-label', newBtn.title);
+    menu.style.left = rect.left + 'px';
+    menu.style.top = rect.bottom + 4 + 'px';
+    const { addItem, addDivider, open, dismiss } = sessionMenu(menu, newBtn);
+    closeMenu = dismiss;
+    for (const action of NEW_ACTIONS) addItem(t(action.labelKey), action.action, false, action.iconName);
+    addItem(t('sshSavedConnections'), openQuickSwitcher, false, 'search');
+    if (duplicateId) {
+      addDivider();
+      addItem(t('openAnotherSession'), () => void duplicateSession(duplicateId), false, 'copy', 'duplicate');
+    }
+    open();
   };
   newBtn.addEventListener('contextmenu', (e) => {
+    closeMenu?.();
     _showShellContextMenu(e, newBtn);
   });
   toolbarLeftEl.appendChild(newBtn);
 
-  // JumpServer asset browser button — only visible when authenticated JS connections exist
-  if (activeJumpServers.size > 0) {
-    const jsBtn = document.createElement('button');
-    jsBtn.className = `toolbar-icon-btn${isJumpServerPanelOpen() ? ' active' : ''}`;
-    jsBtn.type = 'button';
-    jsBtn.title = 'JumpServer';
-    jsBtn.innerHTML = `<span class="tab-icon">${icon('jumpserver')}</span>`;
-    // 统一交互：左键永远弹 dropdown（即使只有一个连接），让"退出登录"
-    // 入口在每项末尾的 ⋯ 按钮稳定可见。
-    jsBtn.onclick = () => showJumpServerDropdown(jsBtn);
-    toolbarRightEl.appendChild(jsBtn);
-  }
 
   // AI agent button — toggles the AI chat side panel for the active session.
   // Only shown when a terminal tab is
@@ -406,7 +387,7 @@ export function renderToolbarActions(): void {
       agentBtn.type = 'button';
       agentBtn.title = t('toolbarAiAgent');
       agentBtn.innerHTML = supportsConnectionWorkflow
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m10 4 2.4 6.6L19 13l-6.6 2.4L10 22l-2.4-6.6L1 13l6.6-2.4zM19 1v7m-3.5-3.5h7"/></svg>'
+        ? icon('ai')
         : '<span class="ai-agent-text">AI</span>';
       agentBtn.onclick = () => {
         // Every open/minimize/close of the chat panel announces
@@ -487,99 +468,6 @@ export function renderToolbarActions(): void {
     toolbarRightEl.appendChild(closeBtn);
   }
   renderTerminalTools(tools, renderToolbarActions);
-}
-
-// ── JumpServer dropdown (multiple connections) ──
-
-function showJumpServerDropdown(anchor: HTMLElement): void {
-  const existing = document.getElementById('js-dropdown-menu');
-  if (existing) { existing.remove(); return; }
-
-  const menu = document.createElement('div');
-  menu.id = 'js-dropdown-menu';
-  menu.className = 'custom-context-menu';
-
-  for (const [name, config] of activeJumpServers) {
-    const row = document.createElement('div');
-    row.className = 'js-dropdown-item';
-
-    const mainBtn = document.createElement('button');
-    mainBtn.className = 'js-dropdown-item-main';
-    mainBtn.type = 'button';
-    mainBtn.textContent = name;
-    mainBtn.onclick = () => {
-      cleanup();
-      toggleJumpServerPanel(config);
-    };
-
-    const actionsBtn = document.createElement('button');
-    actionsBtn.className = 'js-dropdown-item-actions';
-    actionsBtn.type = 'button';
-    actionsBtn.title = t('jsItemActionsTitle');
-    actionsBtn.setAttribute('aria-label', t('jsItemActionsTitle'));
-    actionsBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>';
-    actionsBtn.onclick = (e) => {
-      e.stopPropagation();
-      const r = actionsBtn.getBoundingClientRect();
-      // 不 cleanup dropdown：子菜单作为浮层叠在 dropdown 上方，
-      // 保留服务列表作为操作上下文（标准父-子菜单交互）。
-      showJsConnectionContextMenu(r.left, r.bottom + 4, config);
-    };
-
-    row.appendChild(mainBtn);
-    row.appendChild(actionsBtn);
-
-    // 右键作为高级快捷方式保留：行任意位置右键都能唤起菜单
-    row.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      showJsConnectionContextMenu(e.clientX, e.clientY, config);
-    });
-
-    menu.appendChild(row);
-  }
-
-  document.body.appendChild(menu);
-
-  const rect = anchor.getBoundingClientRect();
-  menu.style.left = `${Math.max(6, rect.left)}px`;
-  menu.style.top = `${rect.bottom + 6}px`;
-
-  const menuRect = menu.getBoundingClientRect();
-  if (menuRect.right > window.innerWidth - 6) {
-    menu.style.left = `${Math.max(6, window.innerWidth - menuRect.width - 6)}px`;
-  }
-  if (menuRect.bottom > window.innerHeight - 6) {
-    menu.style.top = `${Math.max(6, rect.top - menuRect.height - 6)}px`;
-  }
-
-  const onPointerDown = (event: MouseEvent): void => {
-    const target = event.target as Node | null;
-    if (!target) return;
-    if (menu.contains(target) || anchor.contains(target)) return;
-    // 子菜单（点 ⋯ 弹出）的点击不算 dropdown 外部 — 否则 dropdown 会
-    // 在用户操作子菜单的瞬间消失，破坏父-子菜单层级。
-    const subMenu = document.getElementById('js-connection-context-menu');
-    if (subMenu && subMenu.contains(target)) return;
-    cleanup();
-  };
-
-  const cleanup = (): void => {
-    menu.remove();
-    // dropdown 关闭时同步关闭可能残留的子菜单，避免悬空
-    document.getElementById('js-connection-context-menu')?.remove();
-    document.removeEventListener('mousedown', onPointerDown, true);
-    document.removeEventListener('jumpserver-auth-changed', onAuthChanged);
-    window.removeEventListener('blur', cleanup);
-  };
-
-  // 登出/认证状态变化 → dropdown 显示的列表已过期，关闭它（避免点击残留项）
-  const onAuthChanged = (): void => cleanup();
-
-  window.addEventListener('blur', cleanup);
-  document.addEventListener('jumpserver-auth-changed', onAuthChanged);
-  requestAnimationFrame(() => {
-    document.addEventListener('mousedown', onPointerDown, true);
-  });
 }
 
 // ── Toolbar drag ──

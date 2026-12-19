@@ -6,7 +6,7 @@ import ts from 'typescript';
 /**
  * Panel ↔ toolbar highlight sync.
  *
- * The AI chat side panel and the JumpServer panel can each be opened/closed
+ * The AI chat side panel can each be opened/closed
  * from several places — the panel's own header ✕, a toolbar button, the
  * toolbar dropdown, Esc, a logout teardown — while the toolbar button is a
  * *second view* of the same flag. Every path (not just the toolbar itself)
@@ -161,93 +161,16 @@ test('no-op AI chat transitions stay silent (nothing changed, nothing to repaint
   assert.deepEqual(h.notifications, []);
 });
 
-// ─── JumpServer panel (jumpserver-panel.ts) ──────────────────
-
-function jumpServerHarness() {
-  const code = compile(
-    ['isJumpServerPanelOpen', 'openJumpServerPanel', 'closeJumpServerPanel', 'destroyJumpServerPanel']
-      .map((name) => fnSource('jumpserver-panel.ts', name))
-      .join('\n'),
-  );
-
-  const notifications: number[] = [];
-  const element = () => ({
-    style: {} as Record<string, string>,
-    innerHTML: '',
-    id: '',
-    className: '',
-    parentElement: null as unknown,
-    remove() {},
-  });
-  const mainContent = {
-    offsetWidth: 1200,
-    appendChild(child: { parentElement: unknown }) { child.parentElement = mainContent; },
-    removeChild: () => {},
-  };
-
-  const api = new Function(
-    'document', 'localStorage', 'getPanelBounds', 'setupResizeHandle', 'renderPanelContent',
-    'stopDocking', 'notifyToolbarPanelState',
-    `let panelEl = null, resizeHandleEl = null, currentConfig = null, panelWidth = 320;
-     const LS_KEY = 'meterm-js-panel-width';
-     ${code}
-     return {
-       openJumpServerPanel, closeJumpServerPanel, destroyJumpServerPanel, isJumpServerPanelOpen,
-       panelOpen: () => isJumpServerPanelOpen(),
-     };`,
-  )(
-    { getElementById: () => mainContent, createElement: () => element() },
-    { getItem: () => null, setItem: () => {} },
-    () => ({ min: 200, max: 600 }),
-    () => {},
-    () => {},                                     // renderPanelContent
-    () => {},                                     // stopDocking
-    () => notifications.push(notifications.length + 1),
-  );
-
-  const connection = { name: 'jump-1' };
-  return { api, notifications, connection };
-}
-
-test('opening and closing the JumpServer panel announces the transition once', () => {
-  const h = jumpServerHarness();
-  assert.equal(h.api.isJumpServerPanelOpen(), false);
-
-  h.api.openJumpServerPanel(h.connection as never);
-  assert.equal(h.api.isJumpServerPanelOpen(), true);
-  assert.equal(h.notifications.length, 1, 'opening must repaint the toolbar button');
-
-  h.api.closeJumpServerPanel();
-  assert.equal(h.api.isJumpServerPanelOpen(), false);
-  assert.equal(h.notifications.length, 2, 'closing must clear the toolbar highlight');
-});
-
-test('no-op JumpServer transitions stay silent, and teardown still clears the highlight', () => {
-  const h = jumpServerHarness();
-  h.api.closeJumpServerPanel();                        // never opened
-  assert.deepEqual(h.notifications, []);
-
-  h.api.openJumpServerPanel(h.connection as never);
-  h.api.openJumpServerPanel({ name: 'jump-2' } as never); // switching connection: still open
-  assert.equal(h.notifications.length, 1);
-
-  h.api.destroyJumpServerPanel();                      // logout / pop-out teardown while open
-  assert.equal(h.notifications.length, 2);
-  h.api.destroyJumpServerPanel();                      // nothing left to tear down
-  assert.equal(h.notifications.length, 2);
-});
-
 // ─── Cross-module contract (no imports between the two sides) ──
 
-test('the toolbar reads both panels from a single state source per panel', () => {
+test('the toolbar reads the AI panel state from one source', () => {
   const src = read('toolbar.ts');
   assert.match(src, /toolbar-icon-btn ai-agent-btn\$\{chatOpen \? ' active' : ''\}/);
   assert.match(src, /AICapsuleManager\.isChatSidebarOpen\(agentSessionId\)/);
-  assert.match(src, /toolbar-icon-btn\$\{isJumpServerPanelOpen\(\) \? ' active' : ''\}/);
   assert.match(src, /addEventListener\('ai-chat-toggled', \(\) => renderToolbarActions\(\)\)/);
 });
 
-test('the AI panel announces through one funnel, the JumpServer panel through the toolbar import', () => {
+test('the AI panel announces through one funnel', () => {
   // Exactly one dispatch site in the manager: the ops layer announces, so the
   // ✕ / − header buttons (which call the ops functions directly) are covered.
   const manager = read('ai-capsule.ts');
@@ -258,8 +181,4 @@ test('the AI panel announces through one funnel, the JumpServer panel through th
   const ops = read('ai-capsule-chat-ops.ts');
   assert.equal((ops.match(/host\.notifyChatToggled\(\);/g) ?? []).length, 3);
   assert.match(ops, /notifyChatToggled\(\): void;/);
-
-  const js = read('jumpserver-panel.ts');
-  assert.match(js, /import\('\.\/toolbar'\)\s*\.then\(\(\{ renderToolbarActions \}\) => renderToolbarActions\(\)\)/);
-  assert.equal((js.match(/notifyToolbarPanelState\(\)/g) ?? []).length, 4); // 1 decl + 3 call sites
 });

@@ -9,7 +9,7 @@ import { TerminalRegistry } from './terminal';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { loadSettings } from './themes';
 import { injectShellHook } from './ai-tools';
-import { supportsCommandTracking, jumpServerConfigMap, sshConfigMap } from './app-state';
+import { supportsCommandTracking, sshConfigMap } from './app-state';
 import type { AICapsuleInstance } from './ai-capsule-types';
 import { shouldRecordTypedLine } from './terminal-history-filter';
 
@@ -94,7 +94,7 @@ export function startTerminalCapture(
 
   // Shell hook injection for SSH sessions
   const sid = instance.sessionId;
-  if (sshConfigMap.has(sid) && !jumpServerConfigMap.has(sid) && loadSettings().shellHookInjection) {
+  if (sshConfigMap.has(sid) && loadSettings().shellHookInjection) {
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
     const tryInject = () => {
       unsubOutput();

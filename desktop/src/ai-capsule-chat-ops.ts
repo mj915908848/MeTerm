@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // ─── AI Capsule: Chat Panel Operations ──────────────────────
 // Create / open / minimize / close the chat panel, plus conversation
 // restoration and "send to LLM" logic. Extracted from ai-capsule.ts.
@@ -115,11 +116,10 @@ function installMarkdownLinkHandler(): void {
   });
 }
 
-const HEADER_SVG = 'width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
-const SVG_NEW_CHAT = `<svg ${HEADER_SVG}><path d="M8 3H4a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 4 13h7a1.5 1.5 0 0 0 1.5-1.5V8"/><path d="M11.5 2.5l2 2L8 10H6V8z"/></svg>`;
-const SVG_CLEAR_CHAT = `<svg ${HEADER_SVG}><path d="M3 4.5h10"/><path d="M6.5 4.5V3h3v1.5"/><path d="M4.5 4.5l.6 8.2a1 1 0 0 0 1 .8h3.8a1 1 0 0 0 1-.8l.6-8.2"/></svg>`;
-const SVG_MINIMIZE = `<svg ${HEADER_SVG}><line x1="4" y1="8" x2="12" y2="8"/></svg>`;
-const SVG_CLOSE = `<svg ${HEADER_SVG}><line x1="4.5" y1="4.5" x2="11.5" y2="11.5"/><line x1="11.5" y1="4.5" x2="4.5" y2="11.5"/></svg>`;
+const SVG_NEW_CHAT = uiIcon('squarePen', 14);
+const SVG_CLEAR_CHAT = uiIcon('trash2', 14);
+const SVG_MINIMIZE = uiIcon('minus', 14);
+const SVG_CLOSE = uiIcon('x', 14);
 
 /** The input the user is typing into for this instance (side textarea or AI Bar). */
 function activeChatInput(inst: AICapsuleInstance): HTMLTextAreaElement | null {
@@ -295,7 +295,7 @@ export function createChatPanel(
     skills.className = 'ai-chat-header-btn';
     skills.title = getLanguage() === 'zh' ? 'Agent 技能' : 'Agent Skills';
     skills.setAttribute('aria-label', skills.title);
-    skills.innerHTML = `<svg ${HEADER_SVG}><path d="m8 1 7 4-7 4-7-4zM1 8l7 4 7-4M1 11l7 4 7-4"/></svg>`;
+    skills.innerHTML = uiIcon('blocks', 14);
     skills.onclick = () => {
       const initial = currentInstance();
       const target = focusedRunTarget(initial);
@@ -303,7 +303,7 @@ export function createChatPanel(
       const zh = getLanguage() === 'zh';
       openSkills(target ? {
         diagnosis: () => terminalFailure(TerminalRegistry.get(target.sessionId), zh),
-        label: conversationHostLabel(target.host) + (zh ? ' · 窗格 ' : ' · Pane ') + target.paneNumber,
+        label: conversationHostLabel(target.host),
         send(prompt) {
           const active = currentInstance();
           const live = focusedRunTarget(active);

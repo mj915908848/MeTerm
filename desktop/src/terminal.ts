@@ -1,14 +1,8 @@
-import { t } from './i18n';
+import { resumeVisibleRenderer, watchTerminalPaint } from './terminal-paint';
+import type { Terminal } from '@xterm/xterm';
+import { createTerminalView, openTerminalView } from './terminal-view';
 import { CommandTracker } from './command-tracker';
-import { Terminal } from '@xterm/xterm';
-import { CanvasAddon } from '@xterm/addon-canvas';
-import { FitAddon } from '@xterm/addon-fit';
-import { ImageAddon } from '@xterm/addon-image';
-import { LigaturesAddon } from '@xterm/addon-ligatures';
 import { SerializeAddon } from '@xterm/addon-serialize';
-import { Unicode11Addon } from '@xterm/addon-unicode11';
-import { WebLinksAddon } from '@xterm/addon-web-links';
-import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   encodeMessage,
   MsgInput,
@@ -18,14 +12,14 @@ import {
   MsgMasterApproval,
   MsgMasterReclaim,
 } from './protocol';
-import { AppSettings, getTheme, getColorSchemeBg, hexToRgba } from './themes';
-import { loadFont, getFontFamily, getEffectiveFontWeight } from './fonts';
+import { AppSettings } from './themes';
+import { loadFont } from './fonts';
 import { DrawerManager } from './drawer';
 import { registerFileLinkProvider, getSSHDirProbe, clearSSHDirProbe } from './terminal-file-link';
-import { isMacPlatform, isWindowsPlatform, supportsCommandTracking, jumpServerConfigMap } from './app-state';
+import { isMacPlatform, isWindowsPlatform, supportsCommandTracking } from './app-state';
 import type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 export type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
-import { patchCanvasBgOpacity, patchOverlayScrollbar, patchCanvasTextRendering, patchCanvasSharpness } from './terminal-patches';
+import { patchCanvasBgOpacity, patchCanvasTextRendering } from './terminal-patches';
 
 // Patch canvas text rendering BEFORE any Terminal instance is created.
 // This makes xterm.js glyph rendering sharper — closer to native Core Text.
@@ -33,58 +27,28 @@ patchCanvasTextRendering();
 import {
   applySettingsToTerminal,
   registerOscColorHandlers,
-  terminalBehaviorOptions,
 } from './terminal-settings';
 import { scheduleResize as _scheduleResize, sendResize } from './terminal-resize';
-import { isMirrored } from './viewer-mirror';
+import { clearMirror, isMirrored } from './viewer-mirror';
 import { setupKeyHandler, setupPasteListener, applyWKWebViewIMEFix } from './terminal-ime';
 import { handleOscEvents, type OscHandlerCallbacks } from './terminal-osc';
-import { setShellType } from './ai-tools';
-import { connectTerminal } from './terminal-websocket';
+import { setShellType } from './terminal-shell-type';
+import { connectTerminal, type WsCallbacks } from './terminal-websocket';
 import { sendToTerminal } from './terminal-transport';
-import { getHistoryKey, loadHistory } from './ai-capsule-history';
+import { getHistoryKey, loadHistory } from './command-history';
 import { suggestCommand } from './cmd-completion-history';
 import { InlineCompletion } from './cmd-completion';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { setupClickToMoveCursor } from './terminal-click-move';
-import { discardThumbnailFeed, flushThumbnail, thumbnailVersion } from './terminal-thumbnail-feed';
+import { discardThumbnailFeed } from './terminal-thumbnail-feed';
 import { loadTerminalWebgl, releaseTerminalWebgl, scheduleTerminalRendererRecovery } from './terminal-render-recovery';
 import {
-  onTerminalSessionDisposed,
+  disconnectTerminal, startTransferGrace, subscribeSession, onTerminalSessionDisposed,
   notifyTerminalSessionDisposed,
 } from './terminal-session-lifecycle';
 
-/**
- * Detect xterm.js auto-responses to terminal queries (DA, DECRQM, DSR,
- * window ops, OSC color reports, etc.).  These must NOT be sent back to
- * the PTY — if they reach the shell while it's at an idle prompt the
- * escape prefix gets consumed by zle and the payload appears as visible
- * garbage text (e.g. "1016,2$y", "10;rgb:d4d4/…", "570;1043t").
- */
-function isTerminalAutoResponse(data: string): boolean {
-  const c = data.charCodeAt(0);
-  if (c !== 0x1b) return false;               // must start with ESC
-  const c1 = data.charCodeAt(1);
-  if (c1 === 0x5b) {                           // ESC [ — CSI sequence
-    // DA1  : \x1b[?<digits;…>c
-    // DA2  : \x1b[><digits;…>c
-    // DSR  : \x1b[<digits;…>R   (cursor position report)
-    // DECRQM: \x1b[?<digits;…>$y
-    // Window ops: \x1b[<digits;…>t
-    // DSR status: \x1b[<digits>n
-    const tail = data.charAt(data.length - 1);
-    if (tail === 'c' || tail === 'R' || tail === 't' || tail === 'n') return true;
-    if (data.endsWith('$y')) return true;
-    return false;
-  }
-  if (c1 === 0x5d) {                           // ESC ] — OSC sequence
-    // OSC color reports: \x1b]<N>;rgb:…\x07  or  \x1b]<N>;rgb:…\x1b\\
-    if (data.charCodeAt(data.length - 1) === 0x07) return true;
-    if (data.endsWith('\x1b\\')) return true;
-    return false;
-  }
-  return false;
-}
+import { isTerminalAutoResponse, buildMouseModeRestoreSeq } from './terminal-control-sequences';
+import { captureTerminalThumbnail, type ThumbnailCapture } from './terminal-thumbnail';
 
 class TerminalRegistryClass {
   private terminals = new Map<string, ManagedTerminal>();
@@ -186,21 +150,31 @@ class TerminalRegistryClass {
     }
   }
 
+  // Switch renderer only when crossing the opaque boundary. Keep the registry
+  // current for tabs created while the settings slider is being dragged.
+  setWindowOpacity(opacity: number): void {
+    if (!this.settings || this.settings.opacity === opacity) return;
+    const switchRenderer = (this.settings.opacity < 100) !== (opacity < 100);
+    this.settings = { ...this.settings, opacity };
+    for (const mt of this.terminals.values()) {
+      if (switchRenderer) this._applySettingsToTerminal(mt);
+      else if (opacity < 100) {
+        patchCanvasBgOpacity(mt.container, opacity / 100);
+        mt.terminal.refresh(0, mt.terminal.rows - 1);
+      }
+    }
+  }
+
   async setSettings(settings: AppSettings): Promise<void> {
     const oldEncoding = this.settings?.encoding;
     this.settings = settings;
     if (supportsCommandTracking && settings.commandTracking === false) {
       for (const mt of this.terminals.values()) mt.commandTracker = undefined;
-      document.querySelectorAll<HTMLElement>('.ai-bar-btn-history[data-result]').forEach(button => {
-        delete button.dataset.result;
-        delete button.dataset.success;
-        button.title = t('aiHistory');
-      });
     }
     await loadFont(settings.fontFamily, settings.enableNerdFont, settings.fontWeight);
     this.terminals.forEach((mt) => {
       this._applySettingsToTerminal(mt);
-      this._syncInlineCompletion(mt, settings.cmdCompletionEnabled);
+      if (mt.viewReady) this._syncInlineCompletion(mt, settings.cmdCompletionEnabled);
       if (oldEncoding !== settings.encoding) {
         this.sendEncoding(mt, settings.encoding);
       }
@@ -230,7 +204,6 @@ class TerminalRegistryClass {
         isMacPlatform || isWindowsPlatform ? prefix => {
           if (mt.shellState.hookInjected && mt.shellState.phase !== 'ready') return null;
           const key = getHistoryKey(mt.id);
-          if (key === 'local' && jumpServerConfigMap.has(mt.id)) return null;
           return suggestCommand(prefix, mt.shellState.cwd, loadHistory(key), () =>
             this.settings?.tldrEnabled ? globalCompletionIndex.getMatches(prefix, 1, 'tldr')[0]?.text ?? null : null);
         } : undefined,
@@ -261,7 +234,7 @@ class TerminalRegistryClass {
   }
 
   /** Last thumbnail capture per session (see captureThumbnail). */
-  private thumbnailCache = new Map<string, { key: string; version: number; url: string; confirmed: boolean }>();
+  private thumbnailCache = new Map<string, ThumbnailCapture>();
   /** Pending title scans, one per session (see scheduleShellTitleScan). */
   private titleScanTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -312,111 +285,13 @@ class TerminalRegistryClass {
   }
 
   captureThumbnail(sessionId: string, width: number = 280, height: number = 160): string | null {
-    const mt = this.terminals.get(sessionId);
-    if (!mt || mt.ended || !mt.thumbnailTerminal) return null;
-
-    flushThumbnail(mt);
-    // Skip the PNG encode when nothing changed. A change is captured twice:
-    // xterm renders asynchronously, so the first capture after new output
-    // may still show the previous frame.
-    const key = `${width}x${height}:${this.settings?.theme ?? ''}`;
-    const version = thumbnailVersion(mt);
-    const cached = this.thumbnailCache.get(sessionId);
-    if (cached && cached.key === key && cached.version === version && cached.confirmed) {
-      return cached.url;
-    }
-
-    try {
-      mt.thumbnailTerminal.refresh(0, Math.max(0, mt.thumbnailTerminal.rows - 1));
-
-      const canvases = Array.from(mt.thumbnailContainer.querySelectorAll('.xterm canvas')) as HTMLCanvasElement[];
-      if (canvases.length === 0) return null;
-
-      const thumbCanvas = document.createElement('canvas');
-      thumbCanvas.width = width;
-      thumbCanvas.height = height;
-      const ctx = thumbCanvas.getContext('2d');
-      if (!ctx) return null;
-
-      // The thumbnail canvas uses allowTransparency:true, so blank cells are
-      // rendered with clearRect (transparent). Fill the output canvas with the
-      // theme's solid background first so the thumbnail preview has a proper
-      // opaque background matching the terminal's visual appearance.
-      const captureTheme = this.settings ? getTheme(this.settings.theme) : null;
-      if (captureTheme?.background) {
-        ctx.fillStyle = captureTheme.background;
-        ctx.fillRect(0, 0, width, height);
-      } else {
-        ctx.clearRect(0, 0, width, height);
-      }
-
-      for (const layer of canvases) {
-        if (layer.width <= 0 || layer.height <= 0) continue;
-        ctx.drawImage(layer, 0, 0, layer.width, layer.height, 0, 0, width, height);
-      }
-
-      const dataUrl = thumbCanvas.toDataURL('image/png');
-
-      if (dataUrl.length < 200) return null;
-
-      const confirmed = !!cached && cached.key === key && cached.version === version;
-      this.thumbnailCache.set(sessionId, { key, version, url: dataUrl, confirmed });
-      return dataUrl;
-    } catch {
-      return null;
-    }
+    return captureTerminalThumbnail(
+      this.terminals.get(sessionId), sessionId, width, height, this.settings, this.thumbnailCache,
+    );
   }
 
   private scheduleResize(mt: ManagedTerminal): void {
     _scheduleResize(mt, this.resizeGeneration);
-  }
-
-  private debouncedFitAndSignal(mt: ManagedTerminal): void {
-    this.scheduleResize(mt);
-  }
-
-  private scheduleSettleResize(mt: ManagedTerminal): void {
-    this.scheduleResize(mt);
-  }
-
-  private _createThumbnailTerminal(
-    container: HTMLDivElement,
-    opts: { fontSize: number; fontFamily: string; fontWeight: number; terminalTheme: any },
-  ): Terminal | null {
-    if (this.settings?.enableThumbnail === false) return null;
-    const tt = new Terminal({
-      cursorBlink: false,
-      fontSize: opts.fontSize,
-      fontFamily: opts.fontFamily,
-      fontWeight: opts.fontWeight as any,
-      fontWeightBold: 'bold',
-      // Only the viewport is ever captured; a deep history just costs memory.
-      scrollback: 200,
-      theme: opts.terminalTheme ? { ...opts.terminalTheme, background: '#00000000' } : undefined,
-      allowTransparency: true,
-    });
-    try { tt.loadAddon(new CanvasAddon()); } catch { /* ignore */ }
-    tt.open(container);
-    {
-      const termAny = tt as any;
-      if (termAny._intersectionObserver) termAny._intersectionObserver.disconnect();
-      requestAnimationFrame(() => {
-        const core = termAny._core;
-        core?._renderService?.onIntersectionChange?.(true);
-        core?.viewport?.onIntersectionChange?.(true);
-      });
-    }
-    tt.resize(80, 24);
-    tt.refresh(0, Math.max(0, tt.rows - 1));
-    // Block OSC 10/11/12 color set on thumbnail to prevent opaque background bleed
-    tt.parser.registerOscHandler(10, (d: string) => d !== '?');
-    tt.parser.registerOscHandler(11, (d: string) => d !== '?');
-    tt.parser.registerOscHandler(12, (d: string) => d !== '?');
-    tt.parser.registerOscHandler(104, () => true);
-    tt.parser.registerOscHandler(110, () => true);
-    tt.parser.registerOscHandler(111, () => true);
-    tt.parser.registerOscHandler(112, () => true);
-    return tt;
   }
 
   create(
@@ -426,250 +301,40 @@ class TerminalRegistryClass {
     onStatus: (status: SessionStatus) => void,
     onTitleChange: (title: string) => void,
   ): ManagedTerminal {
-    const container = document.createElement('div');
-    container.className = 'terminal-container';
-
-    const thumbnailContainer = document.createElement('div');
-    thumbnailContainer.className = 'terminal-thumbnail-source';
-    document.body.appendChild(thumbnailContainer);
-
-    const theme = this.settings ? getTheme(this.settings.theme) : undefined;
-    const fontSize = this.settings?.fontSize || 14;
-    const rawWeight = this.settings?.fontWeight || 400;
-    const fontFamily = this.settings
-      ? getFontFamily(this.settings.fontFamily, this.settings.enableNerdFont, rawWeight, this.settings.cjkFontFamily)
-      : 'Menlo, Monaco, "Courier New", monospace';
-    const fontWeight = this.settings
-      ? getEffectiveFontWeight(this.settings.fontFamily, rawWeight)
-      : 400;
-    const opacityVal = this.settings ? Math.max(20, Math.min(100, this.settings.opacity)) / 100 : 1;
-    const hasBackgroundImage = !!this.settings?.backgroundImage;
-    const needsTransparency = isWindowsPlatform || opacityVal < 1 || hasBackgroundImage;
-
-    const terminalTheme = (() => {
-      if (!theme) return undefined;
-      const bgHex = this.settings ? getColorSchemeBg(this.settings.colorScheme) : theme.background!;
-      const bg = hasBackgroundImage ? 'rgba(0,0,0,0)' : (opacityVal < 1 ? hexToRgba(bgHex, opacityVal) : bgHex);
-      return { ...theme, background: bg };
-    })();
-
-    const terminal = new Terminal({
-      ...terminalBehaviorOptions(this.settings),
-      fontSize,
-      fontFamily,
-      fontWeight,
-      fontWeightBold: 'bold',
-      theme: terminalTheme,
-      allowTransparency: needsTransparency,
-      // Search highlights are decorations, which xterm still marks as proposed API.
-      allowProposedApi: true,
+    const mt = createTerminalView(this.settings, {
+      sessionId, index: this.terminals.size + 1, onStatus, onTitleChange,
+      source: { kind: 'new', port, token },
     });
-    const fitAddon = new FitAddon();
-    terminal.loadAddon(fitAddon);
-    let canvasAddon: CanvasAddon | null = null;
-    if (needsTransparency) {
-      try {
-        canvasAddon = new CanvasAddon();
-        terminal.loadAddon(canvasAddon);
-      } catch {
-        canvasAddon = null;
-      }
+    this.openView(mt);
+    this.registerSession(mt);
+    // port=-1 means skip auto-connect (used by createRemote)
+    if (port >= 0) {
+      this.connect(mt);
     }
-    let ligaturesAddon: LigaturesAddon | null = null;
-    if (this.settings?.enableLigatures) {
-      try {
-        ligaturesAddon = new LigaturesAddon();
-        terminal.loadAddon(ligaturesAddon);
-      } catch {
-        ligaturesAddon = null;
-      }
-    }
-    // Unicode 11 wide character support — improves CJK character alignment
-    try {
-      const unicode11 = new Unicode11Addon();
-      terminal.loadAddon(unicode11);
-      terminal.unicode.activeVersion = '11';
-    } catch { /* ignore */ }
-    terminal.open(container);
-    // OSC 8 hyperlink support — makes URLs in terminal output clickable
-    try { terminal.loadAddon(new WebLinksAddon((_e, uri) => { void openUrl(uri); })); } catch { /* ignore */ }
-    // Sixel / iTerm2 inline image support
-    try { terminal.loadAddon(new ImageAddon()); } catch { /* ignore */ }
-    if (hasBackgroundImage) {
-      container.style.backgroundColor = 'transparent';
-    }
-    // Apply opacity to explicit TUI backgrounds so they become semi-transparent
-    // (like iTerm2's window-level transparency). xterm.js Canvas addon draws
-    // explicit backgrounds via fillRect; text is drawn via drawImage (unaffected).
-    patchCanvasBgOpacity(container, opacityVal);
-    patchCanvasSharpness(container, !!this.settings?.fontSharpness);
-    patchOverlayScrollbar(terminal, container);
-    // patchConPtyAlternateScreen removed — see note above
+    return mt;
+  }
 
-    const thumbnailTerminal = this._createThumbnailTerminal(thumbnailContainer, {
-      fontSize, fontFamily, fontWeight, terminalTheme,
-    });
-
-    const mt: ManagedTerminal = {
-      id: sessionId,
-      title: `Terminal ${this.terminals.size + 1}`,
-      shellTitle: `Terminal ${this.terminals.size + 1}`,
-      hasOscTitle: false,
-      terminal,
-      thumbnailTerminal,
-      fitAddon,
-      canvasAddon,
-      webglAddon: null,
-      ligaturesAddon,
-      container,
-      thumbnailContainer,
-      ws: null,
-      transport: null,
-      clientId: null,
-      ended: false,
-      reconnectAttempt: 0,
-      reconnectTimer: null,
-      _port: port,
-      _token: token,
-      resizeDebounce: null,
-      settleTimers: [],
-      lastSentCols: 0,
-      lastSentRows: 0,
-      observer: null,
-      onStatus,
-      onTitleChange,
-      _postResizeNewlineFilter: 0,
-      _postResizeFilterTimer: null,
-      _hasUserInput: false,
-      _transferGrace: false,
-      _oscMarkerResolvers: new Map(),
-      shellState: { phase: 'unknown', lastExitCode: 0, cwd: '', hookInjected: false, lastUserInputAt: 0, lastCommand: '', agentCommand: '', promptRow: -1, promptCol: 0, promptOpen: false },
-    };
-
-    // OSC 7/7766/7768/9/777 are intercepted by Rust OscFilter and delivered
-    // via MSG_OSC_EVENT → wsCallbacks.onOscEvent → handleOscEvents.
-    // OSC 10/11 (color queries) remain in terminal-settings.ts.
-
-    // Viewport scroll stabilization.
-    //
-    // xterm.js's _refresh() transiently sets scrollArea.style.height to
-    // smaller values during buffer reflow (e.g. Ink cursor-up + rewrite).
-    // This causes the BROWSER to natively clamp scrollTop (bypassing any
-    // JS-level interception). When the height recovers, scrollTop stays
-    // at the clamped value — the viewport jumps to the top.
-    //
-    // Fix: block transient shrinks during buffer reflow but allow
-    // legitimate shrinks after data stabilizes.  When a shrink is blocked,
-    // a 150 ms decay timer starts.  If the height recovers before the
-    // timer fires it was a transient reflow and the block was correct.
-    // If the timer fires without recovery the floor is lowered to the
-    // pending height — eliminating stale blank space below the prompt.
-    const viewportEl = container.querySelector('.xterm-viewport') as HTMLElement | null;
-    if (viewportEl) {
-      const scrollAreaEl = viewportEl.querySelector('.xterm-scroll-area') as HTMLElement | null;
-      if (scrollAreaEl) {
-        let _heightFloor = 0;
-        let _userScrolledUp = false;
-        let _floorDecayTimer: ReturnType<typeof setTimeout> | null = null;
-        let _pendingHeight = 0;
-
-        viewportEl.addEventListener('wheel', (e) => {
-          if (e.deltaY < 0) _userScrolledUp = true;
-        }, { passive: true, capture: true });
-
-        viewportEl.addEventListener('scroll', () => {
-          const maxScroll = viewportEl.scrollHeight - viewportEl.clientHeight;
-          if (maxScroll <= 0 || viewportEl.scrollTop >= maxScroll - 1) {
-            _userScrolledUp = false;
-          }
-        }, { passive: true });
-
-        // Intercept style.height on the scroll area element.
-        const styleProto = Object.getPrototypeOf(scrollAreaEl.style);
-        const heightDesc = Object.getOwnPropertyDescriptor(styleProto, 'height')
-          || Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'height');
-        if (heightDesc?.set && heightDesc?.get) {
-          const origGet = heightDesc.get;
-          const origSet = heightDesc.set;
-          Object.defineProperty(scrollAreaEl.style, 'height', {
-            get() { return origGet.call(this); },
-            set(v: string) {
-              const num = parseFloat(v);
-              if (!isNaN(num)) {
-                if (num >= _heightFloor) {
-                  // Height increasing or equal — update floor.
-                  // Cancel any pending decay since height recovered.
-                  _heightFloor = num;
-                  _pendingHeight = 0;
-                  if (_floorDecayTimer) {
-                    clearTimeout(_floorDecayTimer);
-                    _floorDecayTimer = null;
-                  }
-                } else if (!_userScrolledUp) {
-                  // Height shrinking while viewport at bottom — block it
-                  // to prevent browser scrollTop clamping during reflow.
-                  // Schedule a decay: if height doesn't recover within
-                  // 150 ms this is a legitimate shrink, not a transient
-                  // reflow, so lower the floor.
-                  _pendingHeight = num;
-                  if (!_floorDecayTimer) {
-                    _floorDecayTimer = setTimeout(() => {
-                      _floorDecayTimer = null;
-                      _heightFloor = _pendingHeight;
-                      origSet.call(scrollAreaEl.style, _pendingHeight + 'px');
-                    }, 150);
-                  }
-                  origSet.call(this, _heightFloor + 'px');
-                  return;
-                }
-                // If user scrolled up, allow shrinking (don't interfere)
-              }
-              origSet.call(this, v);
-            },
-            configurable: true,
-          });
-        }
-
-        // Expose floor reset so terminal-resize.ts can disable the floor
-        // before fitAddon.fit(), allowing legitimate resize height changes
-        // to pass through the interceptor.
-        mt._resetScrollFloor = () => {
-          _heightFloor = 0;
-          _pendingHeight = 0;
-          if (_floorDecayTimer) {
-            clearTimeout(_floorDecayTimer);
-            _floorDecayTimer = null;
-          }
-        };
-
-        // Reset height floor on terminal resize (legitimate height change).
-        terminal.onResize(() => {
-          _heightFloor = 0;
-          _pendingHeight = 0;
-          if (_floorDecayTimer) {
-            clearTimeout(_floorDecayTimer);
-            _floorDecayTimer = null;
-          }
-        });
-      }
-    }
-
-    // 快捷键 + paste 事件处理
-    setupKeyHandler(mt, terminal);
+  /** Install DOM-dependent handlers only once xterm has a screen and textarea. */
+  private openView(mt: ManagedTerminal): void {
+    const { terminal, id: sessionId } = mt;
+    openTerminalView(mt, this.settings);
+    if (isMacPlatform) mt.paintWatch = watchTerminalPaint(mt);
     setupPasteListener(terminal);
-
-    // macOS WKWebView IME 修复：Shift+符号键需按两次的问题
-    if (!isWindowsPlatform) {
-      applyWKWebViewIMEFix(terminal);
-    }
-
-    // Attach immediately. The shared completion index may still be loading;
-    // it is updated in place and becomes available to this terminal later.
+    if (!isWindowsPlatform) applyWKWebViewIMEFix(terminal);
     this._syncInlineCompletion(mt, !!this.settings?.cmdCompletionEnabled);
-
-    // Click-to-move-cursor: 点击提示符区域移动光标
     setupClickToMoveCursor(mt);
+    // Register file link provider for clickable paths in terminal output
+    registerFileLinkProvider(terminal, {
+      getCwd: () => mt.shellState.cwd,
+      isSSH: () => !!DrawerManager.getServerInfo(sessionId),
+      onSSHNavigate: (dirPath) => DrawerManager.navigateToPath(sessionId, dirPath),
+      getRemoteDirEntries: () => DrawerManager.getRemoteDirEntries(sessionId) || getSSHDirProbe(sessionId),
+    });
+  }
 
+  private registerSession(mt: ManagedTerminal): void {
+    const { terminal, container, id: sessionId } = mt;
+    setupKeyHandler(mt, terminal);
     // WKWebView IME 去重状态（配合 applyWKWebViewIMEFix 的 input 事件补偿）
     let _dedupData = '';
     let _dedupTime = 0;
@@ -678,20 +343,14 @@ class TerminalRegistryClass {
       // Filter out terminal auto-responses that xterm.js generates in reply to
       // queries from shell/programs.  If sent back to PTY they appear as garbage
       // text on the prompt when the shell is idle.
-      if (isTerminalAutoResponse(data)) return;
+      if (mt.ended || isTerminalAutoResponse(data)) return;
       // WKWebView IME 去重：10ms 内的相同数据只发送一次
       const now = performance.now();
       if (data === _dedupData && now - _dedupTime < 10) return;
       _dedupData = data;
       _dedupTime = now;
-      mt._hasUserInput = true;
       mt.shellState.lastUserInputAt = Date.now();
       mt.shellState.promptOpen = false;
-      // NOTE: the legacy state machine also moved `phase` to 'user_active' here
-      // (Enter at a ready prompt) and tagged `lastInputSource`. Both were
-      // write-only — nothing ever read them — so they are gone: they made the
-      // machine look like it tracked a user foreground command while every
-      // consumer actually gates on the OSC 7768 hook. See ShellPhase.
       const encoded = encodeMessage(MsgInput, new TextEncoder().encode(data));
       sendToTerminal(mt, encoded);
       this.trackSubmission(mt, data);
@@ -718,28 +377,16 @@ class TerminalRegistryClass {
     this._registerOscColorHandlers(mt, terminal);
 
     const observer = new ResizeObserver(() => {
-      this.debouncedFitAndSignal(mt);
+      if (mt.viewReady && !mt.ended && this.terminals.get(sessionId) === mt) this.scheduleResize(mt);
     });
     observer.observe(container);
     mt.observer = observer;
 
-    // Register file link provider for clickable paths in terminal output
-    registerFileLinkProvider(terminal, {
-      getCwd: () => mt.shellState.cwd,
-      isSSH: () => !!DrawerManager.getServerInfo(sessionId),
-      onSSHNavigate: (dirPath) => DrawerManager.navigateToPath(sessionId, dirPath),
-      getRemoteDirEntries: () => DrawerManager.getRemoteDirEntries(sessionId) || getSSHDirProbe(sessionId),
-    });
-
     this.terminals.set(sessionId, mt);
-    // port=-1 means skip auto-connect (used by createRemote)
-    if (port >= 0) {
-      this.connect(mt);
-    }
-    return mt;
   }
 
   private oscCallbacks: OscHandlerCallbacks = {
+    isSSH: id => !!DrawerManager.getServerInfo(id),
     onShellIdle: (sid) => {
       const listeners = this.shellStateListeners.get(sid);
       if (listeners) listeners.forEach(cb => cb());
@@ -747,8 +394,10 @@ class TerminalRegistryClass {
     onShellTypeDetected: setShellType,
   };
 
-  private wsCallbacks = {
-    scheduleSettleResize: (mt: ManagedTerminal) => this.scheduleSettleResize(mt),
+  private wsCallbacks: WsCallbacks = {
+    onTransportReady: (id, transport) => DrawerManager.setTransport(id, transport),
+    onDisconnect: id => DrawerManager.notifyDisconnect(id),
+    scheduleSettleResize: (mt: ManagedTerminal) => this.scheduleResize(mt),
     getSettings: () => this.settings,
     sendEncoding: (mt: ManagedTerminal, encoding: string) => this.sendEncoding(mt, encoding),
     getOutputListeners: (sessionId: string) => this.outputListeners.get(sessionId),
@@ -770,6 +419,7 @@ class TerminalRegistryClass {
     if (mt.container.classList.contains('active')) return;
     mt.container.classList.add('active');
     loadTerminalWebgl(mt);
+    mt.paintWatch?.expectPaint();
   }
 
   mountTo(sessionId: string, panel: HTMLElement): void {
@@ -782,23 +432,9 @@ class TerminalRegistryClass {
     }
     this.showTerminal(mt);
     requestAnimationFrame(() => {
-      this.scheduleSettleResize(mt);
+      if (this.terminals.get(sessionId) !== mt || !mt.container.classList.contains('active')) return;
+      this.scheduleResize(mt);
       mt.terminal.focus();
-    });
-  }
-
-  /**
-   * Mount terminal into a split-pane element instead of the terminal panel.
-   */
-  mountToPane(sessionId: string, paneEl: HTMLElement): void {
-    const mt = this.terminals.get(sessionId);
-    if (!mt) return;
-    if (mt.container.parentElement !== paneEl) {
-      paneEl.appendChild(mt.container);
-    }
-    this.showTerminal(mt);
-    requestAnimationFrame(() => {
-      this.scheduleSettleResize(mt);
     });
   }
 
@@ -847,6 +483,7 @@ class TerminalRegistryClass {
   hideAll(keepVisible?: ReadonlySet<string>): void {
     this.terminals.forEach((mt) => {
       if (keepVisible?.has(mt.id)) return;
+      mt.paintWatch?.cancel();
       mt.container.classList.remove('active');
       releaseTerminalWebgl(mt);
     });
@@ -858,13 +495,45 @@ class TerminalRegistryClass {
       return;
     }
     this.showTerminal(mt);
-    requestAnimationFrame(() => this.scheduleSettleResize(mt));
+    requestAnimationFrame(() => {
+      if (this.terminals.get(sessionId) === mt && mt.container.classList.contains('active')) {
+        this.scheduleResize(mt);
+      }
+    });
+  }
+
+  private changingTool = false;
+
+  // Closing one inspector and opening the next must never fit the intermediate
+  // full-width grid. This also covers synchronous toolbar refreshes from AI.
+  withToolLayout(change: () => void): void {
+    if (this.changingTool) return change();
+    this.changingTool = true;
+    try {
+      change();
+    } finally {
+      this.changingTool = false;
+      this.resizeAll();
+    }
   }
 
   resizeAll(): void {
+    if (this.changingTool) return;
     this.terminals.forEach((mt) => {
       if (mt.container.classList.contains('active') && !mt.ended) {
-        this.debouncedFitAndSignal(mt);
+        const { cols, rows } = mt.terminal;
+        this.scheduleResize(mt);
+        if (isMacPlatform && (cols !== mt.terminal.cols || rows !== mt.terminal.rows)) {
+          // FitAddon clears the canvas synchronously but refresh() draws next
+          // frame. Populate the resized backing store before WebKit composites
+          // it. Keep the queued public refresh as fallback on other xterm versions.
+          const renderer = (mt.terminal as any)._core?._renderService;
+          try {
+            if (!renderer?._isPaused) renderer?._renderRows?.(0, mt.terminal.rows - 1);
+          } catch {
+            // A renderer being replaced must not interrupt fitting the other panes.
+          }
+        }
       }
     });
   }
@@ -903,18 +572,18 @@ class TerminalRegistryClass {
    * if a second SIGWINCH arrives before the first is handled, it is
    * silently dropped by the kernel.
    */
-  async forceFullRefresh(): Promise<void> {
+  async forceFullRefresh(sessions: Iterable<ManagedTerminal> = this.terminals.values()): Promise<void> {
     const targets: { mt: ManagedTerminal; cols: number; rows: number }[] = [];
 
-    this.terminals.forEach((mt) => {
-      if (!mt.container.classList.contains('active') || mt.ended) return;
+    for (const mt of sessions) {
+      if (!mt.container.classList.contains('active') || mt.ended) continue;
       // 镜像(被远端主控)会话:PTY 尺寸归主控,shrink/restore 会打碎镜像且越权 resize
-      if (isMirrored(mt.id)) return;
+      if (isMirrored(mt.id)) continue;
       const cols = mt.terminal.cols;
       const rows = mt.terminal.rows;
-      if (cols <= 1 || rows <= 0) return;
+      if (cols <= 1 || rows <= 0) continue;
       targets.push({ mt, cols, rows });
-    });
+    }
 
     if (targets.length === 0) return;
 
@@ -929,6 +598,7 @@ class TerminalRegistryClass {
 
     // Step 2: restore correct dimensions via fitAddon + backend.
     for (const { mt } of targets) {
+      if (mt.ended || this.terminals.get(mt.id) !== mt || isMirrored(mt.id)) continue;
       mt.fitAddon.fit();
       const newCols = mt.terminal.cols;
       const newRows = mt.terminal.rows;
@@ -950,10 +620,7 @@ class TerminalRegistryClass {
     // Restore xterm.js IntersectionObserver state + repaint buffer
     for (const mt of this.terminals.values()) {
       if (mt.ended) continue;
-      const termAny = mt.terminal as any;
-      const core = termAny._core;
-      core?._renderService?.onIntersectionChange?.(true);
-      core?.viewport?.onIntersectionChange?.(true);
+      resumeVisibleRenderer(mt);
       // On macOS, WKWebView/Metal may preserve a corrupt WebGL texture atlas
       // across wake. Clear it before repainting while retaining the existing
       // SIGWINCH path below for TUI state restoration.
@@ -1027,11 +694,7 @@ class TerminalRegistryClass {
   }
 
   onInput(sessionId: string, callback: (data: string) => void): () => void {
-    if (!this.inputListeners.has(sessionId)) {
-      this.inputListeners.set(sessionId, new Set());
-    }
-    this.inputListeners.get(sessionId)!.add(callback);
-    return () => { this.inputListeners.get(sessionId)?.delete(callback); };
+    return subscribeSession(this.inputListeners, sessionId, callback);
   }
 
   sendCommand(sessionId: string, command: string): void {
@@ -1092,16 +755,14 @@ class TerminalRegistryClass {
     const mt = this.terminals.get(sessionId);
     if (!mt) return () => {};
     mt._oscMarkerResolvers.set(markerId, callback);
-    return () => { mt._oscMarkerResolvers.delete(markerId); };
+    return () => {
+      if (mt._oscMarkerResolvers.get(markerId) === callback) mt._oscMarkerResolvers.delete(markerId);
+    };
   }
 
   /** Subscribe to raw PTY output text for a session (event-driven capture). */
   onOutput(sessionId: string, callback: (data: string) => void): () => void {
-    if (!this.outputListeners.has(sessionId)) {
-      this.outputListeners.set(sessionId, new Set());
-    }
-    this.outputListeners.get(sessionId)!.add(callback);
-    return () => { this.outputListeners.get(sessionId)?.delete(callback); };
+    return subscribeSession(this.outputListeners, sessionId, callback);
   }
 
   /**
@@ -1109,11 +770,7 @@ class TerminalRegistryClass {
    * Returns an unsubscribe function.
    */
   onShellIdle(sessionId: string, callback: () => void): () => void {
-    if (!this.shellStateListeners.has(sessionId)) {
-      this.shellStateListeners.set(sessionId, new Set());
-    }
-    this.shellStateListeners.get(sessionId)!.add(callback);
-    return () => { this.shellStateListeners.get(sessionId)?.delete(callback); };
+    return subscribeSession(this.shellStateListeners, sessionId, callback);
   }
 
   get(sessionId: string): ManagedTerminal | undefined {
@@ -1135,48 +792,15 @@ class TerminalRegistryClass {
   }
 
   detach(sessionId: string): void {
+    this.disposeSession(sessionId);
+  }
+
+  /** Keep the source view until transfer acknowledgement, but yield the native client now. */
+  releaseForTransfer(sessionId: string): void {
     const mt = this.terminals.get(sessionId);
     if (!mt) return;
-    // Mark as ended to prevent reconnection attempts from onclose handler
     mt.ended = true;
-    // Stop timers and observers
-    if (mt.reconnectTimer) clearTimeout(mt.reconnectTimer);
-    if (mt.resizeDebounce !== null) clearTimeout(mt.resizeDebounce);
-    mt.settleTimers.forEach((timer) => clearTimeout(timer));
-    if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
-    if (mt.observer) mt.observer.disconnect();
-    // Detach inline completion
-    const ic = mt.inlineCompletion;
-    if (ic) ic.detach();
-    this.inputListeners.delete(sessionId);
-    this.outputListeners.delete(sessionId);
-    this.shellStateListeners.delete(sessionId);
-    // Close transport (IPC) and WebSocket
-    if (mt.transport) mt.transport.close();
-    if (mt.ws) mt.ws.close();
-    // Dispose xterm instances
-    if (mt.ligaturesAddon) mt.ligaturesAddon.dispose();
-    if (mt.canvasAddon) mt.canvasAddon.dispose();
-    releaseTerminalWebgl(mt);
-    mt._oscMarkerResolvers.clear();
-    discardThumbnailFeed(mt);
-    mt.thumbnailTerminal?.dispose();
-    mt.terminal.dispose();
-    mt.thumbnailContainer.remove();
-    mt.container.remove();
-    // Remove from registry
-    this.terminals.delete(sessionId);
-    this.resizeGeneration.delete(sessionId);
-    // Per-session liveness bookkeeping — `destroy()` always cleared these,
-    // `detach()` did not, so a detached-then-reused id kept its stale ping
-    // timestamps and SSH dir probe.
-    this.pingTimestamps.delete(sessionId);
-    this.lastPongTime.delete(sessionId);
-    this.clearShellTitleScan(sessionId);
-    this.thumbnailCache.delete(sessionId);
-    this.lastInputPingTime.delete(sessionId);
-    clearSSHDirProbe(sessionId);
-    this.notifySessionDisposed(sessionId);
+    disconnectTerminal(mt);
   }
 
   /**
@@ -1190,212 +814,30 @@ class TerminalRegistryClass {
     onStatus: (status: SessionStatus) => void,
     onTitleChange: (title: string) => void,
   ): ManagedTerminal {
-    const container = document.createElement('div');
-    container.className = 'terminal-container';
-
-    const thumbnailContainer = document.createElement('div');
-    thumbnailContainer.className = 'terminal-thumbnail-source';
-    document.body.appendChild(thumbnailContainer);
-
-    const theme = this.settings ? getTheme(this.settings.theme) : undefined;
-    const fontSize = this.settings?.fontSize || 14;
-    const rawWeight = this.settings?.fontWeight || 400;
-    const fontFamily = this.settings
-      ? getFontFamily(this.settings.fontFamily, this.settings.enableNerdFont, rawWeight, this.settings.cjkFontFamily)
-      : 'Menlo, Monaco, "Courier New", monospace';
-    const fontWeight = this.settings
-      ? getEffectiveFontWeight(this.settings.fontFamily, rawWeight)
-      : 400;
-    const opacityVal = this.settings ? Math.max(20, Math.min(100, this.settings.opacity)) / 100 : 1;
-    const hasBackgroundImage = !!this.settings?.backgroundImage;
-    const needsTransparency = isWindowsPlatform || opacityVal < 1 || hasBackgroundImage;
-
-    const terminalTheme = (() => {
-      if (!theme) return undefined;
-      const bgHex = this.settings ? getColorSchemeBg(this.settings.colorScheme) : theme.background!;
-      const bg = hasBackgroundImage ? 'rgba(0,0,0,0)' : (opacityVal < 1 ? hexToRgba(bgHex, opacityVal) : bgHex);
-      return { ...theme, background: bg };
-    })();
-
-    const terminal = new Terminal({
-      ...terminalBehaviorOptions(this.settings),
-      fontSize,
-      fontFamily,
-      fontWeight,
-      fontWeightBold: 'bold',
-      theme: terminalTheme,
-      allowTransparency: needsTransparency,
-      // Search highlights are decorations, which xterm still marks as proposed API.
-      allowProposedApi: true,
+    const mt = createTerminalView(this.settings, {
+      sessionId, index: this.terminals.size + 1, onStatus, onTitleChange,
+      source: { kind: 'transfer', clientId },
     });
-    const fitAddon = new FitAddon();
-    terminal.loadAddon(fitAddon);
-    let canvasAddon: CanvasAddon | null = null;
-    if (needsTransparency) {
-      try {
-        canvasAddon = new CanvasAddon();
-        terminal.loadAddon(canvasAddon);
-      } catch {
-        canvasAddon = null;
-      }
-    }
-
-    // Unicode 11 wide character support — can load before open()
-    try {
-      const unicode11 = new Unicode11Addon();
-      terminal.loadAddon(unicode11);
-      terminal.unicode.activeVersion = '11';
-    } catch { /* ignore */ }
-    // DO NOT call terminal.open() here — container is detached from DOM.
-    // WebGL/Ligatures/WebLinks/Image addons are loaded in openAndConnect() after open().
-
-    const thumbnailTerminal = this._createThumbnailTerminal(thumbnailContainer, {
-      fontSize, fontFamily, fontWeight, terminalTheme,
-    });
-
-    const mt: ManagedTerminal = {
-      id: sessionId,
-      title: `Terminal ${this.terminals.size + 1}`,
-      shellTitle: `Terminal ${this.terminals.size + 1}`,
-      hasOscTitle: false,
-      terminal,
-      thumbnailTerminal,
-      fitAddon,
-      canvasAddon,
-      webglAddon: null,
-      ligaturesAddon: null,
-      container,
-      thumbnailContainer,
-      ws: null,
-      transport: null,
-      clientId,
-      ended: false,
-      reconnectAttempt: 0,
-      reconnectTimer: null,
-      _port: 0,
-      _token: '',
-      resizeDebounce: null,
-      settleTimers: [],
-      lastSentCols: 0,
-      lastSentRows: 0,
-      observer: null,
-      onStatus,
-      onTitleChange,
-      _postResizeNewlineFilter: 0,
-      _postResizeFilterTimer: null,
-      _hasUserInput: false,
-      _transferGrace: true,
-      _oscMarkerResolvers: new Map(),
-      shellState: { phase: 'unknown', lastExitCode: 0, cwd: '', hookInjected: false, lastUserInputAt: 0, lastCommand: '', agentCommand: '', promptRow: -1, promptCol: 0, promptOpen: false },
-    };
-
-    // OSC handlers are processed by Rust OscFilter → MSG_OSC_EVENT → handleOscEvents.
-
-    // 快捷键处理（register before open — works before open()）
-    setupKeyHandler(mt, terminal);
-
-    // WKWebView IME 去重状态
-    let _dedupData = '';
-    let _dedupTime = 0;
-
-    terminal.onData((data) => {
-      // Filter out terminal auto-responses — see isTerminalAutoResponse().
-      if (isTerminalAutoResponse(data)) return;
-      // WKWebView IME 去重：10ms 内的相同数据只发送一次
-      const now = performance.now();
-      if (data === _dedupData && now - _dedupTime < 10) return;
-      _dedupData = data;
-      _dedupTime = now;
-      mt._hasUserInput = true;
-      mt.shellState.lastUserInputAt = Date.now();
-      mt.shellState.promptOpen = false;
-      // See the create() path: `phase`/'lastInputSource' transitions were
-      // removed — write-only state that misled readers into trusting `phase`
-      // on sessions where the hook cannot maintain it.
-      const encoded = encodeMessage(MsgInput, new TextEncoder().encode(data));
-      sendToTerminal(mt, encoded);
-      this.trackSubmission(mt, data);
-      const listeners = this.inputListeners.get(mt.id);
-      if (listeners) {
-        listeners.forEach((cb) => cb(data));
-      }
-    });
-
-    terminal.onTitleChange((title) => {
-      const normalized = title.trim();
-      if (!normalized) return;
-      mt.hasOscTitle = true;
-      if (normalized !== mt.shellTitle) {
-        mt.shellTitle = normalized.slice(-70);
-        mt.onTitleChange(mt.shellTitle);
-      }
-    });
-
-    // OSC 10/11: foreground/background color queries from TUI apps
-    this._registerOscColorHandlers(mt, terminal);
-
-    const observer = new ResizeObserver(() => {
-      this.debouncedFitAndSignal(mt);
-    });
-    observer.observe(container);
-    mt.observer = observer;
-
-    this.terminals.set(sessionId, mt);
+    this.registerSession(mt);
     // DO NOT connect yet — wait for openAndConnect() after container is in DOM
     return mt;
   }
 
   /**
    * Phase 2 of cross-window transfer: open terminal in DOM-mounted container,
-   * load rendering addons, fit, focus, and start WebSocket connection.
+   * load rendering addons, fit, focus, and connect.
    */
   openAndConnect(sessionId: string, port: number, token: string): void {
     const mt = this.terminals.get(sessionId);
-    if (!mt) return;
-
-    // Open terminal — container must be in DOM at this point
-    mt.terminal.open(mt.container);
-    patchOverlayScrollbar(mt.terminal, mt.container);
-    // patchConPtyAlternateScreen removed — see note above
-
-    // paste 事件监听（textarea available after open）
-    setupPasteListener(mt.terminal);
-
-    // macOS WKWebView IME 修复（textarea available after open）
-    if (!isWindowsPlatform) {
-      applyWKWebViewIMEFix(mt.terminal);
-    }
-
-    // Transferred terminals bypass create(), so attach completion here after
-    // terminal.open() just like a normally-created terminal.
-    this._syncInlineCompletion(mt, !!this.settings?.cmdCompletionEnabled);
-
-    // Apply opacity to explicit TUI backgrounds (iTerm2-like transparency)
-    const opacityVal = this.settings ? Math.max(20, Math.min(100, this.settings.opacity)) / 100 : 1;
-    patchCanvasBgOpacity(mt.container, opacityVal);
-
+    if (!mt || mt.ended || mt.viewReady) return;
+    this.openView(mt);
     loadTerminalWebgl(mt);
-
-    // Load Ligatures addon
-    if (this.settings?.enableLigatures) {
-      try {
-        const ligaturesAddon = new LigaturesAddon();
-        mt.terminal.loadAddon(ligaturesAddon);
-        mt.ligaturesAddon = ligaturesAddon;
-      } catch {
-        // Ligatures not supported
-      }
-    }
-    // OSC 8 hyperlink support
-    try { mt.terminal.loadAddon(new WebLinksAddon((_e, uri) => { void openUrl(uri); })); } catch { /* ignore */ }
-    // Sixel / iTerm2 inline image support
-    try { mt.terminal.loadAddon(new ImageAddon()); } catch { /* ignore */ }
 
     // Fit terminal to container dimensions and focus
     mt.fitAddon.fit();
     mt.terminal.focus();
 
-    // Update port/token and start WebSocket connection
+    // Update port/token and start the connection
     mt._port = port;
     mt._token = token;
     this.connect(mt);
@@ -1404,8 +846,8 @@ class TerminalRegistryClass {
     // During this window, MsgRoleChange events are suppressed to prevent
     // false "remote control" overlays caused by the old connection still
     // being active when the new one connects.
-    if (mt._transferGrace) {
-      setTimeout(() => { mt._transferGrace = false; }, 3000);
+    if (!mt.ended && mt._transferGrace) {
+      startTransferGrace(mt);
     }
   }
 
@@ -1419,20 +861,14 @@ class TerminalRegistryClass {
    * before reconnect and restore it after the replay finishes.
    */
   reconnectAll(port?: number, token?: string): void {
-    // Snapshot mouse modes BEFORE reconnect (RIS will wipe them).
-    const mouseSnapshots = new Map<string, { protocol: string; encoding: string }>();
-
     for (const mt of this.terminals.values()) {
-      if (mt.ended || mt.ipcConnecting) continue;
+      if (!mt.viewReady || mt.ended || mt.ipcConnecting) continue;
 
-      // Save mouse mode state from xterm.js internals
+      let mouseRestore: string | undefined;
       try {
         const cms = (mt.terminal as any)._core?.coreMouseService;
         if (cms) {
-          mouseSnapshots.set(mt.id, {
-            protocol: cms.activeProtocol ?? 'NONE',
-            encoding: cms.activeEncoding ?? 'DEFAULT',
-          });
+          mouseRestore = buildMouseModeRestoreSeq(cms.activeProtocol, cms.activeEncoding);
         }
       } catch { /* ignore */ }
 
@@ -1440,94 +876,47 @@ class TerminalRegistryClass {
       if (port !== undefined && port > 0) mt._port = port;
       if (token !== undefined && token !== '') mt._token = token;
 
-      // Cancel any pending reconnect timer
-      if (mt.reconnectTimer) {
-        clearTimeout(mt.reconnectTimer);
-        mt.reconnectTimer = null;
-      }
-
-      // Reset reconnect counter
+      disconnectTerminal(mt);
       mt.reconnectAttempt = 0;
-
-      // Close existing transport/WebSocket if still open/connecting
-      if (mt.transport) {
-        try { mt.transport.close(); } catch { /* ignore */ }
-        mt.transport = null;
-      }
-      if (mt.ws) {
-        try { mt.ws.close(); } catch { /* ignore */ }
-        mt.ws = null;
-      }
 
       // Suppress role-change events during the reconnect window to prevent
       // false "remote control" overlays when both old and new server-side
       // connections are briefly active for the same session.
-      mt._transferGrace = true;
-      setTimeout(() => { mt._transferGrace = false; }, 3000);
+      startTransferGrace(mt);
 
       // Reconnect
       connectTerminal(mt, this.wsCallbacks, isMacPlatform || isWindowsPlatform);
-    }
 
-    // After ring-buffer replay completes:
-    //  1. Restore mouse modes (RIS wiped them).
-    //  2. Trigger SIGWINCH so TUI apps fully redraw (ring buffer is partial).
-    // 1.5s is generous enough for typical ring-buffer sizes over IPC.
-    if (mouseSnapshots.size > 0) {
-      setTimeout(() => {
-        for (const [id, snap] of mouseSnapshots) {
-          const mt = this.terminals.get(id);
-          if (!mt || mt.ended) continue;
-          const seq = buildMouseModeRestoreSeq(snap.protocol, snap.encoding);
-          if (seq) mt.terminal.write(seq);
-        }
-        void this.forceFullRefresh();
-      }, 1500);
+      // Restore only this incarnation after the ring-buffer replay. A new
+      // reconnect or a transfer cancels the previous timer.
+      if (mouseRestore !== undefined && !mt.ended) {
+        const timer = setTimeout(() => {
+          if (mt.replayTimer !== timer || mt.ended || this.terminals.get(mt.id) !== mt) return;
+          mt.replayTimer = null;
+          if (mouseRestore) mt.terminal.write(mouseRestore);
+          void this.forceFullRefresh([mt]);
+        }, 1500);
+        mt.replayTimer = timer;
+      }
     }
   }
 
   destroy(sessionId: string): void {
+    this.disposeSession(sessionId);
+  }
+
+  private disposeSession(sessionId: string): void {
     const mt = this.terminals.get(sessionId);
-    if (!mt) {
-      return;
-    }
+    if (!mt) return;
+    // Invalidate callbacks before any disposer can re-enter the registry.
+    this.terminals.delete(sessionId);
     mt.ended = true;
-    const completion = mt.inlineCompletion;
-    if (completion) completion.detach();
+    disconnectTerminal(mt);
+    if (mt.resizeDebounce !== null) clearTimeout(mt.resizeDebounce);
+    mt.settleTimers.forEach(timer => clearTimeout(timer));
     this.inputListeners.delete(sessionId);
     this.outputListeners.delete(sessionId);
     this.shellStateListeners.delete(sessionId);
-    if (mt.reconnectTimer) {
-      clearTimeout(mt.reconnectTimer);
-    }
-    if (mt.resizeDebounce !== null) {
-      clearTimeout(mt.resizeDebounce);
-    }
-    mt.settleTimers.forEach((timer) => clearTimeout(timer));
-    if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
-    if (mt.observer) {
-      mt.observer.disconnect();
-    }
-    if (mt.ligaturesAddon) {
-      mt.ligaturesAddon.dispose();
-    }
-    if (mt.canvasAddon) {
-      mt.canvasAddon.dispose();
-    }
-    releaseTerminalWebgl(mt);
-    if (mt.transport) {
-      mt.transport.close();
-    }
-    if (mt.ws) {
-      mt.ws.close();
-    }
-    mt._oscMarkerResolvers.clear();
-    discardThumbnailFeed(mt);
-    mt.thumbnailTerminal?.dispose();
-    mt.terminal.dispose();
-    mt.thumbnailContainer.remove();
-    mt.container.remove();
-    this.terminals.delete(sessionId);
     this.resizeGeneration.delete(sessionId);
     this.pingTimestamps.delete(sessionId);
     this.lastPongTime.delete(sessionId);
@@ -1535,37 +924,30 @@ class TerminalRegistryClass {
     this.thumbnailCache.delete(sessionId);
     this.lastInputPingTime.delete(sessionId);
     clearSSHDirProbe(sessionId);
+    clearMirror(sessionId);
+    mt._oscMarkerResolvers.clear();
+
+    // An add-on may already have lost its rendering context. Still release
+    // every other resource and notify consumers exactly once.
+    for (const release of [
+      () => mt.observer?.disconnect(),
+      () => mt._resetScrollFloor?.(),
+      () => mt.paintWatch?.dispose(),
+      () => mt.disposeClickFocus?.(),
+      () => mt.inlineCompletion?.detach(),
+      () => mt.ligaturesAddon?.dispose(),
+      () => mt.canvasAddon?.dispose(),
+      () => releaseTerminalWebgl(mt),
+      () => discardThumbnailFeed(mt),
+      () => mt.thumbnailTerminal?.dispose(),
+      () => mt.terminal.dispose(),
+      () => mt.thumbnailContainer.remove(),
+      () => mt.container.remove(),
+    ]) {
+      try { release(); } catch (error) { console.warn('Terminal cleanup failed', error); }
+    }
     this.notifySessionDisposed(sessionId);
   }
 }
 
 export const TerminalRegistry = new TerminalRegistryClass();
-
-/**
- * Build an escape sequence string that re-enables the given mouse tracking
- * protocol and encoding.  Returns empty string if no mouse mode was active.
- *
- * Protocol names match xterm.js CoreMouseService._activeProtocol.
- * Encoding names match xterm.js CoreMouseService._activeEncoding.
- */
-function buildMouseModeRestoreSeq(protocol: string, encoding: string): string {
-  let seq = '';
-
-  // Mouse tracking protocol
-  switch (protocol) {
-    case 'X10':   seq += '\x1b[?9h';    break; // X10 mouse reporting
-    case 'VT200': seq += '\x1b[?1000h'; break; // Normal tracking mode
-    case 'DRAG':  seq += '\x1b[?1002h'; break; // Button-event tracking
-    case 'ANY':   seq += '\x1b[?1003h'; break; // Any-event tracking
-    default:      return '';                    // NONE — nothing to restore
-  }
-
-  // Mouse encoding extension
-  switch (encoding) {
-    case 'SGR':        seq += '\x1b[?1006h'; break;
-    case 'SGR_PIXELS': seq += '\x1b[?1016h'; break;
-    // 'DEFAULT' uses X10-compatible encoding, no extra sequence needed
-  }
-
-  return seq;
-}

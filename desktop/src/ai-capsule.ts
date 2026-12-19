@@ -1,5 +1,7 @@
+import { icon as uiIcon } from './icons';
 import { createFileRecorder } from './ai-file-undo';
 import type { CommandResult } from './command-tracker';
+import { clearResult } from './command-result-ui';
 import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { DrawerManager } from './drawer';
@@ -16,17 +18,15 @@ import type { ConversationSummary } from './ai-chat-history-store';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { loadSettings } from './themes';
 import { AgentCallbacks } from './ai-agent';
-import type { HistoryEntry, AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
+import { getHistoryKey, loadHistory, type HistoryEntry } from './command-history';
+import type { AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
 import { wireTabStateDelegation } from './ai-capsule-types';
 import { TabStateRegistry, resolveTabIdForSession } from './ai-capsule-tab-state';
 import { setSessionMetaProvider } from './ai-agent-session-meta';
 import {
   toggleChatHistory as toggleChatHistoryFn,
-  openChatHistory as openChatHistoryFn,
   closeChatHistory as closeChatHistoryFn,
-  renderChatHistoryList as renderChatHistoryListFn,
   handleDeleteConversation as handleDeleteConversationFn,
-  reloadChatHistoryWithFilter as reloadChatHistoryWithFilterFn,
   type ChatHistoryPopupHost,
 } from './ai-capsule-chat-history-popup';
 import {
@@ -39,7 +39,6 @@ import { bindChatContextMenu as bindChatContextMenuFn, resolveMessageIndex as re
 import { createTrustSwitcher as createTrustSwitcherFn } from './ai-capsule-trust';
 import { createThinkingToggle as createThinkingToggleFn } from './ai-capsule-thinking-toggle';
 import {
-  getHistoryKey, loadHistory as loadHistoryFn,
   addHistory as addHistoryFn, enterSearchMode as enterSearchModeFn,
   exitSearchMode as exitSearchModeFn,
   renderHistoryPanel as renderHistoryPanelFn, removeHistoryEntry as removeHistoryEntryFn,
@@ -55,10 +54,9 @@ import {
   updateButtonHighlight as updateButtonHighlightFn, updateChatTitle as updateChatTitleFn,
   appendUserMessage as appendUserMessageFn, showAgentPulse as showAgentPulseFn,
   hideAgentPulse as hideAgentPulseFn, sinkAgentPulse as sinkAgentPulseFn,
-  beginAssistantMessage as beginAssistantMessageFn, ensureStreamBubble as ensureStreamBubbleFn,
-  appendStreamToken as appendStreamTokenFn, collapseActiveThinking as collapseActiveThinkingFn,
-  appendReasoningToken as appendReasoningTokenFn, finalizeMessage as finalizeMessageFn,
-  finalizeThinking as finalizeThinkingFn, showError as showErrorFn,
+  beginAssistantMessage as beginAssistantMessageFn,
+  collapseActiveThinking as collapseActiveThinkingFn,
+  finalizeMessage as finalizeMessageFn,
   appendSystemNotice as appendSystemNoticeFn, buildAgentCallbacks as buildAgentCallbacksFn,
 } from './ai-capsule-chat-ui';
 import {
@@ -75,10 +73,8 @@ import {
   syncBarInputHeight,
 } from './ai-capsule-bar-dom';
 import {
-  createChatPanel as createChatPanelFn,
   openChat as openChatFn,
   minimizeChat as minimizeChatFn,
-  closeChatAndSave as closeChatAndSaveFn,
   sendToLLMFrom as sendToLLMFromFn,
   restoreConversation as restoreConversationFn,
   getSideInputCallbacks as getSideInputCallbacksFn,
@@ -91,8 +87,8 @@ import {
 import { startTerminalCapture as startTerminalCaptureFn } from './ai-capsule-terminal-capture';
 import { wireImageAttachmentHandlers, setActiveInstanceGetter } from './ai-capsule-image-attach';
 
-export type { HistoryEntry, AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
-export { MAX_HISTORY, HISTORY_STORAGE_KEY } from './ai-capsule-types';
+export type { AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
+export { MAX_HISTORY, HISTORY_STORAGE_KEY, type HistoryEntry } from './command-history';
 
 // ── Prompt vs Command detection ──
 
@@ -176,18 +172,7 @@ class AICapsuleManagerClass {
       this.pendingAutoOpen.add(sid);
       if (this._lastShownSessionId === sid && this.capsules.has(sid)) this.show(sid);
     }) as EventListener);
-    // Subscribe to pane closures so the tab-scoped agent can
-    // surface a one-shot "Pane N was closed" notice on its next
-    // iteration. The event is dispatched from TabManager.closePane.
-    document.addEventListener('meterm-pane-closed', ((e: Event) => {
-      const detail = (e as CustomEvent<{ tabId: string; paneNumber: number }>).detail;
-      if (!detail) return;
-      this.tabStates.recordClosureNotice(detail.tabId, detail.paneNumber);
-    }) as EventListener);
-
-    // Expose tab-scoped agent metadata (locked target pane +
-    // pending closure notices) to the agent loop, which lives in
-    // ai-agent.ts and can't import UI code directly.
+    // Expose the owning session to the agent without importing UI code there.
     setSessionMetaProvider((sessionId) => {
       const tabId = resolveTabIdForSession(sessionId);
       const state = this.tabStates.get(tabId);
@@ -195,7 +180,6 @@ class AICapsuleManagerClass {
         return {
           targetPaneNumber: null,
           isTargetCurrent: () => false,
-          consumeClosureNotices: () => [],
         };
       }
       const number = state.activeRunTargetPaneNumber;
@@ -225,11 +209,6 @@ class AICapsuleManagerClass {
               { title: t('aiRecallTitle'), kind: 'warning' }),
           };
         },
-        consumeClosureNotices: () => {
-          const notices = state.pendingClosureNotices.map((n) => n.paneNumber);
-          state.pendingClosureNotices = [];
-          return notices;
-        },
       };
     });
   }
@@ -258,7 +237,7 @@ class AICapsuleManagerClass {
       historyKey,
       element,
       selectedModel: '',
-      history: this.loadHistory(historyKey),
+      history: loadHistory(historyKey),
       lineBuffer: '',
       unsubInput: null,
       unsubShellIdle: null,
@@ -346,10 +325,6 @@ class AICapsuleManagerClass {
     minimizeChatFn(instance, this.getChatOpsHost());
   }
 
-  private closeChatAndSave(instance: AICapsuleInstance): void {
-    closeChatAndSaveFn(instance, this.getChatOpsHost());
-  }
-
   // ─── Public: toolbar "agent" button entry point ──────────────
   // Toggle the chat side panel for a session (defaults to the active one).
   // Independent of the bottom bar's collapsed state.
@@ -432,7 +407,7 @@ class AICapsuleManagerClass {
     openSkills({
       health: true,
       diagnosis: () => snapshot,
-      label: conversationHostLabel(target.host) + (getLanguage() === 'zh' ? ' · 窗格 ' : ' · Pane ') + target.paneNumber,
+      label: conversationHostLabel(target.host),
       send: prompt => {
         const live = focusedRunTarget(instance);
         if (!valid() || this.capsules.get(sessionId) !== instance || !live || live.sessionId !== sessionId
@@ -522,35 +497,12 @@ class AICapsuleManagerClass {
     beginAssistantMessageFn(instance);
   }
 
-  private ensureStreamBubble(instance: AICapsuleInstance): HTMLDivElement | null {
-    return ensureStreamBubbleFn(instance);
-  }
-
-  private appendStreamToken(instance: AICapsuleInstance, token: string): void {
-    appendStreamTokenFn(instance, token);
-  }
-
   private collapseActiveThinking(instance: AICapsuleInstance): void {
     collapseActiveThinkingFn(instance);
   }
 
-  private appendReasoningToken(instance: AICapsuleInstance, token: string): void {
-    appendReasoningTokenFn(instance, token);
-  }
-
   private finalizeMessage(instance: AICapsuleInstance, fullText: string): void {
     finalizeMessageFn(instance, fullText, this._chatUiDeps());
-  }
-
-  private finalizeThinking(instance: AICapsuleInstance, text: string): void {
-    finalizeThinkingFn(instance, text, {
-      addHistory: (i, cmd, src) => this.addHistory(i, cmd, src),
-      bindCommandButtons: (i, c) => this.bindCommandButtons(i, c),
-    });
-  }
-
-  private showError(instance: AICapsuleInstance, message: string): void {
-    showErrorFn(instance, message);
   }
 
   private injectUserMessage(instance: AICapsuleInstance, text: string): void {
@@ -617,7 +569,7 @@ class AICapsuleManagerClass {
 
   /** Create the thinking-mode quick-toggle button (delegated). */
   private createThinkingToggle(): HTMLDivElement {
-    return createThinkingToggleFn(this.capsules, (inst, text) => this.appendSystemNotice(inst, text));
+    return createThinkingToggleFn();
   }
 
   private bindCommandButtons(instance: AICapsuleInstance, container: Element): void {
@@ -713,8 +665,15 @@ class AICapsuleManagerClass {
 
   // ─── History management (delegated to ai-capsule-history.ts) ──
 
-  private loadHistory(historyKey: string): HistoryEntry[] {
-    return loadHistoryFn(historyKey);
+  syncCommandTracking(enabled: boolean): void {
+    // Hidden panes retain their own input bars, even when detached from the document.
+    for (const instance of this.capsules.values()) {
+      if (!enabled) clearResult(instance);
+      if (instance.historyOpen) {
+        const input = instance.element.querySelector<HTMLTextAreaElement>('.ai-bar-input.searching');
+        this.renderHistoryPanel(instance, input?.value);
+      }
+    }
   }
 
   private addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai', result?: CommandResult): void {
@@ -901,16 +860,8 @@ class AICapsuleManagerClass {
     toggleChatHistoryFn(instance, this.getChatHistoryPopupHost(), fromSidePanel);
   }
 
-  private openChatHistory(instance: AICapsuleInstance, fromSidePanel = false): void {
-    openChatHistoryFn(instance, this.getChatHistoryPopupHost(), fromSidePanel);
-  }
-
   private closeChatHistory(instance: AICapsuleInstance): void {
     closeChatHistoryFn(instance, this.getChatHistoryPopupHost());
-  }
-
-  private async renderChatHistoryList(instance: AICapsuleInstance): Promise<void> {
-    await renderChatHistoryListFn(instance, this.getChatHistoryPopupHost());
   }
 
   private renderChatHistoryListFromCache(instance: AICapsuleInstance, convs: ConversationSummary[], filter?: string): void {
@@ -932,11 +883,6 @@ class AICapsuleManagerClass {
       this.getChatHistoryPopupHost(),
       () => Date.now() < this._deleteSkipUntil,
     );
-  }
-
-  // 重新加载对话列表并保持当前搜索筛选
-  private async reloadChatHistoryWithFilter(instance: AICapsuleInstance): Promise<void> {
-    await reloadChatHistoryWithFilterFn(instance, this.getChatHistoryPopupHost());
   }
 
   private confirmDeleteConversation(): Promise<boolean> {
@@ -985,81 +931,6 @@ class AICapsuleManagerClass {
       if (instance.chatPanel && instance.chatPanel.parentElement !== container) {
         container.insertBefore(instance.chatPanel, instance.element);
       }
-    }
-  }
-
-  /**
-   * Switch AI Bar to a different session within the same tab (split pane focus).
-   */
-  switchBarOnly(sessionId: string, container: HTMLElement): void {
-    if (!this.capsules.has(sessionId)) {
-      this.create(sessionId);
-    }
-    this.applyPendingAutoOpen(sessionId);
-
-    // Check if ANY session in this tab has side panel chat open
-    let sideActive = false;
-    this.capsules.forEach((inst) => {
-      if (inst.layoutMode === 'side' && inst.chatOpen) sideActive = true;
-    });
-
-    // Hide all AI bars
-    this.capsules.forEach((inst) => {
-      inst.element.style.display = 'none';
-    });
-
-    // Mount and show the target session's bar
-    const inst = this.capsules.get(sessionId)!;
-    if (inst.element.parentElement !== container) {
-      container.appendChild(inst.element);
-    }
-    if (this._barHidden) {
-      inst.element.style.display = 'none';
-      this._lastShownSessionId = sessionId;
-      this.ensureFloatingBtn();
-      if (this._floatingBtn) this._floatingBtn.style.display = 'flex';
-      return;
-    }
-    inst.element.style.display = '';
-    if (this._floatingBtn) this._floatingBtn.style.display = 'none';
-    this._lastShownSessionId = sessionId;
-
-    // If any session in the tab has side panel open, keep bar in side-active mode
-    inst.element.classList.toggle('ai-bar--side-active', sideActive);
-    this.syncBarPlaceholder(inst);
-    const label = inst.element.querySelector('.ai-bar-model-label') as HTMLSpanElement;
-    if (label) updateModelLabelFn(label);
-
-    // Bottom mode: chat panel is tab-scoped and shared across all
-    // panes of the tab. After swapping which AI Bar is visible, the
-    // chat panel must be re-anchored to sit immediately above the
-    // new (visible) AI Bar — otherwise it floats above the now-
-    // hidden previous pane's bar and the layout looks broken.
-    if (inst.chatPanel && inst.layoutMode === 'bottom' && inst.chatOpen) {
-      const parent = inst.element.parentElement;
-      if (parent) {
-        parent.insertBefore(inst.chatPanel, inst.element);
-        inst.chatPanel.style.display = '';
-      }
-    }
-
-    // Restore the tab's shared draft text into the newly-visible
-    // AI Bar input so a half-typed message carries over when the
-    // user switches between panes of the same tab.
-    const barInput = inst.element.querySelector('.ai-bar-input') as HTMLTextAreaElement | null;
-    if (barInput) {
-      barInput.value = inst.state.draftText || '';
-      syncBarInputHeight(barInput);
-    }
-
-    // Re-render the pending-image strip on the newly-visible surface
-    // (AI Bar / side input area). The strip is tab-scoped via
-    // state.pendingImages but its DOM lives on per-pane elements,
-    // so switching panes needs to move the rendered strip.
-    if (inst.state.pendingImages.length > 0) {
-      void import('./ai-capsule-image-attach').then(({ renderPendingStrip }) => {
-        renderPendingStrip(inst);
-      });
     }
   }
 
@@ -1225,7 +1096,7 @@ class AICapsuleManagerClass {
     const btn = document.createElement('button');
     btn.className = 'ai-bar-floating-show';
     btn.title = t('aiBarShow');
-    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>`;
+    btn.innerHTML = uiIcon('chevronUp', 16);
     btn.style.display = 'none';
     btn.addEventListener('click', () => this.showBar());
     // Mount on .terminal-area so it doesn't overlap file drawer
@@ -1244,7 +1115,6 @@ export const AICapsuleManager = new AICapsuleManagerClass();
 // root (e.g. focus is on document.body). Without this, Cmd+V on
 // the side panel would silently route nowhere.
 setActiveInstanceGetter(() => {
-  // Reach into the manager via the public switchBarOnly state.
   // We expose lastShownSessionId via a small accessor.
   return AICapsuleManager.getActiveInstance();
 });

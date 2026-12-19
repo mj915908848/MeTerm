@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * file-editor.ts — Tabbed editor window content.
  * Each tab has its own EditorView + wrapper div. Switching tabs shows/hides wrappers.
@@ -6,7 +7,6 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { emitTo, listen } from '@tauri-apps/api/event';
 import { revealAfterPaint } from './window-utils';
 import { confirm } from '@tauri-apps/plugin-dialog';
-import { loadSettings, resolveIsDark } from './themes';
 import { t } from './i18n';
 import { EditorView, basicSetup } from 'codemirror';
 import { EditorState, Compartment, type Text, type Extension } from '@codemirror/state';
@@ -85,13 +85,7 @@ interface TabInfo {
   wrapCompartment: Compartment; // compartment for dynamic wrap reconfigure
 }
 
-function resolveThemeAttr(colorScheme: string): string {
-  if (colorScheme === 'darker') return 'darker';
-  if (colorScheme === 'navy') return 'navy';
-  if (colorScheme === 'light') return 'light';
-  if (colorScheme === 'auto') return resolveIsDark('auto') ? 'dark' : 'light';
-  return 'dark';
-}
+const editorTheme = new Compartment();
 
 const tabs: Map<string, TabInfo> = new Map();
 let activeTabId: string | null = null;
@@ -265,7 +259,7 @@ function buildExtensions(tab: TabInfo): Extension[] {
       if (update.docChanged && tab.previewOpen) refreshMdPreview(tab);
     }),
     tab.wrapCompartment.of(tab.wrapLines ? EditorView.lineWrapping : []),
-    ...(isDark ? [oneDark] : []),
+    editorTheme.of(isDark ? oneDark : []),
   ];
 }
 
@@ -493,8 +487,6 @@ function renderSaveButton(tab: TabInfo): void {
 
 /** Text a tab may shrink to before the row scrolls (≈3 CJK / 6 Latin at 12px). */
 const EDITOR_MIN_TEXT_WIDTH = 44;
-/** Keeps the last glyph clear of the close button. */
-const EDITOR_TEXT_TAIL_SLACK = 6;
 
 function applyEditorTabWidths(): void {
   const nodes = Array.from(tabBarEl.querySelectorAll('.title-tab')) as HTMLButtonElement[];
@@ -520,7 +512,8 @@ function applyEditorTabWidths(): void {
     const closeEl = node.querySelector('.tab-close') as HTMLElement | null;
     const closeWidth = closeEl ? closeEl.offsetWidth : 0;
     const chrome = paddingX + borderX + closeWidth;
-    const slack = closeWidth > 0 ? EDITOR_TEXT_TAIL_SLACK : 0;
+    // Account for the flex gap and fractional glyph widths rounded by scrollWidth.
+    const slack = closeWidth > 0 ? (Number.parseFloat(style.columnGap) || 0) + 1 : 0;
     // scrollWidth reports the title's full width even while it is ellipsised.
     const textWidth = node.querySelector('.title-tab-text')?.scrollWidth ?? 0;
     return {
@@ -565,7 +558,7 @@ function renderTabs(): void {
     btn.appendChild(trackOuter);
     const closeBtn = document.createElement('span');
     closeBtn.className = 'tab-close';
-    closeBtn.innerHTML = '<svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 1l6 6M7 1l-6 6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+    closeBtn.innerHTML = uiIcon('x', 8);
     closeBtn.addEventListener('click', (e) => { e.stopPropagation(); void closeTab(id); });
     btn.appendChild(closeBtn);
     tabBarEl.appendChild(btn);
@@ -1197,8 +1190,16 @@ async function installEditorEventListeners(): Promise<void> {
 
 export async function initEditorContent(): Promise<void> {
   purgeLegacyEditorStorage(localStorage);
-  const settings = loadSettings();
-  isDark = resolveThemeAttr(settings.colorScheme) !== 'light';
+  // Reconfigure live views without losing unsaved edits, undo or selection.
+  isDark = document.documentElement.dataset.theme !== 'light';
+  new MutationObserver(() => {
+    const dark = document.documentElement.dataset.theme !== 'light';
+    if (dark === isDark) return;
+    isDark = dark;
+    for (const tab of tabs.values()) {
+      tab.editorView?.dispatch({ effects: editorTheme.reconfigure(dark ? oneDark : []) });
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   import('./styles/file-editor.css');
 
@@ -1238,8 +1239,9 @@ export async function initEditorContent(): Promise<void> {
   // alike — so WebKit's default menu can never surface anywhere in it.
   document.addEventListener('contextmenu', openEditorContextMenu);
 
-  // Re-plan on resize: a wider window can show more of each path.
-  window.addEventListener('resize', () => requestAnimationFrame(applyEditorTabWidths));
+  // Fullscreen changes the strip's padding after the native resize event.
+  // Observe its content box so the final available width drives the tab plan.
+  new ResizeObserver(applyEditorTabWidths).observe(tabBarEl);
 
   await revealAfterPaint(getCurrentWindow().label);
 }

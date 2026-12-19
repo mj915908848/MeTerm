@@ -26,7 +26,7 @@ export function createFileRecorder(
         group = document.createElement('section');
         group.className = 'ai-experience-card ai-file-changes';
         const title = document.createElement('strong');
-        title.textContent = zh ? `文件变更 · ${label} · 窗格 ${pane}` : `File changes · ${label} · Pane ${pane}`;
+        title.textContent = zh ? `文件变更 · ${label}` : `File changes · ${label}`;
         group.append(title);
         container.append(group);
       }

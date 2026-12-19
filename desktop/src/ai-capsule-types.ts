@@ -1,33 +1,9 @@
-import { AIAgent } from './ai-agent';
-
-export interface HistoryEntry {
-  cwd?: string;
-  durationMs?: number;
-  exitCode?: number;
-  command: string;
-  timestamp: number;
-  source: 'manual' | 'ai';
-}
+import type { AIAgent } from './ai-agent';
+import type { HistoryEntry } from './command-history';
 
 export type AIChatLayoutMode = 'bottom' | 'side';
 
-/**
- * Tab-scoped agent state. ALL panes inside a single tab share one
- * instance of this object — the ToolAgent, the conversation, the chat
- * panel DOM, the side panel DOM, layout mode, streaming state, the
- * pending image strip, and the draft text in the AI Bar input.
- *
- * Rationale: a tab is "one work context"; its multiple panes are
- * views on the same work. Keeping agent state per-pane used to cause
- * (a) duplicate chat panels fighting for the bottom slot, (b) side
- * panel getting stuck on the old pane after switching focus, and
- * (c) separate conversations on each pane which had no meaning.
- *
- * Per-pane `AICapsuleInstance` objects DELEGATE their shared fields
- * to this object via `Object.defineProperties` so all existing
- * call-sites that read/write `instance.agent`, `instance.messages`,
- * etc. transparently hit the shared state.
- */
+/** The conversation and its UI belong to one tab across reconnects. */
 export interface TabState {
   restoringFile?: boolean;
   resumingTask?: boolean;
@@ -43,28 +19,8 @@ export interface TabState {
   agentDone: Promise<void> | null;
   /** Shared draft text across all AI Bars in this tab. */
   draftText: string;
-  /**
-   * Pane number locked in at the moment the user last hit Send. All
-   * tool calls in the current agent run default to THIS pane, even
-   * if the user clicks another pane mid-stream. Reset to null when
-   * a run ends (complete/abort/error). Null means "no lock — the
-   * system prompt just uses the currently-focused pane".
-   *
-   * Set by the send path in ai-capsule-input-setup / chat-ops.
-   */
+  /** Target number retained for compatibility with stored AI runs. */
   activeRunTargetPaneNumber: number | null;
-  /**
-   * One-shot notices for panes that were closed since the last time
-   * the system prompt was built. Each entry is surfaced to the agent
-   * EXACTLY ONCE (as "Pane N was closed") and then flushed — the same
-   * closure is never mentioned a second time.
-   *
-   * Capped at 4 entries (the max number of panes in a tab). If more
-   * closures happen before the agent consumes them, the OLDEST are
-   * dropped (FIFO) because by then the user clearly isn't interested
-   * in a weeks-old pane's death.
-   */
-  pendingClosureNotices: Array<{ paneNumber: number; at: number }>;
   // Chat panel (bottom mode) — single DOM node, moves with the tab
   chatPanel: HTMLDivElement | null;
   chatOpen: boolean;
@@ -202,9 +158,6 @@ export interface ChatConversation {
   createdAt: number;
   updatedAt: number;
 }
-
-export const MAX_HISTORY = 100;
-export const HISTORY_STORAGE_KEY = 'meterm-ai-history';
 
 // ─── TabState helpers ──────────────────────────────────────
 //

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // ─── Host notes: AI panel toolbar entry ────────────────────────
 // A toolbar button in the AI side panel that opens a popover editing
 // the notes of the host the focused pane is connected to. A dot on the
@@ -14,7 +15,7 @@ import {
 import { hostNotesTitle } from './ai-host-notes-labels';
 import { createHostNotesEditor } from './ai-host-notes-editor';
 
-const NOTES_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2h9a1 1 0 011 1v7.5L10 14H3.5a1 1 0 01-1-1V3a1 1 0 011-1z"/><path d="M10 14v-2.5a1 1 0 011-1h2.5"/><line x1="5" y1="5.5" x2="11" y2="5.5"/><line x1="5" y1="8" x2="9" y2="8"/></svg>`;
+const NOTES_ICON_SVG = uiIcon('notebookPen', 14);
 
 /** Notes key of the host behind a terminal session ("local" for local panes). */
 export function hostNotesKeyForSession(sessionId: string): string | null {

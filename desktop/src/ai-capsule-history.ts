@@ -1,43 +1,16 @@
-import { supportsCommandTracking, sshConfigMap } from './app-state';
+import { icon as uiIcon } from './icons';
+import { supportsCommandTracking } from './app-state';
 import { matchesStatus, resultLabel, type CommandResult } from './command-tracker';
 import { addResultActions } from './command-result-ui';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import { syncBarInputHeight } from './ai-capsule-bar-dom';
 import { t } from './i18n';
-import { DrawerManager } from './drawer';
-import { MAX_HISTORY, HISTORY_STORAGE_KEY } from './ai-capsule-types';
-import type { HistoryEntry, AICapsuleInstance } from './ai-capsule-types';
+import { MAX_HISTORY, loadHistory, saveHistory, storageKey, type HistoryEntry } from './command-history';
+import type { AICapsuleInstance } from './ai-capsule-types';
 import { loadSettings } from './themes';
 import { extractCommand, queryTldr } from './tldr-help';
 import { showTldrPopup } from './tldr-card';
 import { getPopupScrollViewport } from './overlay-scrollbar';
-
-export function getHistoryKey(sessionId: string): string {
-  const info = DrawerManager.getServerInfo(sessionId) ?? sshConfigMap.get(sessionId);
-  if (info) return `${info.username}@${info.host}:${info.port}`;
-  return 'local';
-}
-
-export function storageKey(historyKey: string): string {
-  return `${HISTORY_STORAGE_KEY}:${historyKey}`;
-}
-
-export function loadHistory(historyKey: string): HistoryEntry[] {
-  try {
-    const stored = localStorage.getItem(storageKey(historyKey));
-    if (stored) {
-      const entries = JSON.parse(stored);
-      if (Array.isArray(entries)) return entries.filter(e => typeof e?.command === 'string');
-    }
-  } catch { /* ignore */ }
-  return [];
-}
-
-export function saveHistory(historyKey: string, history: HistoryEntry[]): void {
-  try {
-    localStorage.setItem(storageKey(historyKey), JSON.stringify(history));
-  } catch { /* ignore */ }
-}
 
 export function addHistory(
   instance: AICapsuleInstance,
@@ -220,14 +193,14 @@ export function renderHistoryPanel(
     const copyBtn = document.createElement('button');
     copyBtn.className = 'ai-history-copy';
     copyBtn.title = t('aiCopyCommand');
-    copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M5 11H3.5A1.5 1.5 0 012 9.5v-7A1.5 1.5 0 013.5 1h7A1.5 1.5 0 0112 2.5V5"/></svg>`;
+    copyBtn.innerHTML = uiIcon('copy', 12);
     copyBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       void clipboardWriteText(entry.command);
-      copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4"/></svg>`;
+      copyBtn.innerHTML = uiIcon('check', 12);
       copyBtn.classList.add('copied');
       setTimeout(() => {
-        copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M5 11H3.5A1.5 1.5 0 012 9.5v-7A1.5 1.5 0 013.5 1h7A1.5 1.5 0 0112 2.5V5"/></svg>`;
+        copyBtn.innerHTML = uiIcon('copy', 12);
         copyBtn.classList.remove('copied');
       }, 1200);
     });
@@ -235,7 +208,7 @@ export function renderHistoryPanel(
     const delBtn = document.createElement('button');
     delBtn.className = 'ai-history-delete';
     delBtn.title = t('aiChatDeleteConfirmOk');
-    delBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>`;
+    delBtn.innerHTML = uiIcon('trash2', 12);
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       deps.handleDeleteHistoryEntry(instance, entry);
@@ -247,7 +220,7 @@ export function renderHistoryPanel(
       helpBtn = document.createElement('button');
       helpBtn.className = 'ai-history-help';
       helpBtn.title = t('tldrHelp');
-      helpBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.5"/><path d="M6 6.5a2 2 0 013.5 1.5c0 1-1.5 1.5-1.5 1.5"/><circle cx="8" cy="12" r="0.5" fill="currentColor" stroke="none"/></svg>`;
+      helpBtn.innerHTML = uiIcon('circleHelp', 12);
       helpBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const cmd = extractCommand(entry.command);

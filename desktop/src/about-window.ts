@@ -1,3 +1,4 @@
+import appIconUrl from '../src-tauri/icons/icon.svg';
 /**
  * about-window.ts — Standalone About window renderer.
  * Loaded when URL contains ?window=about.
@@ -8,18 +9,10 @@ import { revealAfterPaint } from './window-utils';
 import { getVersion } from '@tauri-apps/api/app';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
-import { loadSettings, resolveIsDark } from './themes';
+import { loadSettings } from './themes';
 import { initLanguage, setLanguage, t } from './i18n';
-import { applyVibrancy } from './appearance';
+import { applyVibrancy, applyWindowTheme } from './appearance';
 import { PROJECT_GITHUB_URL, THIRD_PARTY_LICENSES_URL } from './project-links';
-
-function resolveThemeAttr(colorScheme: string): string {
-  if (colorScheme === 'light') return 'light';
-  if (colorScheme === 'darker') return 'darker';
-  if (colorScheme === 'navy') return 'navy';
-  if (colorScheme === 'auto') return resolveIsDark('auto') ? 'dark' : 'light';
-  return 'dark';
-}
 
 export function initAboutWindow(): void {
   // The About box is almost all inert text, so a right-click landed on the
@@ -30,7 +23,7 @@ export function initAboutWindow(): void {
   initLanguage();
   const settings = loadSettings();
   setLanguage(settings.language);
-  document.documentElement.setAttribute('data-theme', resolveThemeAttr(settings.colorScheme));
+  applyWindowTheme(settings);
 
   void applyVibrancy(settings.enableVibrancy);
 
@@ -43,6 +36,7 @@ export function initAboutWindow(): void {
   container.className = 'about-container';
   container.setAttribute('data-tauri-drag-region', '');
   container.innerHTML = `
+    <img src="${appIconUrl}" width="52" height="52" alt="" draggable="false">
     <div class="about-title">MeTerm</div>
     <div class="about-version"></div>
     <div class="about-body">${t('aboutDialogBody')}</div>
@@ -70,9 +64,7 @@ export function initAboutWindow(): void {
   // Listen for theme changes from main window
   void listen('settings-changed', () => {
     const s = loadSettings();
-    document.documentElement.setAttribute('data-theme', resolveThemeAttr(s.colorScheme));
-    const nativeTheme = resolveThemeAttr(s.colorScheme) === 'light' ? 'light' as const : 'dark' as const;
-    void getCurrentWindow().setTheme(nativeTheme);
+    applyWindowTheme(s);
     void applyVibrancy(s.enableVibrancy);
   });
 

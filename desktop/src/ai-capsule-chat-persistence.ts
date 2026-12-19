@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import { writeTextFile, readTextFile, mkdir, exists, readDir, remove, rename, BaseDirectory } from '@tauri-apps/plugin-fs';
 import { t, getLanguage } from './i18n';
 import { getPopupScrollViewport } from './overlay-scrollbar';
@@ -362,7 +363,7 @@ function ensureHistoryChrome(
   return chrome;
 }
 
-const TRASH_ICON = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11"/><path d="M6 4V2.75h4V4"/><path d="M3.75 4l.7 9.25h7.1l.7-9.25"/><path d="M6.75 6.75v4M9.25 6.75v4"/></svg>';
+const TRASH_ICON = uiIcon('trash2', 13);
 
 const GROUP_LABELS = {
   today: 'aiChatGroupToday',

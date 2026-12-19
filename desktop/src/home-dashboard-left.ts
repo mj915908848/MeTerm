@@ -21,17 +21,11 @@ import {
   getSSHConnectHandler,
 } from './ssh';
 import {
-  type JumpServerConfig,
-  loadJumpServerConfigs,
-  removeJumpServerConfig,
-} from './jumpserver-api';
-import {
   loadGroupOrder,
   loadGroupMap,
   visibleGroupName,
   getConnectionGroup,
   sshKey,
-  jumpserverKey,
   renameGroup,
   isReservedGroupName,
   deleteGroup,
@@ -43,7 +37,6 @@ import {
   loadGroupCollapsed,
   toggleGroupCollapsed,
   duplicateGroup,
-  type JSAssetHistoryEntry,
 } from './connection-groups';
 
 // ─── Types ───
@@ -60,11 +53,11 @@ export function setSessionLookup(lookup: typeof sessionsFor, attempt: typeof att
 export interface ConnectionItem {
   sessions?: OpenSession[];
   attempt?: Attempt;
-  type: 'ssh' | 'jumpserver';
+  type: 'ssh';
   key: string;
   name: string;
   detail: string;
-  raw: SSHConnectionConfig | JumpServerConfig;
+  raw: SSHConnectionConfig;
 }
 
 const GROUP_COLORS = ['#3b82f6', '#22c55e', '#eab308', '#ef4444', '#a855f7', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#78716c'];
@@ -75,9 +68,6 @@ export function collectAllConnections(): ConnectionItem[] {
   const items: ConnectionItem[] = [];
   for (const c of loadSavedConnections()) {
     items.push({ type: 'ssh', sessions: sessionsFor(c), attempt: attemptFor(c), key: sshKey(c.name), name: c.name || c.host, detail: `${c.username}@${c.host}:${c.port}`, raw: c });
-  }
-  for (const j of loadJumpServerConfigs()) {
-    items.push({ type: 'jumpserver', key: jumpserverKey(j.name), name: j.name, detail: `${j.username}@${j.sshHost}:${j.sshPort}`, raw: j });
   }
   return items;
 }
@@ -119,8 +109,8 @@ const editFromStart = (item: ConnectionItem): void => {
   else editConnection(item);
 };
 
-const EDIT_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M13.5 6.5l4 4"/></svg>';
-const REMOVE_SVG = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const EDIT_SVG = icon('pencil', 13);
+const REMOVE_SVG = icon('x', 10);
 
 function smallIconButton(cls: string, svg: string, label: string, onClick: () => void): HTMLButtonElement {
   const b = document.createElement('button');
@@ -179,7 +169,7 @@ function renderFavorites(query: string, connections: ConnectionItem[]): void {
     card.className = `home-fav-card home-fav-${item.type}`;
     card.title = `${item.name} — ${item.detail}`;
     const group = visibleGroupName(map[item.key]) ?? '';
-    card.innerHTML = `<div class="home-fav-top"><span class="home-fav-icon">${icon(item.type === 'jumpserver' ? 'jumpserver' : 'ssh')}</span>`
+    card.innerHTML = `<div class="home-fav-top"><span class="home-fav-icon">${icon('ssh')}</span>`
       + `<span class="home-fav-name">${escapeHtml(item.name)}</span>`
       + `<span class="home-fav-group">${escapeHtml(group)}</span></div>`
       + `<div class="home-fav-detail">${escapeHtml(item.detail)}</div>`;
@@ -281,23 +271,6 @@ export function showActionMenu(
   autoCloseMenu(menu);
 }
 
-// ─── Asset history row (JumpServer) ───
-
-export function createAssetHistoryRow(entry: JSAssetHistoryEntry, config: JumpServerConfig): HTMLDivElement {
-  const row = document.createElement('div');
-  row.className = 'home-dash-conn-row home-dash-conn-jumpserver home-dash-asset-row';
-  row.innerHTML = `<span class="home-dash-asset-indent">↳</span><span class="home-dash-conn-name">${escapeHtml(entry.assetName)}</span><span class="home-dash-conn-detail">${escapeHtml(entry.accountUsername)}@${escapeHtml(entry.assetAddress)}</span><span class="home-dash-asset-count">${entry.count}×</span>`;
-  row.title = `${entry.assetName} (${entry.accountUsername}@${entry.assetAddress}) — ${entry.count} connections`;
-  row.onclick = () => {
-    (async () => {
-      const { connectToAsset } = await import('./jumpserver-handler');
-      const asset = { id: entry.assetId, name: entry.assetName, address: entry.assetAddress, platform: { id: 0, name: '' }, is_active: true };
-      const account = { id: entry.accountId, name: entry.accountUsername, username: entry.accountUsername, has_secret: true, privileged: false };
-      connectToAsset(config, asset, account);
-    })();
-  };
-  return row;
-}
 
 // ─── Connection click handler ───
 
@@ -319,16 +292,6 @@ export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement
         console.error('[SSH connect error]', err);
       }
     }
-  } else if (item.type === 'jumpserver') {
-    const config = item.raw as JumpServerConfig;
-    (async () => {
-      try {
-        const { handleJumpServerConnect } = await import('./jumpserver-handler');
-        handleJumpServerConnect(config);
-      } catch (err) {
-        console.error('[JumpServer connect error]', err);
-      }
-    })();
   }
 }
 
@@ -451,80 +414,8 @@ export function showGroupContextMenu(event: MouseEvent, groupName: string, refre
   autoCloseMenu(menu);
 }
 
-/**
- * Some windows may edit a connection but must not act on the dialog's "connect"
- * outcome — sessions belong to the main window alone. Such a window installs a
- * delegate here and forwards the request (type + key only, never credentials).
- * Left unset (the main window) means "connect right here".
- *
- * Mirrors how the SSH dialog already hands its connect outcome to
- * `setSSHConnectHandler`.
- */
-let editConnectDelegate: ((item: ConnectionItem) => void) | null = null;
-
-export function setEditConnectDelegate(delegate: ((item: ConnectionItem) => void) | null): void {
-  editConnectDelegate = delegate;
-}
-
-/**
- * Re-find a connection after an edit, matched on the fields its key is built from.
- *
- * Every key derives from user-editable data (`sshKey(name)`,
- * `jumpserverKey(name)`), so the key captured when the menu opened goes
- * stale the moment the user renames or re-points the connection. Anything that has
- * to act on the *edited* connection must look it up again instead of reusing it.
- */
-export function findConnectionItem(
-  type: ConnectionItem['type'],
-  match: (raw: unknown) => boolean,
-): ConnectionItem | undefined {
-  return collectAllConnections().find((item) => item.type === type && match(item.raw));
-}
-
-/**
- * Run the edit flow for one connection.
- *
- * Runs in whichever window rendered the row.
- *
- * Every branch has to run `refreshView` once the dialog has saved: the store is
- * shared between windows but the DOM is not, so the list the user is looking at
- * keeps showing the row it was rendered from — an old name, an old host — until
- * something re-renders it. The dialogs also announce a save on the document, which
- * only a window running `setupDomEventListeners` (not this list's own window)
- * listens for, so the callback is what carries the news here. A save by the
- * JumpServer dialog already returned through this callback; SSH used to return
- * before reaching it.
- *
- * In the window that does run those listeners the list is now rendered twice, by
- * two identical calls. That costs one re-render and saves telling the dialogs which
- * window they are in, which they have no way of knowing.
- */
 export function editConnection(item: ConnectionItem, refreshView: () => void = () => {}): void {
-  if (item.type === 'ssh') {
-    showSSHModal(item.raw as SSHConnectionConfig, () => refreshView());
-    return;
-  }
-  // JumpServer: the dialog can request a connect, and a saved config changes the
-  // row's name/detail, so the list has to re-render.
-  void (async () => {
-    const config = item.raw as JumpServerConfig;
-    const { showJumpServerConfigDialog } = await import('./jumpserver-ui');
-    const result = await showJumpServerConfigDialog(config);
-    if (!result) return;
-    refreshView();
-    if (!result.connect) return;
-    if (editConnectDelegate) {
-      // Re-resolve first: renaming the config moves its key.
-      const saved = findConnectionItem(
-        'jumpserver',
-        (raw) => (raw as JumpServerConfig).name === result.config.name,
-      );
-      if (saved) editConnectDelegate(saved);
-      return;
-    }
-    const { handleJumpServerConnect } = await import('./jumpserver-handler');
-    handleJumpServerConnect(result.config);
-  })();
+  showSSHModal(item.raw, () => refreshView());
 }
 
 /**
@@ -686,8 +577,6 @@ async function handleDeleteConnection(item: ConnectionItem, refreshView: () => v
   try {
     if (item.type === 'ssh') {
       await removeSSHConnection((item.raw as SSHConnectionConfig).name);
-    } else if (item.type === 'jumpserver') {
-      await removeJumpServerConfig((item.raw as JumpServerConfig).name);
     }
   } catch (error) {
     // The credential is still there, so nothing changed. Tell the user (a
@@ -737,8 +626,6 @@ export async function handleDeleteConnections(keys: readonly string[], refreshVi
     try {
       if (target.type === 'ssh') {
         await removeSSHConnection((target.raw as SSHConnectionConfig).name);
-      } else if (target.type === 'jumpserver') {
-        await removeJumpServerConfig((target.raw as JumpServerConfig).name);
       }
     } catch (error) {
       failed += 1;
@@ -829,7 +716,7 @@ export function showGroupModal(
 
   const noneSwatch = document.createElement('div');
   noneSwatch.className = `group-color-swatch-none${!selectedColor ? ' selected' : ''}`;
-  noneSwatch.textContent = '×';
+  noneSwatch.innerHTML = icon('x', 13);
   noneSwatch.onclick = () => {
     selectedColor = '';
     colorPicker.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));

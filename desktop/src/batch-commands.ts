@@ -1,16 +1,16 @@
 import { confirm } from '@tauri-apps/plugin-dialog';
-import { jumpServerConfigMap, settings, sshConfigMap, supportsConnectionWorkflow } from './app-state';
+import { settings, sshConfigMap, supportsConnectionWorkflow } from './app-state';
 import { TerminalRegistry } from './terminal';
 import { TabManager } from './tabs';
 import { sameConnection } from './connection-identity';
 import type { SSHConnectionConfig } from './ssh';
 import type { ConnectionItem } from './home-dashboard-left';
-import { getShellType } from './ai-tools-core';
+import { getShellType } from './terminal-shell-type';
 import { executeAgentCommand } from './ai-tools-shell';
 import { isDangerousCommand, isExtremelyDangerous } from './ai-danger-patterns';
 import { redactEvidence } from './ai-diagnosis';
 import { readyForBatch, runBatch, validBatchCommand, type BatchRow, type BatchState } from './batch-model';
-import './styles/workspaces.css';
+import './styles/batch-commands.css';
 
 const L = (zh: string, en: string) => settings.language === 'zh' ? zh : en;
 
@@ -26,7 +26,7 @@ export function openBatchCommands(items: ConnectionItem[]): void {
   if (!supportsConnectionWorkflow || document.querySelector('dialog[open]') ||
     items.length < 2 || items.length > 64 || items.some(i => i.type !== 'ssh')) return;
   const dialog = document.createElement('dialog');
-  dialog.className = 'ws-dialog batch-dialog';
+  dialog.className = 'batch-dialog';
   const title = L('批量操作', 'Batch commands');
   dialog.setAttribute('aria-label', title);
   const header = document.createElement('header');
@@ -39,8 +39,8 @@ export function openBatchCommands(items: ConnectionItem[]): void {
   header.append(heading, close);
   const hint = document.createElement('p');
   hint.textContent = L(
-    '使用每台主机最近访问的 SSH 窗格。仅向 Shell Hook 就绪且没有待输入内容的窗格发送单行命令。请勿输入密码或交互式命令。',
-    'Uses the most recent SSH pane per host. Only idle prompts with a shell hook receive the command. Avoid secrets and interactive commands.');
+    '使用每台主机最近访问的 SSH 会话。仅向 Shell Hook 就绪且没有待输入内容的会话发送单行命令。请勿输入密码或交互式命令。',
+    'Uses the most recent SSH session per host. Only idle prompts with a shell hook receive the command. Avoid secrets and interactive commands.');
   const input = document.createElement('textarea');
   input.rows = 2;
   input.spellcheck = false;
@@ -75,11 +75,11 @@ export function openBatchCommands(items: ConnectionItem[]): void {
       const live = sshConfigMap.get(id);
       return !duplicate && !!pane && readyForBatch(mt) && mt === TerminalRegistry.get(id)
         && mt.transport === transport && mt.ws === ws && mt.shellState.lastUserInputAt === lastInput
-        && !!TabManager.locateSession(id) && !jumpServerConfigMap.has(id) && !!live && sameConnection(config, live);
+        && !!TabManager.locateSession(id) && !!live && sameConnection(config, live);
     };
     const reason = duplicate ? L('重复目标', 'Duplicate target') : !mt ? L('未连接', 'Disconnected')
       : !mt.shellState.hookInjected ? L('需要 Shell Hook', 'Shell hook required')
-      : L('窗格忙或已变化', 'Pane busy or changed');
+      : L('会话忙或已变化', 'Session busy or changed');
     const row: BatchRow = {
       state: ready() ? 'ready' : 'blocked', ready,
       execute: (cmd, check) => executeAgentCommand(id, cmd, getShellType(id), 30, closed.signal, () => {
@@ -118,14 +118,14 @@ export function openBatchCommands(items: ConnectionItem[]): void {
   });
   const initial = rows.filter(r => r.row.state === 'ready').map(r => r.row);
   const submit = button(L('核对并执行', 'Review and run'), () => { void run(initial); });
-  submit.className = 'ws-primary';
+  submit.className = 'batch-primary';
   const stop = button(L('停止后续发送', 'Stop pending'), () => { pending.abort(); render(); });
   const done = button(L('关闭', 'Close'), () => dialog.close());
   const retryFailed = button(L('仅重试失败主机', 'Retry failed hosts'), () => {
     if (busy) return;
     const targets = rows.filter(entry => entry.canRetry()).map(entry => entry.row);
     if (!targets.length) {
-      summary.textContent = L('失败主机的窗格已变化或忙碌，未发送命令。',
+      summary.textContent = L('失败主机的会话已变化或忙碌，未发送命令。',
         'Failed hosts are busy or have changed. No command sent.');
       return;
     }

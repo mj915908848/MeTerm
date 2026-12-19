@@ -28,10 +28,9 @@ export {
   truncateOutput,
   isDangerousCommand,
   isExtremelyDangerous,
-  setShellType,
-  getShellType,
   buildToolContext,
 } from './ai-tools-core';
+export { setShellType, getShellType } from './terminal-shell-type';
 export { injectShellHook } from './ai-tools-shell';
 
 // ── Internal imports for initializeTools ──────────────────────

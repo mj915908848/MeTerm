@@ -3,7 +3,7 @@ import { migrateGroupSort } from './connection-sort';
 /**
  * Connection group management — stores group assignments in localStorage.
  *
- * Each connection (SSH / Remote / JumpServer) can belong to one group.
+ * Each connection (SSH / Remote) can belong to one group.
  * Groups are identified by a user-defined name string.
  * Connections not assigned to any group are treated as "ungrouped".
  */
@@ -127,9 +127,6 @@ export function sshKey(name: string): string {
   return `ssh:${name}`;
 }
 
-export function jumpserverKey(name: string): string {
-  return `jumpserver:${name}`;
-}
 
 // ─── CRUD operations ───
 
@@ -346,83 +343,4 @@ export function duplicateGroup(groupName: string): string {
     localStorage.setItem(GROUP_COLORS_KEY, JSON.stringify(colors));
   }
   return newName;
-}
-
-// ─── JumpServer Asset Connection History ───
-
-const JS_ASSET_HISTORY_KEY = 'meterm-js-asset-history';
-
-export interface JSAssetHistoryEntry {
-  /** JumpServer config name */
-  serverName: string;
-  /** Asset ID */
-  assetId: string;
-  /** Asset display name */
-  assetName: string;
-  /** Asset IP/hostname */
-  assetAddress: string;
-  /** Account username used */
-  accountUsername: string;
-  /** Account ID */
-  accountId: string;
-  /** Number of times connected */
-  count: number;
-  /** Last connected timestamp (ms) */
-  lastUsed: number;
-}
-
-export function loadJSAssetHistory(): JSAssetHistoryEntry[] {
-  try {
-    const raw = localStorage.getItem(JS_ASSET_HISTORY_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return [];
-}
-
-function saveJSAssetHistory(entries: JSAssetHistoryEntry[]): void {
-  localStorage.setItem(JS_ASSET_HISTORY_KEY, JSON.stringify(entries));
-}
-
-/** Record a JumpServer asset connection. Call this when connectToAsset succeeds. */
-export function recordJSAssetConnection(
-  serverName: string,
-  assetId: string,
-  assetName: string,
-  assetAddress: string,
-  accountUsername: string,
-  accountId: string,
-): void {
-  const entries = loadJSAssetHistory();
-  const key = `${serverName}:${assetId}:${accountUsername}`;
-  const existing = entries.find(
-    (e) => `${e.serverName}:${e.assetId}:${e.accountUsername}` === key,
-  );
-  if (existing) {
-    existing.count++;
-    existing.lastUsed = Date.now();
-    existing.assetName = assetName;
-    existing.assetAddress = assetAddress;
-    existing.accountId = accountId;
-  } else {
-    entries.push({
-      serverName, assetId, assetName, assetAddress,
-      accountUsername, accountId, count: 1, lastUsed: Date.now(),
-    });
-  }
-  saveJSAssetHistory(entries);
-}
-
-/** Get JumpServer asset history sorted by frequency (most used first) */
-export function getJSAssetHistoryByFrequency(serverName?: string): JSAssetHistoryEntry[] {
-  let entries = loadJSAssetHistory();
-  if (serverName) entries = entries.filter((e) => e.serverName === serverName);
-  return entries.sort((a, b) => b.count - a.count || b.lastUsed - a.lastUsed);
-}
-
-/** Remove a specific asset history entry */
-export function removeJSAssetHistory(serverName: string, assetId: string, accountUsername: string): void {
-  const entries = loadJSAssetHistory().filter(
-    (e) => !(e.serverName === serverName && e.assetId === assetId && e.accountUsername === accountUsername),
-  );
-  saveJSAssetHistory(entries);
 }

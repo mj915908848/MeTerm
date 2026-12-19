@@ -11,7 +11,7 @@
  *  - 服务端下行 MsgResize   → applyMirror(cols, rows)(主控每次 resize 都会广播)
  *  - master-gained         → exitMirror:清 transform + fit 回自身尺寸 +
  *                            sendResize + MsgNudge(强制 TUI 按新尺寸重绘)
- *  - 窗口/分屏变化          → relayoutMirror(doResizeInternal 对镜像会话只重排缩放)
+ *  - 窗口变化          → relayoutMirror(doResizeInternal 对镜像会话只重排缩放)
  */
 
 import type { ManagedTerminal } from './terminal-types';
@@ -86,7 +86,7 @@ export function layoutMirror(mt: ManagedTerminal): void {
   el.style.top = `${Math.max(0, Math.floor((rect.height - canvasH * scale) / 2))}px`;
 }
 
-/** 窗口/分屏变化时,镜像会话只重排缩放(不 fit、不发 resize)。 */
+/** 窗口变化时,镜像会话只重排缩放(不 fit、不发 resize)。 */
 export function relayoutMirror(mt: ManagedTerminal): void {
   if (mirrors.has(mt.id)) layoutMirror(mt);
 }

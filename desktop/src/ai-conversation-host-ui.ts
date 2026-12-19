@@ -1,6 +1,5 @@
 import { DrawerManager } from './drawer';
 import { TabManager } from './tabs';
-import { getAllLeaves } from './split-pane';
 import { t } from './i18n';
 import { buildSystemNotice } from './ai-system-notice';
 import { showToast } from './notify';
@@ -19,22 +18,13 @@ export function sessionConversationHost(sessionId: string): ConversationHost | u
   return DrawerManager.getInstance(sessionId)?.executorType === 'local' ? { kind: 'local' } : undefined;
 }
 
-function focusedLeaf(instance: AICapsuleInstance) {
-  const located = TabManager.locateSession(instance.sessionId);
-  if (!located) return;
-  const tab = located.tab;
-  const leaf = getAllLeaves(tab.splitRoot).find(p => p.id === tab.focusedPaneId);
-  if (leaf) return { tab, leaf };
-}
-
-/** Resolve the pane, session and host together before the UI can change focus. */
+/** Bind the run to the session that owns this input. */
 export function focusedRunTarget(instance: AICapsuleInstance) {
-  const focused = focusedLeaf(instance);
-  if (!focused || focused.tab.id !== instance.tabId) return;
-  const { tab, leaf } = focused;
-  const paneNumber = tab.paneNumbers.get(leaf.id);
-  const host = sessionConversationHost(leaf.sessionId);
-  if (paneNumber && host) return { paneNumber, sessionId: leaf.sessionId, host };
+  const { sessionId, tabId } = instance;
+  const located = TabManager.locateSession(sessionId);
+  if (!located || located.tab.id !== tabId || located.tab.sessionId !== sessionId) return;
+  const host = sessionConversationHost(sessionId);
+  if (host) return { paneNumber: located.paneNumber, sessionId, host };
 }
 
 /** Check the original session after async work, independently of current focus. */
@@ -45,7 +35,7 @@ export function matchesRunTarget(sessionId: string, tabId: string, paneNumber: n
 }
 
 export function currentConversationHost(instance: AICapsuleInstance): ConversationHost | undefined {
-  return sessionConversationHost(focusedLeaf(instance)?.leaf.sessionId ?? instance.sessionId);
+  return sessionConversationHost(instance.sessionId);
 }
 export function conversationHostLabel(host: ConversationHost | undefined): string {
   return !host ? t('aiChatHostUnbound') : host.kind === 'local' ? t('aiChatHostLocal') : host.displayName;

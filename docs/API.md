@@ -19,15 +19,6 @@
 | `GET` | `/api/ping` | 无凭据健康检查 |
 | `POST` | `/api/sessions/ssh/saved` | 用已保存连接创建 SSH 会话（凭据在 Rust 内部读取） |
 | `POST` | `/api/sessions/ssh/saved/test` | 按连接 ID 测试已保存连接；只返回结果/主机密钥挑战，不返回 secret |
-| `POST` | `/api/jumpserver/auth` | JumpServer 密码登录 |
-| `POST` | `/api/jumpserver/mfa` | JumpServer MFA |
-| `POST` | `/api/jumpserver/token-auth` | JumpServer API token 登录 |
-| `GET` | `/api/jumpserver/assets` | 资产列表 |
-| `GET` | `/api/jumpserver/nodes` | 节点树 |
-| `GET` | `/api/jumpserver/accounts` | 资产账号 |
-| `POST` | `/api/jumpserver/test` | 测试 JumpServer 连接 |
-| `POST` | `/api/jumpserver/ssh-session` | Rust 创建并消费 Koko 连接凭据，打开 SSH 会话 |
-| `POST` | `/api/sessions/:id/refresh-sftp` | 为会话已绑定的 JumpServer 目标创建新凭据并重建 SFTP；body 不接受 username/password/目标 |
 
 本机 shell 会话、会话列表/删除、终端读写、文件与传输都走 Tauri 命令，不经过 HTTP。
 
@@ -63,6 +54,8 @@ PEM 会失败关闭。
 - `500`：`credential_load_failed`，凭据库读取失败。
 - `504`：`credential_load_timeout`，凭据库在时限内未能完成读取。
 - `502`：`ssh_auth_failed`，上游 SSH 认证失败。
+- `502`：`ssh_network_unreachable`、`ssh_network_denied`、`ssh_connection_refused`、`ssh_dns_failed`、`ssh_tcp_failed`、`ssh_proxy_failed` 分别表示网络不可达、网络访问被拒、端口拒绝连接、域名解析失败、其他 TCP 故障和代理故障。
+- `502`：`ssh_handshake_failed` 和 `ssh_channel_failed` 分别表示 SSH 握手和终端通道创建失败。
 - `502`：`ssh_connect_failed`，其它上游 SSH 建连失败。
 - `504`：`ssh_connect_timeout`，SSH 连接在时限内未完成。
 

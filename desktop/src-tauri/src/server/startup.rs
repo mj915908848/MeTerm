@@ -49,7 +49,6 @@ pub async fn start(config: ServerConfig) -> Result<Arc<ServerState>, String> {
         config,
         session_manager,
         authenticator,
-        jumpserver_sessions: jumpserver::ssh_session::JumpServerSessionRegistry::new(),
         connections,
         bypass_proxy: AtomicBool::new(true),
     });

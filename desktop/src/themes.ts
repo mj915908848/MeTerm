@@ -428,8 +428,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'default',
   terminalThemeDark: 'default',
   terminalThemeLight: 'defaultLight',
-  accentColor: 'mint',
-  colorScheme: 'darker',
+  accentColor: 'blue',
+  colorScheme: 'auto',
   opacity: 92,
   fontSize: 14,
   fontFamily: 'jetbrains-mono',
@@ -672,9 +672,10 @@ export function resolveIsDark(colorScheme: ColorScheme): boolean {
 
 /** Native window background color to prevent white flash before HTML loads. */
 export function windowBgColor(colorScheme: string, resolvedTheme: string): [number, number, number, number] {
-  if (colorScheme === 'darker') return [0x12, 0x12, 0x14, 255];
-  if (resolvedTheme === 'light') return [0xf5, 0xf5, 0xf5, 255];
-  return [0x2d, 0x2d, 0x2d, 255];
+  if (colorScheme === 'navy') return [0x0f, 0x1c, 0x39, 255];
+  if (colorScheme === 'darker') return [0x14, 0x14, 0x16, 255];
+  if (resolvedTheme === 'light') return [0xff, 0xff, 0xff, 255];
+  return [0x1e, 0x1e, 0x20, 255];
 }
 
 export function getEffectiveTheme(settings: AppSettings): string {
@@ -718,7 +719,7 @@ export function getColorSchemeBg(colorScheme: ColorScheme): string {
   switch (resolved) {
     case 'darker': return '#000000';
     case 'navy': return '#010309';
-    case 'light': return '#f8f8f8';
+    case 'light': return '#ffffff';
     default: return '#1e1e1e';
   }
 }
@@ -738,9 +739,9 @@ export function hexToOscRgb(hex: string): string {
   return `rgb:${r16}/${g16}/${b16}`;
 }
 
-export function hexToRgba(hex: string, alpha: number): string {
+export function hexToChannels(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  return `${r}, ${g}, ${b}`;
 }

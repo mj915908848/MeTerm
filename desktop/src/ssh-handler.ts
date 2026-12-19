@@ -6,12 +6,11 @@
 
 import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
 import { TabManager, type Tab } from './tabs';
-import { failedTarget, failures, failureReason, connecting } from './ssh-failure';
+import { failedTarget, failures, failureReason, networkRecoveryHint, connecting } from './ssh-failure';
 import { redactEvidence } from './ai-diagnosis';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { SplitPaneManager } from './split-pane';
 import { StatusBar } from './status-bar';
 import { t } from './i18n';
 import {
@@ -20,7 +19,7 @@ import {
 import { activateTab, showHomeView, setViewMode, hideHomeView, hideGalleryView } from './view-manager';
 import { ensureMeTermReady } from './session-actions';
 import { renderTabs } from './tab-renderer';
-import { consumeLastAuthMethodUsed, addConnection, addRecentConnection, showAuthFailedDialog, updateSavedPassword, type SSHConnectionConfig } from './ssh';
+import { consumeLastAuthMethodUsed, addConnection, addRecentConnection, showAuthFailedDialog, type SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
 import { showToast } from './notify';
 import { loadSettings } from './themes';
@@ -31,7 +30,7 @@ import {
 } from './app-state';
 
 export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: Tab): Promise<void> {
-  // If skipShellHook not explicitly set (e.g. JumpServer), use settings toggle.
+  // If skipShellHook not explicitly set, use settings toggle.
   // Default OFF on Windows due to ConPTY/WebView2 freeze issue.
   if (config.skipShellHook === undefined) {
     config = { ...config, skipShellHook: !loadSettings().shellHookInjection };
@@ -63,7 +62,6 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
     hideHomeView();
     hideGalleryView();
     ServerInfoPanel.syncToActiveSession();
-    SplitPaneManager.destroy(terminalPanelEl);
     TerminalRegistry.hideAll();
     DrawerManager.hideAll();
     AICapsuleManager.hideAll();
@@ -105,7 +103,7 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
     if (sshTabId && !TabManager.tabs.some(tab => tab.id === sshTabId)) return;
     const errStr = String(err);
     const isAuthFailure = config.authMethod === 'password' && config.name &&
-      /unable to authenticate|permission denied|auth/i.test(errStr);
+      /^(?:Error: )?(?:SSH failed: )?(?:ssh_auth_failed|authentication failed)$/i.test(errStr.trim());
 
     // Auth failure for saved connection — offer password re-entry
     if (isAuthFailure && isVisibleTab(sshTabId)) {
@@ -113,14 +111,8 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
       const newPassword = await showAuthFailedDialog(config);
       if (!TabManager.tabs.some(tab => tab.id === sshTabId)) return;
       if (newPassword) {
-        // Update saved password when possible, but keep the user-entered value
-        // in memory for this retry if Keychain is temporarily unavailable.
-        try {
-          await updateSavedPassword(config.name, newPassword);
-        } catch (storeError) {
-          console.warn('[ssh] Failed to update saved password in Keychain:', storeError);
-        }
-        if (!TabManager.tabs.some(tab => tab.id === sshTabId)) return;
+        // Use this password for one attempt. Only the success path above
+        // persists it, together with the rest of the connection by registry ID.
         await TabManager.closeTab(sshTabId);
         renderTabs();
         // Retry with new password
@@ -129,8 +121,8 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
     }
 
     const failed = TabManager.tabs.find(t => t.id === sshTabId);
-    if (supportsConnectionWorkflow && failed?.splitRoot.type === 'leaf'
-      && failed.splitRoot.sessionId === 'pending-' + sshTabId && !config.multiplexSftp
+    if (supportsConnectionWorkflow && failed
+      && failed.sessionId === 'pending-' + sshTabId && !config.multiplexSftp
       && !/cancelled by user|canceled by user|用户取消/i.test(errStr)) {
       connecting.delete(failed);
       let details = errStr;
@@ -139,10 +131,11 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
       }
       failures.set(failed, {
         target: failedTarget(config), reason: failureReason(errStr, settings.language === 'zh'),
+        recoveryHint: networkRecoveryHint(errStr, settings.language === 'zh'),
         details: redactEvidence(details).slice(0, 2400),
       });
       failed.status = 'disconnected';
-      failed.title = '⚠ ' + (config.name || config.host) + ' (SSH)';
+      failed.title = (config.name || config.host) + ' (SSH)';
       TabManager.notify();
       if (isVisibleTab(failed.id)) await activateTab(failed.id);
       return;

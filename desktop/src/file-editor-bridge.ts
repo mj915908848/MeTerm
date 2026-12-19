@@ -11,7 +11,7 @@ import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { encodeMessage, MsgFileReadRequest, MsgFileSaveRequest } from './protocol';
 import { t } from './i18n';
-import { openEditorWindow } from './view-manager';
+import { openEditorWindow } from './file-editor-window';
 import type { TerminalTransport } from './terminal-transport';
 import { isImageFile, getImageMimeType, bytesToBase64 } from './file-editor-md';
 import {

@@ -62,15 +62,19 @@ test('font shortcut reads fresh settings and updates app state before applying t
 });
 
 test('theme application does not overwrite a newer font size or color preference', () => {
-  let persisted = { fontSize: 22, colorScheme: 'light', theme: 'old', fileManagerFontSize: 16, autoOpenAiOnConnect: true };
+  let persisted = { fontSize: 22, colorScheme: 'light', accentColor: 'violet', theme: 'old', fileManagerFontSize: 16, autoOpenAiOnConnect: true };
   let applied: unknown;
-  const apply = new Function('loadSettings', 'updateSettings', 'resolveThemeAttr', 'getEffectiveTheme', 'TerminalRegistry', 'document',
-    compile(extract('appearance.ts', 'applyColorScheme')) + ';return applyColorScheme;')(
+  const dataset: Record<string, string> = {};
+  const styles = new Map<string, string>();
+  const apply = new Function('loadSettings', 'updateSettings', 'resolveThemeAttr', 'getEffectiveTheme', 'TerminalRegistry', 'applyUiFont', 'getCurrentWindow', 'document',
+    compile(extract('themes.ts', 'hexToChannels') + '\n' + extract('themes.ts', 'getColorSchemeBg') + '\n' + extract('appearance.ts', 'applyWindowTheme') + '\n' + extract('appearance.ts', 'applyColorScheme')) + ';return applyColorScheme;')(
     () => ({ ...persisted }), (patch: Partial<typeof persisted>) => { persisted = { ...persisted, ...patch }; return persisted; },
     (scheme: string) => scheme, () => 'defaultLight', { setSettings: (s: unknown) => { applied = { ...(s as object) }; } },
-    { documentElement: { dataset: {}, style: { setProperty() {} } } },
+    () => {}, () => ({ setTheme: async () => {} }), { documentElement: { dataset, style: { setProperty: styles.set.bind(styles) } } },
   );
   apply({ fontSize: 14, colorScheme: 'dark', theme: 'old' });
   assert.equal(persisted.fontSize, 22); assert.equal(persisted.colorScheme, 'light');
+  assert.equal(styles.get('--terminal-rgb'), '255, 255, 255');
+  assert.deepEqual(dataset, { theme: 'light', accent: 'violet' });
   assert.deepEqual(applied, persisted);
 });

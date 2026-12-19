@@ -4,8 +4,6 @@
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 const RELEASE_INSECURE_LEGACY_KEYCHAIN_SERVICES: &[&str] = &[
     "com.meterm.dev.ssh",
-    "com.meterm.app.jumpserver",
-    "com.meterm.dev.jumpserver",
     "com.meterm.app.remote",
     "com.meterm.dev.remote",
     "com.meterm.app.settings",
@@ -127,39 +125,6 @@ mod macos_service_scrub {
     }
 }
 
-// ─── Proxy settings ───
-
-#[tauri::command]
-pub fn set_proxy_mode(window: tauri::WebviewWindow, mode: String) -> Result<(), String> {
-    require_security_window(&window)?;
-    let bypass = mode != "system";
-    let old_bypass =
-        crate::server::jumpserver::BYPASS_PROXY.swap(bypass, std::sync::atomic::Ordering::Relaxed);
-    // 仅在代理模式真正改变时才清空 client pool，避免重复调用时丢失认证状态
-    if old_bypass != bypass {
-        crate::server::jumpserver::clear_client_pool();
-        eprintln!(
-            "[settings] proxy mode changed: {} (bypass={})",
-            mode, bypass
-        );
-    } else {
-        eprintln!(
-            "[settings] proxy mode: {} (bypass={}, unchanged)",
-            mode, bypass
-        );
-    }
-    Ok(())
-}
-
-fn require_security_window(window: &tauri::WebviewWindow) -> Result<(), String> {
-    let label = window.label();
-    if label == "main" || label == "settings" || label.starts_with("window-") {
-        Ok(())
-    } else {
-        Err("security operation is unavailable to this window".to_string())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,7 +135,6 @@ mod tests {
             "com.meterm.app.ssh",
             "com.meterm.app.ssh.v2",
             "com.meterm.app.ssh.v3",
-            "com.meterm.app.jumpserver.v3",
             "com.meterm.app.remote.v2",
             "com.meterm.app.settings.v2",
             "com.meterm.app.settings.v3",

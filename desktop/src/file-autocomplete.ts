@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // 路径自动补全模块
 
 import { escapeHtml } from './status-bar';
@@ -145,8 +146,7 @@ export class PathAutocomplete {
     this.autocompleteParentDir = parentDir;
     this.autocompleteSelectedIndex = -1;
 
-    const folderIcon = '<svg width="12" height="12" viewBox="0 0 16 16" fill="var(--accent)" stroke="none">'
-      + '<path d="M1.5 2h4.3l1.4 1.5H14.5a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/></svg>';
+    const folderIcon = uiIcon('folder', 12);
 
     this.autocompleteDropdown.innerHTML = items.map((item, i) =>
       `<div class="path-ac-item" data-index="${i}">${folderIcon}<span>${escapeHtml(item.name)}</span></div>`

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * file-tree.ts — File tree component for the sidebar file manager
  *
@@ -372,7 +373,7 @@ export class FileTreeRenderer {
     wrapper.className = 'tree-children';
     wrapper.dataset.parentPath = node.path;
     wrapper.innerHTML = `<li class="tree-node tree-loading-placeholder" style="padding-left:${indent}px">
-      ${guides}<svg class="tree-loading-spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2a6 6 0 1 1-5.2 3"/></svg>
+      ${guides}${uiIcon('loaderCircle', 14, 'tree-loading-spin')}
     </li>`;
     parentEl.after(wrapper);
   }
@@ -587,7 +588,7 @@ export class FileTreeRenderer {
 
     let chevron: string;
     if (node.isDir) {
-      const chevronSvg = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5l4.5 4.5L6 12.5"/></svg>';
+      const chevronSvg = uiIcon('chevronRight', 13);
       chevron = node.expanded
           ? `<span class="tree-chevron expanded">${chevronSvg}</span>`
           : `<span class="tree-chevron">${chevronSvg}</span>`;

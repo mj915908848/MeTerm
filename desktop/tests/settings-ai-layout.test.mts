@@ -1,3 +1,5 @@
+import { en } from '../src/locales/en.ts';
+import { zh } from '../src/locales/zh.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -44,7 +46,6 @@ test('terminal-only helpers moved from the AI page to Terminal › Command Assis
 });
 
 test('the shell hook hint no longer warns Windows users off', () => {
-  const hints = [...read('i18n.ts').matchAll(/shellHookHint: '([^']*)'/g)].map(m => m[1]);
-  assert.equal(hints.length, 2);
+  const hints = [en.shellHookHint, zh.shellHookHint];
   for (const hint of hints) assert.doesNotMatch(hint, /Windows|ConPTY/);
 });

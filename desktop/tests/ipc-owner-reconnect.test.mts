@@ -2,13 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import * as protocol from '../src/protocol.ts';
 
 const source = readFileSync(new URL('../src/terminal-transport.ts', import.meta.url), 'utf8');
-const parsed = ts.createSourceFile('terminal-transport.ts', source, ts.ScriptTarget.Latest, true);
-const klass = parsed.statements.find((node): node is ts.ClassDeclaration =>
-  ts.isClassDeclaration(node) && node.name?.text === 'IpcTransport');
-assert.ok(klass);
-
 function makeTransport(invokeInput?: () => Promise<void>) {
   const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
   class Channel<T> { onmessage: ((payload: T) => void) | null = null; }
@@ -18,12 +14,16 @@ function makeTransport(invokeInput?: () => Promise<void>) {
     if (command === 'ipc_session_input') return invokeInput?.();
     return undefined;
   };
-  const js = ts.transpile(`${klass.getText(parsed).replace(/^export /, '')}; return IpcTransport;`, {
-    module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022,
+  const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const api = {};
+  new Function('exports', 'require', js)(api, key => {
+    if (key === '@tauri-apps/api/core') return { invoke, Channel };
+    if (key === './protocol') return protocol;
+    throw new Error(key);
   });
-  const Type = new Function('invoke', 'Channel', 'MsgInput', 'MsgResize', js)(
-    invoke, Channel, 1, 2,
-  ) as new (sessionId: string, clientId: string | null) => {
+  const Type = (api as { IpcTransport: unknown }).IpcTransport as new (sessionId: string, clientId: string | null) => {
+    connected: boolean;
+    onclose: () => void;
     connect: () => Promise<unknown>;
     send: (data: Uint8Array) => void;
     close: () => void;
@@ -35,14 +35,42 @@ test('IPC reconnect carries the original owner ID and every action is generation
   const h = makeTransport();
   const transport = new h.Type('session-1', 'owner-id');
   await transport.connect();
-  transport.send(new Uint8Array([1, 65]));
-  transport.close();
+  transport.send(new Uint8Array([protocol.MsgInput, 65]));
   await Promise.resolve();
+  transport.close();
+  assert.deepEqual(h.calls.map(c => c.command), [
+    'ipc_connect_session', 'ipc_session_input', 'ipc_disconnect_session',
+  ]);
 
-  assert.equal(h.calls[0].command, 'ipc_connect_session');
   assert.equal(h.calls[0].args.clientId, 'owner-id');
   for (const call of h.calls.filter((call) => call.command !== 'ipc_connect_session')) {
     assert.equal(call.args.clientId, 'owner-id');
     assert.equal(call.args.connGen, 2, `${call.command} must not borrow a replacement connection`);
   }
+});
+
+for (const reason of ['session not found', 'ipc-client-stale']) {
+  test(`IPC input reports a lost connection exactly once on ${reason}`, async () => {
+    const h = makeTransport(async () => { throw reason; });
+    const transport = new h.Type('session-1', 'owner-id');
+    let closes = 0;
+    transport.onclose = () => { closes++; };
+    await transport.connect();
+    transport.send(new Uint8Array([protocol.MsgInput, 65]));
+    transport.send(new Uint8Array([protocol.MsgInput, 66]));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(transport.connected, false);
+    assert.equal(closes, 1);
+    assert.equal(h.calls.filter(c => c.command === 'ipc_session_input').length, 1);
+  });
+}
+
+test('queued file controls never run with cleared ownership after close', async () => {
+  const h = makeTransport();
+  const transport = new h.Type('session-1', 'owner-id');
+  await transport.connect();
+  transport.send(new Uint8Array([protocol.MsgFileUploadStart, 1]));
+  transport.close();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.calls.some(c => c.command === 'ipc_session_control'), false);
 });

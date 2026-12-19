@@ -3,7 +3,7 @@
  *
  * A right-click inside an input used to fall through to WKWebView's own menu —
  * Look Up / Translate / Search with Bing / Substitutions / Font / Inspect Element.
- * It showed up on the 添加 JumpServer dialog's server-address box, in the same
+ * It showed up on the SSH dialog's server-address box, in the same
  * shape that already took "Reload / Inspect Element" out of the connection window.
  *
  * The app answers with its own four commands instead. These tests pin both halves:
@@ -72,7 +72,7 @@ test('an empty field greys out cut and copy, an unfocused one keeps paste', () =
   ]);
 });
 
-// A read-only field is not dead: the JumpServer credential prompt shows the
+// A read-only field is not dead: the credential prompt shows the
 // account name that way, and copying it out is the whole point of that box.
 // Cutting or pasting into it would silently do nothing.
 test('a read-only field keeps copy but loses cut and paste', () => {

@@ -11,9 +11,10 @@
 
 import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { findLeafById } from './split-pane';
 import { StatusBar } from './status-bar';
 import { t } from './i18n';
+import { icon } from './icons';
+import { sessionMenu } from './session-menu';
 import { buildFieldMenu, isFieldInputType } from './editable-menu-model';
 import { invoke } from '@tauri-apps/api/core';
 import { confirm } from '@tauri-apps/plugin-dialog';
@@ -28,7 +29,7 @@ import { activateTab, showHomeView, openSettings, connectionLabelFor } from './v
 import { duplicateSession, createNewSession, closeAllSessions } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
-  settings,
+  settings, isMacPlatform, sshConfigMap,
 } from './app-state';
 
 // ── Shell info cache ──
@@ -81,22 +82,15 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
 
   const totalTabs = TabManager.tabs.length;
 
-  const addItem = (label: string, onClick: () => void, disabled = false) => {
-    const item = document.createElement('button');
-    item.className = 'custom-context-menu-item';
-    item.type = 'button';
-    item.textContent = label;
-    item.disabled = disabled;
-    item.onclick = () => {
-      menu.remove();
-      onClick();
-    };
-    menu.appendChild(item);
-  };
+  const { addItem, addDivider, open } = sessionMenu(menu);
+  const session = tab.sessionId;
+  const active = tab === TabManager.getActiveTab();
+  addItem(session && !sshConfigMap.has(session) ? t('contextMenuNewTerminal') : t('tabMenuCloneTab'), () => {
+    if (session) void duplicateSession(session);
+  }, !session || session.startsWith('pending-'), 'panelsTopLeft', active ? 'duplicate' : undefined);
+  addItem(t('tabMenuCopyTitle'), () => { void clipboardWriteText(tab.title); }, false, 'copy');
 
-  const addDivider = () => {
-    menu.appendChild(document.createElement('div')).className = 'custom-context-menu-divider';
-  };
+  addDivider();
 
   const closeTab = async (tabId: string) => {
     await TabManager.closeTab(tabId);
@@ -116,8 +110,9 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
       }
       renderTabs();
     });
-  });
+  }, false, 'x', active ? 'close' : undefined);
 
+  if (totalTabs === 1) { open(); return; }
   addItem(t('tabMenuCloseOthers'), () => {
     const others = TabManager.tabs.filter((t) => t.id !== tab.id).map((t) => t.id);
     void (async () => {
@@ -126,9 +121,9 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
       await activateTab(tab.id);
       renderTabs();
     })();
-  }, totalTabs <= 1);
+  });
 
-  addItem(t('tabMenuCloseLeft'), () => {
+  if (totalTabs > 2 && tabIndex > 0) addItem(t('tabMenuCloseLeft'), () => {
     const leftIds = TabManager.tabs.slice(0, tabIndex).map((t) => t.id);
     void (async () => {
       for (const id of leftIds) await closeTab(id);
@@ -136,9 +131,9 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
       await activateTab(tab.id);
       renderTabs();
     })();
-  }, tabIndex === 0);
+  });
 
-  addItem(t('tabMenuCloseRight'), () => {
+  if (totalTabs > 2 && tabIndex < totalTabs - 1) addItem(t('tabMenuCloseRight'), () => {
     const rightIds = TabManager.tabs.slice(tabIndex + 1).map((t) => t.id);
     void (async () => {
       for (const id of rightIds) await closeTab(id);
@@ -146,7 +141,7 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
       await activateTab(tab.id);
       renderTabs();
     })();
-  }, tabIndex === totalTabs - 1);
+  });
 
   addDivider();
 
@@ -154,37 +149,7 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
     void closeAllSessions();
   });
 
-  addDivider();
-
-  addItem(t('tabMenuCopyTitle'), () => {
-    void clipboardWriteText(tab.title);
-  });
-
-  const session = findLeafById(tab.splitRoot, tab.focusedPaneId)?.sessionId;
-  addItem(t('tabMenuCloneTab'), () => {
-    if (session) void duplicateSession(session);
-  }, !session || session.startsWith('pending-'));
-
-  document.body.appendChild(menu);
-
-  // Boundary detection
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-  const rect = menu.getBoundingClientRect();
-  if (rect.right > viewportWidth) {
-    menu.style.left = `${Math.max(6, viewportWidth - rect.width - 6)}px`;
-  }
-  if (rect.bottom > viewportHeight) {
-    menu.style.top = `${Math.max(6, viewportHeight - rect.height - 6)}px`;
-  }
-
-  const cleanup = () => {
-    menu.remove();
-    document.removeEventListener('click', cleanup, true);
-    window.removeEventListener('blur', cleanup);
-  };
-  document.addEventListener('click', cleanup, true);
-  window.addEventListener('blur', cleanup);
+  open();
 }
 
 // ── Shell selection context menu ──
@@ -360,7 +325,7 @@ function replaceFieldSelection(
   } catch {
     // Same unsupported types as above — the value still changed.
   }
-  // Dialogs listen for `input` (the SSH/JumpServer port boxes sanitise their
+  // Dialogs listen for `input` (the SSH port boxes sanitise their
   // digits there, and the dirty check reads the field), so a programmatic
   // `.value` write has to announce itself.
   field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -512,87 +477,43 @@ export function showCustomContextMenu(event: MouseEvent): void {
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;
 
-  const addItem = (label: string, onClick: () => void, disabled = false) => {
-    const item = document.createElement('button');
-    item.className = 'custom-context-menu-item';
-    item.type = 'button';
-    item.textContent = label;
-    item.disabled = disabled;
-    item.onclick = () => {
-      menu.remove();
-      onClick();
-    };
-    menu.appendChild(item);
-  };
-
-  addItem(t('contextMenuNewTerminal'), () => {
-    void createNewSession();
-  });
-  addItem(t('contextMenuHome'), () => {
-    showHomeView();
-    renderTabs();
-  });
-  addItem(t('contextMenuSettings'), () => {
-    openSettings();
-  });
-  addItem(t('contextMenuCloseSession'), () => {
-    if (TabManager.activeTabId) {
-      void TabManager.closeTab(TabManager.activeTabId).then(async () => {
-        if (TabManager.activeTabId) {
-          await activateTab(TabManager.activeTabId);
-          const newActiveTab = TabManager.tabs.find(t => t.id === TabManager.activeTabId);
-          if (newActiveTab) {
-            const activeSessionId = TabManager.getActiveSessionId();
-            StatusBar.setConnection(newActiveTab.status, connectionLabelFor(activeSessionId));
-          }
-        } else {
-          showHomeView();
-        }
-        renderTabs();
-      });
-    }
-  }, !TabManager.activeTabId);
-
-  menu.appendChild(document.createElement('div')).className = 'custom-context-menu-divider';
-
+  const { addItem, addDivider, open } = sessionMenu(menu);
   const hasSelection = !!getSelection();
   addItem(t('contextMenuCopy'), () => {
     performCopy();
-  }, !hasSelection);
+  }, !hasSelection, 'copy');
   addItem(t('contextMenuPaste'), () => {
     performPaste();
-  });
+  }, false, 'clipboardList');
   const focusedSession = TabManager.getActiveSessionId();
   addItem(t('contextMenuFind'), () => {
     if (focusedSession) openTerminalSearch(focusedSession);
-  }, !focusedSession);
+  }, !focusedSession, 'search', 'find');
   addItem(t('contextMenuSnippets'), () => {
     openSnippetPalette();
-  }, !focusedSession);
+  }, !focusedSession, 'terminal', 'snippets');
 
-  if (focusedSession && !focusedSession.startsWith('pending-')) {
-    addItem(t('tabMenuCloneTab'), () => { void duplicateSession(focusedSession); });
+  addDivider();
+  addItem(t('contextMenuNewTerminal'), () => { void createNewSession(); }, false, 'plus');
+  if (focusedSession && sshConfigMap.has(focusedSession)) {
+    addItem(t('tabMenuCloneTab'), () => { void duplicateSession(focusedSession); }, false, 'panelsTopLeft', 'duplicate');
   }
-
-  document.body.appendChild(menu);
-
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-  const rect = menu.getBoundingClientRect();
-  if (rect.right > viewportWidth) {
-    menu.style.left = `${Math.max(6, viewportWidth - rect.width - 6)}px`;
-  }
-  if (rect.bottom > viewportHeight) {
-    menu.style.top = `${Math.max(6, viewportHeight - rect.height - 6)}px`;
-  }
-
-  const cleanup = () => {
-    menu.remove();
-    document.removeEventListener('click', cleanup, true);
-    window.removeEventListener('blur', cleanup);
-  };
-  document.addEventListener('click', cleanup, true);
-  window.addEventListener('blur', cleanup);
+  addDivider();
+  addItem(t('contextMenuHome'), () => { showHomeView(); renderTabs(); }, false, 'home');
+  addItem(t('contextMenuSettings'), () => { openSettings(); }, false, 'settings');
+  addDivider();
+  const owner = TabManager.getActiveTab();
+  const closeLabel = t('contextMenuCloseSession');
+  addItem(closeLabel, () => {
+    if (!owner || owner !== TabManager.getActiveTab() || focusedSession !== TabManager.getActiveSessionId()) return;
+    const close = TabManager.closeTab(owner.id);
+    void close.then(() => {
+      if (TabManager.activeTabId) void activateTab(TabManager.activeTabId);
+      else showHomeView();
+      renderTabs();
+    });
+  }, !owner, 'x', isMacPlatform ? 'close' : undefined);
+  open();
 }
 
 // ── Utility windows: never the WebView's own menu ──
@@ -608,7 +529,7 @@ export function showCustomContextMenu(event: MouseEvent): void {
  *
  * Text fields are routed to the app's editing menu rather than exempted: they
  * used to keep the native one, which is what still put a browser menu (Look Up /
- * Translate / Inspect Element) on the 添加 JumpServer dialog's server-address box.
+ * Translate / Inspect Element) on the SSH dialog's server-address box.
  * A dropdown is the one exception that stays native — the app has nothing to add.
  */
 export function suppressNativeContextMenu(): void {

@@ -203,29 +203,6 @@ test('explicit plaintext migration scrubs each item only after its native write'
   assert.match(migration, /markSshCredentialMigrationManualRequired\('legacy_plaintext', 'previous_failure'\)/);
 });
 
-test('JumpServer startup migration is main-window-only and never probes metadata-only Keychain entries', async () => {
-  const [main, jumpServer] = await Promise.all([
-    readFile(new URL('../src/main.ts', import.meta.url), 'utf8'),
-    readFile(new URL('../src/jumpserver-api.ts', import.meta.url), 'utf8'),
-  ]);
-
-  const startupMigration = main.slice(
-    main.indexOf("if (currentWindowLabel === 'main')"),
-    main.indexOf('// Fire-and-forget: reverse pull'),
-  );
-  assert.match(startupMigration, /detectJumpServerCredentialMigrationPendingAtStartup\(\)/);
-
-  const jumpServerMigration = jumpServer.slice(
-    jumpServer.indexOf('export async function detectJumpServerCredentialMigrationPendingAtStartup'),
-    jumpServer.indexOf('// ── API Calls'),
-  );
-  assert.match(jumpServer, /meterm-jumpserver-credential-migration-v1/);
-  assert.match(jumpServerMigration, /CREDENTIAL_MIGRATION_MANUAL/);
-  assert.match(jumpServerMigration, /plaintextConfigs\.length === 0[\s\S]*CREDENTIAL_MIGRATION_COMPLETE/);
-  assert.doesNotMatch(jumpServerMigration, /invoke\(|jumpserver_store_credentials|jumpserver_migrate_credentials/);
-  assert.match(jumpServer, /addJumpServerConfig[\s\S]*jumpserver_migrate_credentials/);
-});
-
 test('saved-session Broker is used for connect, reconnect, duplicate, and test routes', async () => {
   const [handler, overlays, actions, listeners, server] = await Promise.all([
     readFile(new URL('../src/ssh-handler.ts', import.meta.url), 'utf8'),

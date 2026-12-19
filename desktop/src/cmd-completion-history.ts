@@ -1,4 +1,4 @@
-import type { HistoryEntry } from './ai-capsule-types';
+import type { HistoryEntry } from './command-history';
 import { shouldRecordTypedLine } from './terminal-history-filter.ts';
 
 // Suggestions are inserted as literal input. Never offer control sequences,

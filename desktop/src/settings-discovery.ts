@@ -41,6 +41,17 @@ export function setupSettingsDiscovery(
   const search = sidebar.querySelector<HTMLInputElement>('.settings-search')!;
   const empty = content.querySelector<HTMLElement>('.settings-search-empty')!;
   const labels = translatedLabels();
+  search.setAttribute('aria-label', t('settingsSearchPlaceholder'));
+  sidebar.addEventListener('keydown', event => {
+    if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const buttons = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('.settings-nav-item:not(:disabled)'));
+    const index = buttons.indexOf(event.target as HTMLButtonElement);
+    if (index < 0 || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : Math.max(0, Math.min(buttons.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+    buttons[next].focus();
+  });
   search.title = t('settingsSearchPlaceholder') + (document.documentElement.classList.contains('platform-macos') ? ' (⌘F)' : ' (Ctrl+F)');
   panel.classList.add('settings-discovery');
   const both = (s: string) => labels.get(s) ?? s;
@@ -207,6 +218,16 @@ export function setupSettingsDiscovery(
   search.addEventListener('input', () => { filter(); content.scrollTop = 0; });
   search.addEventListener('keydown', event => {
     if (event.isComposing) return;
+    if (search.value.trim() && (event.key === 'Enter' || event.key === 'ArrowDown')) {
+      const first = Array.from(content.querySelectorAll<HTMLElement>(
+        '.settings-search-hit :is(input,button,select,textarea,[tabindex="0"]):not(:disabled)'
+      )).find(el => el.getClientRects().length && el.tabIndex >= 0);
+      if (first) {
+        event.preventDefault();
+        first.focus();
+        first.scrollIntoView({ block: 'nearest' });
+      }
+    }
     if (event.key === 'Escape' && search.value) {
       event.preventDefault();
       event.stopPropagation();

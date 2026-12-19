@@ -7,7 +7,6 @@
 import { resolveShortcut } from './shortcuts';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
-import { countLeaves } from './split-pane';
 import { StatusBar } from './status-bar';
 import { activateTab, showHomeView, openSettings, connectionLabelFor } from './view-manager';
 import { createNewSession, duplicateSession } from './session-actions';
@@ -23,7 +22,7 @@ import { openSnippetPalette } from './snippets';
 
 export function setupKeyboardShortcuts(): void {
   document.addEventListener('keydown', async (event) => {
-    if (event.target instanceof Element && event.target.closest('.ws-dialog')) return;
+    if (event.target instanceof Element && event.target.closest('.batch-dialog')) return;
     const isMac = navigator.userAgent.includes('Mac');
 
     // ── Tab switching: Ctrl+Tab / Ctrl+Shift+Tab (next/prev) ──
@@ -52,6 +51,16 @@ export function setupKeyboardShortcuts(): void {
     }
 
     const key = event.key.toLowerCase();
+    if (isHomeView && supportsConnectionWorkflow && key === 'f' && !event.shiftKey && !event.altKey
+      && !event.isComposing && !document.querySelector('[role="dialog"], .qs-panel, .ssh-modal')) {
+      const filter = document.querySelector<HTMLInputElement>('.library-open #hcm-search');
+      if (filter?.offsetParent) {
+        event.preventDefault();
+        filter.focus();
+        filter.select();
+        return;
+      }
+    }
     const action = resolveShortcut(event, supportsConnectionWorkflow ? settings?.shortcuts : undefined, isMac);
     if (action && event.repeat && (isMac || event.shiftKey)) {
       event.preventDefault();
@@ -61,15 +70,11 @@ export function setupKeyboardShortcuts(): void {
 
     // Handle shifted navigation before the terminal guard. Keep plain Ctrl+P/O
     // for the shell and preserve the connection switcher on legacy platforms.
-    if (action === 'workspaces' || (supportsConnectionWorkflow && action === 'search')) {
+    if (supportsConnectionWorkflow ? action === 'search' : event.shiftKey && key === 'o') {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.repeat) return;
-      if (supportsConnectionWorkflow && action === 'workspaces') {
-        (await import('./workspaces')).openWorkspaces();
-      } else {
-        toggleQuickSwitcher();
-      }
+      toggleQuickSwitcher();
       return;
     }
 
@@ -147,26 +152,16 @@ export function setupKeyboardShortcuts(): void {
       event.stopImmediatePropagation();
       const activeTab = TabManager.getActiveTab();
       if (activeTab) {
-        const leafCount = countLeaves(activeTab.splitRoot);
-        if (leafCount > 1) {
-          // Multi-pane: close focused pane only
-          await TabManager.closePane(activeTab.id, activeTab.focusedPaneId);
-          if (TabManager.activeTabId) {
-            await activateTab(TabManager.activeTabId);
+        await TabManager.closeTab(activeTab.id);
+        if (TabManager.activeTabId) {
+          await activateTab(TabManager.activeTabId);
+          const newActiveTab = TabManager.tabs.find(t => t.id === TabManager.activeTabId);
+          if (newActiveTab) {
+            const activeSessionId = TabManager.getActiveSessionId();
+            StatusBar.setConnection(newActiveTab.status, connectionLabelFor(activeSessionId));
           }
         } else {
-          // Single pane: close the tab
-          await TabManager.closeTab(activeTab.id);
-          if (TabManager.activeTabId) {
-            await activateTab(TabManager.activeTabId);
-            const newActiveTab = TabManager.tabs.find(t => t.id === TabManager.activeTabId);
-            if (newActiveTab) {
-              const activeSessionId = TabManager.getActiveSessionId();
-              StatusBar.setConnection(newActiveTab.status, connectionLabelFor(activeSessionId));
-            }
-          } else {
-            showHomeView();
-          }
+          showHomeView();
         }
         renderTabs();
       }

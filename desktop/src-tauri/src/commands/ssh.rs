@@ -100,10 +100,8 @@ pub async fn create_ssh_session(
         let session = pending_session.commit();
 
         // Initialize SFTP in background. Two strategies:
-        //   • multiplex_sftp = true (JumpServer, "JMS-{token}" sessions):
+        //   • multiplex_sftp = true:
         //       sub-channel on the existing authenticated session.
-        //       Required because Koko tokens are protocol-scoped and a
-        //       second SSH auth with the same token is rejected.
         //   • multiplex_sftp = false (plain OpenSSH default):
         //       new dedicated SSH session with a wider window, so bulk
         //       SFTP does not stall the interactive terminal.
@@ -267,8 +265,8 @@ pub async fn check_ssh_agent() -> SshAgentStatus {
 /// `ssh other-host`, the foreground prompt belongs to another machine, but the
 /// screen looks identical — so the caller compares this answer (from the
 /// connection we dialled) with what the shell reports and refuses to install the
-/// hook when they disagree. `null` is the ordinary answer for a local or
-/// JumpServer session, and the caller then injects unguarded as it always did.
+/// hook when they disagree. `null` is the ordinary answer for a local
+/// session, and the caller then injects unguarded as it always did.
 #[tauri::command]
 pub async fn ssh_host_identity(
     state: State<'_, Arc<ServerState>>,

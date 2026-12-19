@@ -1,8 +1,10 @@
+import { icon as uiIcon } from './icons';
 /**
  * overlays.ts — Full-screen overlay UIs (reconnect, kicked, viewer, reclaim, master approval).
  * Extracted from main.ts. Uses callback injection for main-loop functions to avoid circular deps.
  */
-import { t } from './i18n';
+import { t, getLanguage } from './i18n';
+import { failureMessage, sshEndpoint } from './ssh-failure';
 import { escapeHtml, StatusBar } from './status-bar';
 import { TabManager } from './tabs';
 import { TerminalRegistry } from './terminal';
@@ -10,19 +12,14 @@ import { DrawerManager } from './drawer';
 import { onTerminalSessionDisposed } from './terminal-session-lifecycle';
 import { watchOnlineRetry } from './ssh-online-retry';
 import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
-import { getAllLeaves } from './split-pane';
 import type { SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
 import { notifyUser } from './notify';
 import {
   port, authToken, isMacPlatform, isWindowsPlatform,
   isHomeView, isGalleryView,
-  sshConfigMap, jumpServerConfigMap,
-  activeJumpServers,
+  sshConfigMap,
 } from './app-state';
-import { isSessionExpired, markSessionExpired } from './jumpserver-auth-state';
-import { createBoundJumpServerSshSession, ensureJSAuthenticated } from './jumpserver-handler';
-import { isJumpServerSessionExpired } from './jumpserver-errors';
 
 // ── Callback injection (set from main.ts init) ──
 let _activateTab: (tabId: string) => Promise<void> = async () => {};
@@ -46,15 +43,12 @@ export function setOverlayCallbacks(opts: {
 
 export function showSSHConnectingPlaceholder(config: SSHConnectionConfig): void {
   showConnectingPlaceholder(
-    `${t('connecting')} ${config.username}@${config.host}:${config.port}...`,
+    `${t('connecting')} ${sshEndpoint(config)}…`,
   );
 }
 
 /**
- * Show a connecting placeholder with an arbitrary label. Used by the
- * JumpServer flow to surface multi-stage progress (auth → token → SSH)
- * *before* we have a real SSH config to format. Safe to call repeatedly
- * — the existing placeholder is reused and its label updated in place,
+ * The existing placeholder is reused and its label updated in place,
  * which avoids re-mounting the spinner element and the resulting flash.
  */
 export function showConnectingPlaceholder(label: string): void {
@@ -65,6 +59,7 @@ export function showConnectingPlaceholder(label: string): void {
   }
   const placeholder = document.createElement('div');
   placeholder.id = 'ssh-connecting-placeholder';
+  placeholder.role = 'status';
   placeholder.className = 'ssh-connecting-placeholder';
   placeholder.innerHTML =
     `<div class="ssh-connecting-spinner"></div>` +
@@ -114,10 +109,6 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   // Attach overlay directly to the terminal container (not parentElement).
   // This ensures the overlay is scoped to exactly this terminal, not the whole panel.
   const parent = mt?.container ?? _terminalPanelEl;
-  if (parent !== _terminalPanelEl) {
-    parent.style.position = 'relative'; // ensure absolute overlay is scoped here
-  }
-
   // Don't duplicate
   if (parent.querySelector(`.ssh-reconnect-overlay[data-session-id="${sessionId}"]`)) return;
 
@@ -127,20 +118,28 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
   const iconEl = document.createElement('div');
   iconEl.className = 'ssh-reconnect-icon';
-  iconEl.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>';
+  iconEl.innerHTML = uiIcon('unplug', 18);
 
   const msgEl = document.createElement('div');
   msgEl.className = 'ssh-reconnect-msg';
-  msgEl.textContent = `${config.username}@${config.host} ${t('disconnected')}`;
+  msgEl.role = 'status';
+  const state = document.createElement('strong');
+  state.textContent = t('disconnected');
+  const address = document.createElement('span');
+  address.textContent = sshEndpoint(config);
+  address.title = address.textContent;
+  msgEl.appendChild(state);
+  msgEl.appendChild(address);
 
   const btn = document.createElement('button');
   btn.className = 'ssh-reconnect-btn';
   btn.type = 'button';
-  btn.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a6 6 0 0 1 10-4.5L14 5.5"/><path d="M14 2v3.5h-3.5"/><path d="M14 8a6 6 0 0 1-10 4.5L2 10.5"/><path d="M2 14v-3.5h3.5"/></svg>' +
+  btn.innerHTML = uiIcon('refreshCw', 14) +
     `<span>${t('reconnect') || 'Reconnect'}</span>`;
 
   const errorEl = document.createElement('div');
   errorEl.className = 'ssh-reconnect-error';
+  errorEl.role = 'alert';
 
   overlay.appendChild(iconEl);
   overlay.appendChild(msgEl);
@@ -153,11 +152,9 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
 
   const focused = () => !isHomeView && !isGalleryView && TabManager.getActiveSessionId() === sessionId;
   let reconnecting = false;
-  let retriedAuth = false;
-  const jsConfig = jumpServerConfigMap.get(sessionId);
-  const ordinarySSH = (isMacPlatform || isWindowsPlatform) && !jsConfig;
+  const ordinarySSH = (isMacPlatform || isWindowsPlatform);
   const current = () => overlay.parentElement === parent && TerminalRegistry.get(sessionId) === mt
-    && sshConfigMap.get(sessionId) === config && jumpServerConfigMap.get(sessionId) === jsConfig
+    && sshConfigMap.get(sessionId) === config
     && !!TabManager.findTabBySessionId(sessionId);
   if (mt && ordinarySSH) {
     const wait = document.createElement('button');
@@ -165,6 +162,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     wait.className = 'ssh-reconnect-btn ssh-online-retry';
     overlay.insertBefore(wait, errorEl);
     const watcher = watchOnlineRetry(window, document, (offline, armed) => {
+      if (!reconnecting) state.textContent = t(armed ? 'sshWaitingOnline' : 'disconnected');
       wait.hidden = !offline && !armed;
       wait.textContent = t(armed ? 'cancelOnlineRetry' : 'retryWhenOnline');
     }, () => {
@@ -178,45 +176,16 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     if (reconnecting || !current()) return;
     onlineRetries.get(sessionId)?.cancel();
     reconnecting = true;
+    btn.ariaBusy = 'true';
+    btn.disabled = true;
     btn.classList.add('is-reconnecting');
-    btn.querySelector('span')!.textContent = t('connecting') || 'Connecting...';
+    state.textContent = t('reconnecting');
     overlay.classList.add('reconnecting');
     errorEl.textContent = '';
     if (focused()) StatusBar.setConnection('connecting', `${config.username}@${config.host}`);
 
     try {
-      // JumpServer session expired or logged out → can't create a new connection token.
-      // Prompt re-login before asking the fixed broker to reconnect.
-      if (jsConfig) {
-        const cfgName = jsConfig.config.name;
-        if (isSessionExpired(cfgName) || !activeJumpServers.has(cfgName)) {
-          btn.classList.remove('is-reconnecting');
-          overlay.classList.remove('reconnecting');
-          btn.querySelector('span')!.textContent = t('jsReconnectAction');
-          errorEl.textContent = t('jsLoginRequired');
-          if (focused()) StatusBar.setConnection('disconnected', '');
-
-          const ok = await ensureJSAuthenticated(jsConfig.config, true);
-          if (!current()) return;
-          if (ok) {
-            errorEl.textContent = '';
-            btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-            // User must click reconnect again — intentional to avoid chained retries
-          }
-          return;
-        }
-      }
-
-      const reconnectConfig = jsConfig
-        ? { ...config, username: jsConfig.account.username, password: '', skipShellHook: true }
-        : config;
-      const newSessionId = jsConfig
-        ? await createBoundJumpServerSshSession(
-          jsConfig.config,
-          jsConfig.asset,
-          jsConfig.account,
-        )
-        : await createSSHSessionForConfig(reconnectConfig, port, authToken);
+      const newSessionId = await createSSHSessionForConfig(config, port, authToken);
       // Wake recovery can reattach the original terminal during an SSH login.
       // In that case the reconnect overlay has already been dismissed.
       if (!current()) {
@@ -224,11 +193,11 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
         return;
       }
       const owner = TabManager.findTabBySessionId(sessionId);
-      if (!attachRemoteSession(owner?.id ?? tabId, sessionId, newSessionId, reconnectConfig, jsConfig)) return;
+      if (!attachRemoteSession(owner?.id ?? tabId, sessionId, newSessionId, config)) return;
       if (owner && isVisibleTab(owner.id)) {
         await _activateTab(owner.id);
         if (isVisibleTab(owner.id) && TabManager.getActiveSessionId() === newSessionId) {
-          StatusBar.setConnection(owner.status, `${reconnectConfig.username}@${jsConfig?.asset.address ?? reconnectConfig.host}`);
+          StatusBar.setConnection(owner.status, `${config.username}@${config.host}`);
         }
       }
       _renderTabs();
@@ -237,34 +206,12 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
       overlay.classList.remove('reconnecting');
 
       if (!current()) return;
-      // JumpServer 会话过期（Rust fixed broker 在所有候选 body 均返回
-      // 401/403 时给出 SESSION_EXPIRED）→ 自动重认证 + 重试一次。
-      if (jsConfig && !retriedAuth && isJumpServerSessionExpired(err)) {
-        markSessionExpired(jsConfig.config.name);
-        errorEl.textContent = '';
-        btn.querySelector('span')!.textContent = t('jsReconnectAction');
-        if (focused()) StatusBar.setConnection('connecting', `JumpServer: ${jsConfig.config.name}`);
-
-        const ok = await ensureJSAuthenticated(jsConfig.config, true);
-        if (!current()) return;
-        if (!ok) {
-          btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-          errorEl.textContent = t('jsLoginRequired');
-          if (focused()) StatusBar.setConnection('disconnected', '');
-          return;
-        }
-        // 认证成功 → 再次触发 reconnect 完整流程（此时 isSessionExpired 已清除）
-        btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-        retriedAuth = true;
-        queueMicrotask(() => btn.click());
-        return;
-      }
-
-      btn.querySelector('span')!.textContent = t('reconnect') || 'Reconnect';
-      retriedAuth = false;
-      errorEl.textContent = String(err);
-      if (focused()) StatusBar.setError(`${t('sshFailed')}: ${String(err)}`);
+      state.textContent = t('disconnected');
+      errorEl.textContent = failureMessage(String(err), getLanguage() === 'zh');
+      if (focused()) StatusBar.setConnection('disconnected', `${config.username}@${config.host}`);
     } finally {
+      btn.ariaBusy = 'false';
+      btn.disabled = false;
       reconnecting = false;
     }
   };
@@ -283,7 +230,7 @@ export function showKickedOverlay(sessionId: string, msg?: string): void {
 
   const iconEl = document.createElement('div');
   iconEl.className = 'kicked-overlay-icon';
-  iconEl.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>';
+  iconEl.innerHTML = uiIcon('circleX', 32);
 
   const msgEl = document.createElement('div');
   msgEl.className = 'kicked-overlay-msg';
@@ -294,10 +241,7 @@ export function showKickedOverlay(sessionId: string, msg?: string): void {
   closeBtn.type = 'button';
   closeBtn.textContent = t('closeTab');
   closeBtn.onclick = async () => {
-    const tab = TabManager.tabs.find((tb) => {
-      const leaves = getAllLeaves(tb.splitRoot);
-      return leaves.some((l) => l.sessionId === sessionId);
-    });
+    const tab = TabManager.findTabBySessionId(sessionId);
     if (!tab) return;
     await TabManager.closeTab(tab.id);
     if (TabManager.activeTabId) {
@@ -338,12 +282,7 @@ function createMasterApprovalOverlayEl(sessionId: string, requesterId: string): 
   const shortId = requesterId.length > 12 ? requesterId.slice(0, 8) + '...' : requesterId;
   dialog.innerHTML = `
     <div class="master-approval-icon">
-      <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-        <circle cx="8.5" cy="7" r="4"/>
-        <path d="M20 8v6"/>
-        <path d="M23 11h-6"/>
-      </svg>
+      ${uiIcon('userCheck', 32)}
     </div>
     <h3>${t('masterRequestTitle') || 'Control Request'}</h3>
     <p>${t('masterRequestMessage') || 'Another window wants to take control of this terminal.'}</p>
@@ -410,12 +349,9 @@ export function syncMasterApprovalForActiveTab(): void {
   const activeTab = TabManager.getActiveTab();
   if (!activeTab) { hideMasterApprovalOverlay(); return; }
 
-  const leaves = getAllLeaves(activeTab.splitRoot);
-  const pendingLeaf = leaves.find((l) => pendingMasterRequests.has(l.sessionId));
-
-  if (pendingLeaf) {
-    if (masterApprovalSessionId !== pendingLeaf.sessionId) {
-      showMasterApprovalOverlay(pendingLeaf.sessionId);
+  if (pendingMasterRequests.has(activeTab.sessionId)) {
+    if (masterApprovalSessionId !== activeTab.sessionId) {
+      showMasterApprovalOverlay(activeTab.sessionId);
     }
   } else {
     hideMasterApprovalOverlay();
@@ -532,13 +468,10 @@ export function syncReclaimOverlayForActiveTab(): void {
   const activeTab = TabManager.getActiveTab();
   if (!activeTab) { hideReclaimButton(); return; }
 
-  const leaves = getAllLeaves(activeTab.splitRoot);
-  const reclaimLeaf = leaves.find((l) => reclaimSessionIds.has(l.sessionId));
-
-  if (reclaimLeaf) {
+  if (reclaimSessionIds.has(activeTab.sessionId)) {
     // Active tab has a session being remotely controlled — show reclaim overlay
-    if (reclaimOverlayEl?.dataset.sessionId !== reclaimLeaf.sessionId) {
-      showReclaimButton(reclaimLeaf.sessionId);
+    if (reclaimOverlayEl?.dataset.sessionId !== activeTab.sessionId) {
+      showReclaimButton(activeTab.sessionId);
     }
   } else {
     hideReclaimButton();

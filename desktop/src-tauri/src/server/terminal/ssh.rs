@@ -84,13 +84,6 @@ pub struct SshConfig {
     pub disable_hook: bool,
     /// When true, run SFTP on a sub-channel of the **existing** terminal
     /// SSH session instead of opening a separate authenticated session.
-    /// Required for JumpServer Koko, whose connection tokens are
-    /// protocol-scoped (and often single-use): a second SSH connection
-    /// authenticated with the same `JMS-{token}` credential either
-    /// re-auth fails or the `sftp` subsystem is refused on a token that
-    /// was minted with `protocol=ssh`. Plain OpenSSH servers don't need
-    /// this — leaving it false keeps the bulk-transfer perf optimization
-    /// (dedicated connection with a 64MB window).
     #[serde(default)]
     pub multiplex_sftp: bool,
     /// Proxy type: "socks5", "http", or empty for direct connection.

@@ -8,12 +8,12 @@
  */
 import { showSSHModal } from './ssh';
 
-export type NewConnectionKind = 'local' | 'ssh' | 'jumpserver';
+export type NewConnectionKind = 'local' | 'ssh';
 
 export interface NewAction {
   kind: NewConnectionKind;
-  iconName: 'terminal' | 'ssh' | 'jumpserver';
-  labelKey: 'homeNewLocalSession' | 'homeNewSSHSession' | 'homeNewJumpServer';
+  iconName: 'terminal' | 'ssh';
+  labelKey: 'homeNewLocalSession' | 'homeNewSSHSession';
   cls: string;
   action: () => void;
   ctxMenu?: boolean;
@@ -27,17 +27,6 @@ export interface NewAction {
 export const NEW_ACTIONS: NewAction[] = [
   { kind: 'local', iconName: 'terminal', labelKey: 'homeNewLocalSession', cls: 'local', ctxMenu: true, action: () => document.dispatchEvent(new CustomEvent('new-local-session')) },
   { kind: 'ssh', iconName: 'ssh', labelKey: 'homeNewSSHSession', cls: 'ssh', action: () => showSSHModal() },
-  {
-    kind: 'jumpserver', iconName: 'jumpserver', labelKey: 'homeNewJumpServer', cls: 'jumpserver',
-    action: async () => {
-      const { showJumpServerConfigDialog } = await import('./jumpserver-ui');
-      const result = await showJumpServerConfigDialog();
-      if (result?.connect) {
-        const { handleJumpServerConnect } = await import('./jumpserver-handler');
-        handleJumpServerConnect(result.config);
-      }
-    },
-  },
 ];
 
 /** Run a "new connection" action in this window. */

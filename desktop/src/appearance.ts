@@ -2,7 +2,8 @@
  * appearance.ts — Theme, opacity, and background image management.
  * Extracted from main.ts.
  */
-import { AppSettings, resolveIsDark, getEffectiveTheme, loadSettings, updateSettings } from './themes';
+import { AppSettings, hexToChannels, getColorSchemeBg, resolveIsDark, getEffectiveTheme, loadSettings, updateSettings } from './themes';
+import { applyUiFont } from './fonts';
 import { TerminalRegistry } from './terminal';
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -59,16 +60,28 @@ export function resolveThemeAttr(colorScheme: string): string {
   return 'dark';
 }
 
-export function applyColorScheme(s: AppSettings): void {
-  Object.assign(s, loadSettings());
+// Apply chrome consistently without reloading settings or touching terminal sessions.
+export function applyWindowTheme(s: AppSettings): void {
   document.documentElement.dataset.theme = resolveThemeAttr(s.colorScheme);
   document.documentElement.dataset.accent = s.accentColor;
+  document.documentElement.style.setProperty('--terminal-rgb', hexToChannels(getColorSchemeBg(s.colorScheme)));
+  applyUiFont(s.uiFontFamily);
+  // Leaving an explicit native override in place prevents WebKit from
+  // reporting future system changes when switching back to Automatic.
+  const native = s.colorScheme === 'auto' ? null : s.colorScheme === 'light' ? 'light' : 'dark';
+  void getCurrentWindow().setTheme(native).catch(error => console.warn('Window theme', error));
+}
+
+export function applyColorScheme(s: AppSettings): void {
+  Object.assign(s, loadSettings());
+  applyWindowTheme(s);
 
   const effectiveTheme = getEffectiveTheme(s);
   if (effectiveTheme !== s.theme) {
     Object.assign(s, updateSettings({ theme: effectiveTheme }));
   }
-  TerminalRegistry.setSettings(s);
+  // This is the single terminal settings pass for startup and theme/settings changes.
+  void TerminalRegistry.setSettings(s);
 
   // Apply file manager font size
   document.documentElement.style.setProperty('--file-manager-font-size', `${s.fileManagerFontSize}px`);

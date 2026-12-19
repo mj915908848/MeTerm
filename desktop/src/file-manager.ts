@@ -25,9 +25,10 @@ import {
   handleFileReadResponse,
   handleSaveResponse,
 } from './file-editor-bridge';
+import { showToast } from './notify';
+import { t } from './i18n';
 import { SessionQueue } from './file-queue-panel';
 import { isMacPlatform, isWindowsPlatform } from './app-state';
-import { refreshJumpServerSftp } from './jumpserver-sftp-refresh';
 import { encodeMessage, validateFileName, formatSize } from './file-utils';
 import { PathAutocomplete } from './file-autocomplete';
 import { TransferHistoryManager } from './file-transfer-history';
@@ -35,7 +36,7 @@ import {
   type DownloadState,
   type DownloadQueueItem,
 } from './file-download';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { initializeDragAndDrop, setActiveDropTarget } from './file-drag-drop';
 import {
   renderFileList as _renderFileList,
   initializeColumnResize as _initializeColumnResize,
@@ -54,7 +55,6 @@ import {
   uploadFile as _uploadFile,
   uploadLocalFile as _uploadLocalFile,
   processNextUpload as _processNextUpload,
-  uploadDirectory as _uploadDirectory,
   downloadFile as _downloadFile,
   downloadSelection,
   processNextDownload as _processNextDownload,
@@ -67,12 +67,8 @@ import {
   sendDownloadCtrl as _sendDownloadCtrl,
   deleteRemotePartFile as _deleteRemotePartFile,
   revealInFileManager as _revealInFileManager,
-  handleDragEvent as _handleDragEvent,
   failAllTransfers as _failAllTransfers,
 } from './file-transfer-control';
-
-let _dragDropListenerRegistered = false;
-let _activeDragDropInstance: FileManager | null = null;
 
 export class FileManager {
   private sessionId: string;
@@ -131,14 +127,13 @@ export class FileManager {
   private pendingStatCallback: ((response: any) => void) | null = null;
   private pendingMkdirResolve: (() => void) | null = null;
   onServerInfo: ((data: ServerInfoResponse) => void) | null = null;
-  onFirstLoad: ((files: FileInfo[], path: string) => void) | null = null;
   /**
    * Path-changed observers. Multiple subscribers — breadcrumb updater,
    * sidebar follower, etc. — coexist on the same FileManager. Previously
    * this was a single `onPathChanged` slot, which led to subtle bugs:
    * the sidebar replaced the breadcrumb's callback and used a brittle
    * "prevCallback chain" that self-unsubscribed after one fire, so the
-   * JumpServer auto-cd (second loadDirectory in the same connect) never
+   * a second loadDirectory during connect never
    * reached the tree root.
    *
    * Use `addPathListener(cb)` to subscribe; the returned function
@@ -165,7 +160,6 @@ export class FileManager {
   }
   selectedFiles: Set<string> = new Set();
   lastClickedFile: string | null = null;
-  suppressListErrors = false;
   private _batchFileAction: 'overwrite' | 'skip' | null = null;
   private _batchDirAction: 'merge' | 'skip' | null = null;
   private _batchUploadCount: number = 0;
@@ -233,7 +227,7 @@ export class FileManager {
       renderFileList: () => this.renderFileList(),
       updateSortArrows: () => this.updateSortArrows(),
     });
-    this.initializeDragAndDrop();
+    initializeDragAndDrop();
   }
 
   /** @internal — used by drag-drop and sidebar upload logic */
@@ -563,7 +557,7 @@ export class FileManager {
    *      collapse → re-expand in the tree.
    *   2. Carries the same `soft_limit` (5000 entries) the drawer's
    *      loadDirectory uses. Without it, expanding into a huge directory
-   *      (or auto-following a JumpServer CWD change) drags every entry
+   *      (or auto-following a CWD change) drags every entry
    *      over the SFTP channel. The renderer already paginates at
    *      TREE_PAGE_SIZE (200), so 5000 is well past the visible window.
    *
@@ -721,11 +715,6 @@ export class FileManager {
         this.pendingRequestId = null;
         console.log('✅ 目录加载完成，状态已重置');
 
-        if (this.onFirstLoad) {
-          const cb = this.onFirstLoad;
-          this.onFirstLoad = null;
-          cb(this.files, this.currentPath);
-        }
       }
     }
   }
@@ -782,15 +771,7 @@ export class FileManager {
         return;
       }
 
-      // SFTP auth expired (JumpServer connection token timeout).
-      // Silently refresh credentials and recover: directory loads auto-retry;
-      // in-flight transfers are marked failed — user retries after the toast.
       if (error.code === 'SFTP_AUTH_FAILED') {
-        console.warn('[file-manager] SFTP auth failed, refreshing credentials:', error.message);
-
-        // Capture BEFORE clearing state — the async .then() runs after the clears below.
-        const wasLoadingDirectory = this.isLoadingDirectory || this._rawDirCallbacks.size > 0;
-
         // If the error has a transferId, mark that transfer as failed immediately.
         if (errorTransferId !== undefined) {
           const up = this.activeUploads.get(errorTransferId);
@@ -817,22 +798,7 @@ export class FileManager {
           this.isLoadingDirectory = false;
           if (this.loadingTimeout) { clearTimeout(this.loadingTimeout); this.loadingTimeout = null; }
         }
-
-        // Kick off the refresh (deduped). Use the captured bool to avoid reading
-        // cleared state inside the async callback (both conditions are false by then).
-        void refreshJumpServerSftp(this.sessionId).then((ok) => {
-          if (ok) {
-            console.log('[file-manager] SFTP refreshed successfully');
-            // If the current directory view was loading or had pending callbacks when
-            // the auth error arrived, retry loading it after the credential swap.
-            if (wasLoadingDirectory) {
-              this.loadDirectory(this.currentPath);
-            }
-          } else {
-            console.warn('[file-manager] SFTP refresh failed; user must manually reconnect terminal');
-          }
-        });
-
+        showToast({ title: 'SFTP · ' + t('sshAuthFailedTitle'), body: error.message });
         return;
       }
 
@@ -896,10 +862,6 @@ export class FileManager {
       let userMessage = error.message;
       const msgLower = error.message.toLowerCase();
       if (error.code === 'SFTP_NOT_AVAILABLE') {
-        if (this.suppressListErrors) {
-          console.warn('⏭️ JumpServer SFTP 不可用，已静默:', error.message);
-          return;
-        }
         // 保留后端 detail（含 fallback 双失败信息或服务器认证拒绝原因），
         // 仅在 detail 是占位符 "not ready yet, please retry" 时回退到通用文案。
         const looksLikePlaceholder = msgLower.includes('not ready') || msgLower.includes('please retry') || !error.message.trim();
@@ -907,10 +869,6 @@ export class FileManager {
           ? 'SSH 文件系统未就绪\n请确保已成功连接到 SSH 服务器'
           : `SSH 文件系统不可用\n${error.message}`;
       } else if (error.code === 'LIST_FAILED') {
-        if (this.suppressListErrors) {
-          console.warn('⏭️ JumpServer SFTP 列目录错误已静默:', error.message);
-          return;
-        }
         userMessage = '无法列出目录\n' + error.message;
       } else if (error.code === 'TOO_MANY_FILES' || error.code === 'LIST_FAILED') {
         // Non-fatal for uploads — don't show alert during upload
@@ -1316,7 +1274,7 @@ export class FileManager {
     // ("/dir/foo.txt"). `validateFileName` rejects anything containing
     // "/", so we must validate the *basename* — not the raw input —
     // otherwise every absolute path fails as "Invalid filename" and the
-    // rename silently aborts (this was the JumpServer-tree rename bug).
+    // rename silently aborts.
     const basename = newName.startsWith('/')
       ? (newName.split('/').pop() || '')
       : newName;
@@ -1407,149 +1365,7 @@ export class FileManager {
   }
 
   static setActiveDragDropTarget(fm: FileManager | null): void {
-    _activeDragDropInstance = fm;
-  }
-
-  private initializeDragAndDrop(): void {
-    if (_dragDropListenerRegistered) {
-      return;
-    }
-    _dragDropListenerRegistered = true;
-
-    const appWindow = getCurrentWebviewWindow();
-    let _sidebarHighlight: HTMLElement | null = null;
-
-    appWindow.onDragDropEvent(async (event) => {
-      const payload = event.payload as { type: string; paths?: string[]; position?: { x: number; y: number } };
-
-      // Tauri v2 drag-drop position coordinate system varies by platform:
-      // - macOS (WKWebView): already in logical (CSS) pixels — dividing by dpr would
-      //   halve coordinates on Retina and shift elementFromPoint well above the cursor.
-      // - Windows (WebView2) / Linux (WebKitGTK): physical pixels — must divide by dpr.
-      const dpr = isMacPlatform ? 1 : (window.devicePixelRatio || 1);
-      const cssX = payload.position ? payload.position.x / dpr : 0;
-      const cssY = payload.position ? payload.position.y / dpr : 0;
-
-      // Check if hovering/dropping over a sidebar
-      const elemAtPoint = payload.position ? document.elementFromPoint(cssX, cssY) : null;
-      const sidebarEl = elemAtPoint?.closest('.file-sidebar') as HTMLElement | null;
-
-      if (sidebarEl && sidebarEl.style.display !== 'none') {
-        const sessionId = sidebarEl.dataset.sessionId;
-        if (!sessionId) return;
-        const { DrawerManager } = await import('./drawer');
-        const drawerInst = DrawerManager._getInstanceForSidebar(sessionId);
-        const fm = drawerInst?.fileManager;
-        if (!fm) return;
-
-        if (payload.type === 'enter' || payload.type === 'over') {
-          // Highlight drop target in sidebar tree
-          const nodeEl = elemAtPoint?.closest('.tree-node[data-is-dir="true"]') as HTMLElement | null;
-          const treeContainer = sidebarEl.querySelector('.sidebar-tree-container') as HTMLElement;
-
-          // Determine new highlight target first, then clear old one if different
-          const newTarget: HTMLElement | null = nodeEl
-            ?? ((treeContainer?.contains(elemAtPoint) || elemAtPoint === treeContainer) ? treeContainer : null);
-
-          if (_sidebarHighlight && _sidebarHighlight !== newTarget) {
-            _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-          }
-
-          if (newTarget === nodeEl && nodeEl) {
-            nodeEl.classList.add('drop-target');
-            _sidebarHighlight = nodeEl;
-          } else if (newTarget === treeContainer) {
-            treeContainer.classList.add('drag-over');
-            _sidebarHighlight = treeContainer;
-          }
-        } else if (payload.type === 'leave') {
-          if (_sidebarHighlight) {
-            _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-            _sidebarHighlight = null;
-          }
-          sidebarEl.querySelectorAll<HTMLElement>('.drop-target, .drag-over').forEach(el => {
-            el.classList.remove('drop-target', 'drag-over');
-          });
-        } else if (payload.type === 'drop') {
-          if (_sidebarHighlight) {
-            _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-            _sidebarHighlight = null;
-          }
-          // Fallback: clear any lingering highlights across the whole sidebar
-          sidebarEl.querySelectorAll<HTMLElement>('.drop-target, .drag-over').forEach(el => {
-            el.classList.remove('drop-target', 'drag-over');
-          });
-
-          // Determine target directory
-          const nodeEl = elemAtPoint?.closest('.tree-node') as HTMLElement | null;
-          let targetDir: string | undefined;
-          if (nodeEl) {
-            const nodePath = nodeEl.dataset.path;
-            const isDir = nodeEl.dataset.isDir === 'true';
-            if (nodePath) {
-              if (isDir) {
-                targetDir = nodePath;
-              } else {
-                // Dropped on a file → use its parent directory
-                const lastSlash = nodePath.lastIndexOf('/');
-                targetDir = lastSlash > 0 ? nodePath.substring(0, lastSlash) : '/';
-              }
-            }
-          }
-          // Fall back to sidebar tree root
-          if (!targetDir) {
-            const { SidebarManager } = await import('./file-sidebar');
-            if (SidebarManager.has(sessionId)) {
-              // Access tree root path via the sidebar instance
-              const sidebarInst = (SidebarManager as any).sidebars.get(sessionId);
-              targetDir = sidebarInst?.tree?.getRootPath() || '/';
-            }
-          }
-
-          // Perform upload
-          const filePaths = payload.paths ?? [];
-          if (filePaths.length === 0) return;
-
-          const { stat: fsStat } = await import('@tauri-apps/plugin-fs');
-          const { validateFileName } = await import('./file-utils');
-          const ctx = fm._transferCtx();
-          ctx.setBatchUploadCount(filePaths.length);
-
-          for (const filePath of filePaths) {
-            try {
-              const info = await fsStat(filePath);
-              if (info.isDirectory) {
-                const dirName = filePath.replace(/\\/g, '/').split('/').pop() || 'unknown';
-                await _uploadDirectory(ctx, filePath, dirName);
-              } else {
-                const fileName = filePath.replace(/\\/g, '/').split('/').pop() || 'unknown';
-                if (!validateFileName(fileName)) continue;
-                await _uploadLocalFile(ctx, filePath, targetDir, true);
-              }
-            } catch (err) {
-              console.error(`Sidebar drop upload failed: ${filePath}`, err);
-            }
-          }
-          _resetBatchConflictState(ctx);
-
-          // Refresh sidebar tree
-          const { SidebarManager } = await import('./file-sidebar');
-          setTimeout(() => SidebarManager.refreshTree(sessionId), 500);
-        }
-        return; // handled by sidebar
-      }
-
-      // Clear sidebar highlight on leave/drop outside sidebar
-      if (_sidebarHighlight) {
-        _sidebarHighlight.classList.remove('drop-target', 'drag-over');
-        _sidebarHighlight = null;
-      }
-
-      // Default: bottom drawer drag-drop handler
-      const target = _activeDragDropInstance;
-      if (!target) return;
-      await _handleDragEvent(target._transferCtx(), payload, target.listElement);
-    });
+    setActiveDropTarget(fm && { context: () => fm._transferCtx(), listElement: fm.listElement });
   }
 
   // ===================== 传输历史（委托到 TransferHistoryManager） =====================

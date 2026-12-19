@@ -7,8 +7,7 @@ import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { AICapsuleManager } from './ai-capsule';
-import { type SplitNode, getAllLeaves, findLeafById, generatePaneId } from './split-pane';
-import { jumpServerConfigMap, settings } from './app-state';
+import { settings } from './app-state';
 import { createWindowAtPosition } from './window-utils';
 
 interface WindowGeometry {
@@ -27,20 +26,12 @@ export interface TabTransferSessionInfo {
   isSSH: boolean;
   sshInfo?: { host: string; username: string; port: number };
   bufferContent?: string;
-  isJumpServer?: boolean;
-  jumpServerInfo?: {
-    config: import('./jumpserver-api').JumpServerConfig;
-    asset: import('./jumpserver-api').JumpServerAsset;
-    account: import('./jumpserver-api').JumpServerAccount;
-  };
 }
 
 export interface TabTransferPayload {
   sourceWindow: string;
   targetWindow: string;
   tabId: string;
-  splitRoot: SplitNode;
-  focusedPaneId: string;
   tabTitle: string;
   tabStatus: string;
   sessions: TabTransferSessionInfo[];
@@ -66,7 +57,6 @@ function summarizeTabTransfer(payload: TabTransferPayload): Record<string, strin
     targetWindow: payload.targetWindow,
     tabId: payload.tabId,
     sessionCount: sessions.length,
-    hasJumpServerSessions: sessions.some((session) => session.isJumpServer === true),
   };
 }
 
@@ -86,6 +76,7 @@ export interface SingleTabDragLeavePayload {
 interface DragState {
   sessionId: string;
   tabElement: HTMLElement;
+  pointerId: number;
   startX: number;
   startY: number;
   ghost: HTMLElement | null;
@@ -370,55 +361,30 @@ function buildTransferPayload(tabId: string, targetLabel: string): TabTransferPa
   const tab = TabManager.tabs.find((t) => t.id === tabId);
   if (!tab) return null;
 
-  const leaves = getAllLeaves(tab.splitRoot);
-  const sessions: TabTransferSessionInfo[] = leaves.map((leaf) => {
-    const mt = TerminalRegistry.get(leaf.sessionId);
-    // Mark source terminal as transferring to suppress MsgRoleChange events
-    // that may arrive when the target window connects with the same clientId.
-    if (mt) mt._transferGrace = true;
-    const isSSH = DrawerManager.has(leaf.sessionId);
-    const sshInfo = isSSH ? DrawerManager.getServerInfo(leaf.sessionId) : undefined;
-    const jsInfo = jumpServerConfigMap.get(leaf.sessionId);
-    const info: TabTransferSessionInfo = {
-      sessionId: leaf.sessionId,
-      clientId: mt?.clientId || null,
-      title: mt?.shellTitle || mt?.title || 'Terminal',
-      status: mt?.ended ? 'ended' : (mt?.ws || mt?.transport?.connected) ? 'connected' : 'disconnected',
-      isSSH,
-      sshInfo: sshInfo || undefined,
-      bufferContent: TerminalRegistry.serializeBuffer(leaf.sessionId) || undefined,
-      isJumpServer: !!jsInfo,
-      jumpServerInfo: jsInfo || undefined,
-    };
-    // Close source connection immediately after capturing data to prevent
-    // overlap with the target window's new connection (which would cause
-    // the server to count 2 connected clients and show the viewer capsule).
-    if (mt) {
-      mt.ended = true;
-      if (mt.transport) {
-        mt.transport.close();
-        mt.transport = null;
-      }
-      if (mt.ws) {
-        mt.ws.close();
-        mt.ws = null;
-      }
-    }
-    return info;
-  });
-
-  // Primary session = focused pane's session (for legacy compat)
-  const primarySession = sessions[0];
+  const mt = TerminalRegistry.get(tab.sessionId);
+  const isSSH = DrawerManager.has(tab.sessionId);
+  const sshInfo = isSSH ? DrawerManager.getServerInfo(tab.sessionId) : undefined;
+  const primarySession: TabTransferSessionInfo = {
+    sessionId: tab.sessionId,
+    clientId: mt?.clientId || null,
+    title: mt?.shellTitle || mt?.title || 'Terminal',
+    status: mt?.ended ? 'ended' : (mt?.ws || mt?.transport?.connected) ? 'connected' : 'disconnected',
+    isSSH,
+    sshInfo: sshInfo || undefined,
+    bufferContent: TerminalRegistry.serializeBuffer(tab.sessionId) || undefined,
+  };
+  // Close source connection immediately after capturing data to prevent
+  // overlap with the target window's new connection (which would cause
+  // the server to count 2 connected clients and show the viewer capsule).
+  if (mt) TerminalRegistry.releaseForTransfer(mt.id);
 
   return {
     sourceWindow: getCurrentWindow().label,
     targetWindow: targetLabel,
     tabId: tab.id,
-    splitRoot: tab.splitRoot,
-    focusedPaneId: tab.focusedPaneId,
     tabTitle: tab.title,
     tabStatus: tab.status,
-    sessions,
+    sessions: [primarySession],
     // Legacy fields
     sessionId: primarySession?.sessionId || '',
     clientId: primarySession?.clientId || null,
@@ -498,7 +464,7 @@ function isInsideCurrentWindow(clientX: number, clientY: number): boolean {
 }
 
 function onPointerMove(event: PointerEvent): void {
-  if (!dragState) return;
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
 
   const dx = event.clientX - dragState.startX;
   const dy = event.clientY - dragState.startY;
@@ -634,8 +600,16 @@ function onPointerMove(event: PointerEvent): void {
   }
 }
 
+function cancelTabDrag(event: KeyboardEvent) {
+  if (dragState?.isDragging && event.key === 'Escape') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    void onPointerUp(new PointerEvent('pointercancel', { pointerId: dragState.pointerId }));
+  }
+}
+
 async function onPointerUp(event: PointerEvent): Promise<void> {
-  if (!dragState) return;
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
 
   // Save all needed state BEFORE cleanup
   const state = { ...dragState };
@@ -669,12 +643,14 @@ async function onPointerUp(event: PointerEvent): Promise<void> {
   dragState = null;
   document.removeEventListener('pointermove', onPointerMove);
   document.removeEventListener('pointerup', onPointerUp as unknown as EventListener);
+  document.removeEventListener('pointercancel', onPointerUp);
+  document.removeEventListener('keydown', cancelTabDrag, true);
 
   // Hide (do NOT close) the reusable tear-off overlay — closing a webview window
   // mid-composite races WebKit's layer-tree commit and can crash.
   hideDragPreview();
 
-  if (!wasDragging) return;
+  if (!wasDragging || event.type === 'pointercancel') return;
 
   const inside = isInsideCurrentWindow(event.clientX, event.clientY);
   console.log('[TAB-DRAG] inside current window:', inside);
@@ -821,6 +797,7 @@ export function initTabDrag(tabElement: HTMLElement, sessionId: string): void {
 
     dragState = {
       sessionId,
+      pointerId: event.pointerId,
       tabElement,
       startX: event.clientX,
       startY: event.clientY,
@@ -835,6 +812,8 @@ export function initTabDrag(tabElement: HTMLElement, sessionId: string): void {
     tabElement.setPointerCapture(event.pointerId);
     document.addEventListener('pointermove', onPointerMove);
     document.addEventListener('pointerup', onPointerUp as unknown as EventListener);
+    document.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('keydown', cancelTabDrag, true);
   });
 
   // Suppress click after drag
@@ -873,7 +852,7 @@ export function setupTabTransferListener(
       sshInfo: payload.sshInfo,
       bufferContent: payload.bufferContent,
     }];
-
+    if (sessions.length !== 1 || !sessions[0].sessionId) return;
     console.log('[TAB-DRAG] Receiving tab transfer:', sessions.length, 'sessions from', payload.sourceWindow);
 
     // Bring this window to front
@@ -883,23 +862,12 @@ export function setupTabTransferListener(
       console.warn('[TAB-DRAG] Failed to set window focus:', e);
     }
 
-    // Create tab with split tree in target window
     const newTabId = payload.tabId || `tab-transfer-${Date.now().toString(36)}`;
-    const rebuiltRoot = payload.splitRoot || { type: 'leaf' as const, id: generatePaneId(), sessionId: sessions[0].sessionId };
-    const rebuiltLeaves = getAllLeaves(rebuiltRoot);
-    // Assign fresh pane numbers in the order leaves appear in the
-    // transferred split tree. The source window's numbering is not
-    // preserved across tab drag since it's window-local state.
-    const paneNumbers = new Map<string, number>();
-    rebuiltLeaves.forEach((leaf, i) => paneNumbers.set(leaf.id, i + 1));
     const tab: Tab = {
       id: newTabId,
-      splitRoot: rebuiltRoot,
-      focusedPaneId: payload.focusedPaneId || rebuiltLeaves[0]?.id || generatePaneId(),
+      sessionId: sessions[0].sessionId,
       title: payload.tabTitle || payload.title,
       status: 'connecting',
-      paneCounterNext: rebuiltLeaves.length + 1,
-      paneNumbers,
     };
     const idx = mergeInsertIndex;
     mergeInsertIndex = null;
@@ -910,37 +878,10 @@ export function setupTabTransferListener(
       TerminalRegistry.attachFromTransfer(
         sess.sessionId,
         sess.clientId,
-        (status) => {
-          const existingTab = TabManager.tabs.find((t) => t.id === newTabId);
-          if (existingTab) {
-            // Only update tab status from focused session
-            const focusedLeaf = findLeafById(existingTab.splitRoot, existingTab.focusedPaneId);
-            if (focusedLeaf && focusedLeaf.sessionId === sess.sessionId) {
-              existingTab.status = status;
-              TabManager.notify();
-            }
-          }
-        },
-        sess.isJumpServer
-          ? () => {
-            // JumpServer sessions: keep asset name as tab title, ignore terminal title updates
-          }
-          : (title) => {
-            const existingTab = TabManager.tabs.find((t) => t.id === newTabId);
-            if (existingTab) {
-              const focusedLeaf = findLeafById(existingTab.splitRoot, existingTab.focusedPaneId);
-              if (focusedLeaf && focusedLeaf.sessionId === sess.sessionId) {
-                existingTab.title = title || existingTab.title;
-                TabManager.notify();
-              }
-            }
-          },
+        status => TabManager.updateStatus(newTabId, sess.sessionId, status),
+        title => TabManager.updateTitle(newTabId, sess.sessionId, title),
       );
 
-      // Restore JumpServer config map so the icon renders correctly
-      if (sess.isJumpServer && sess.jumpServerInfo) {
-        jumpServerConfigMap.set(sess.sessionId, sess.jumpServerInfo);
-      }
 
       // Recreate drawer for SSH sessions
       if (sess.isSSH) {
@@ -1000,13 +941,9 @@ export function setupTabTransferListener(
     // payload.sessionId is actually the tabId (set by completePayload)
     const tab = TabManager.tabs.find((t) => t.id === payload.sessionId);
     if (tab) {
-      // Detach all terminals in the split tree
-      const leaves = getAllLeaves(tab.splitRoot);
-      for (const leaf of leaves) {
-        TerminalRegistry.detach(leaf.sessionId);
-        DrawerManager.destroy(leaf.sessionId);
-        AICapsuleManager.destroy(leaf.sessionId);
-      }
+      TerminalRegistry.detach(tab.sessionId);
+      DrawerManager.destroy(tab.sessionId);
+      AICapsuleManager.destroy(tab.sessionId);
     }
 
     // Remove tab without destroying backend session

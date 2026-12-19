@@ -118,6 +118,7 @@ export function createGeneralPages(
   `;
   const bgSelectBtn = bgImageSection.querySelector('#bg-image-select') as HTMLButtonElement;
   const bgClearBtn = bgImageSection.querySelector('#bg-image-clear') as HTMLButtonElement;
+  bgClearBtn.hidden = !current.backgroundImage;
   bgSelectBtn.onclick = async () => {
     const file = await open({
       multiple: false,
@@ -134,6 +135,7 @@ export function createGeneralPages(
         bgSelectBtn.textContent = (sourcePath as string).split(/[/\\]/).pop() || t('backgroundImageSelect');
         current.backgroundImage = internalPath;
         update({ backgroundImage: internalPath });
+        bgClearBtn.hidden = false;
         show(bgStrengthSection, true);
       } catch (e) {
         console.error('Failed to copy background image:', e);
@@ -150,6 +152,7 @@ export function createGeneralPages(
       }
     }
     bgSelectBtn.textContent = t('backgroundImageSelect');
+    bgClearBtn.hidden = true;
     current.backgroundImage = '';
     update({ backgroundImage: '' });
     show(bgStrengthSection, false);
@@ -160,8 +163,11 @@ export function createGeneralPages(
   const bgStrengthSection = document.createElement('div');
   bgStrengthSection.className = 'settings-section settings-inline settings-row-sub';
   bgStrengthSection.innerHTML = `
-    <label>${t('backgroundImageStrength')}: <span id="bg-strength-value">${current.backgroundImageStrength}%</span></label>
-    <input type="range" class="settings-slider" id="bg-strength-slider" min="20" max="100" value="${current.backgroundImageStrength}">
+    <label for="bg-strength-slider">${t('backgroundImageStrength')}</label>
+    <div class="settings-range">
+      <input type="range" class="settings-slider" id="bg-strength-slider" min="20" max="100" value="${current.backgroundImageStrength}">
+      <output for="bg-strength-slider" id="bg-strength-value">${current.backgroundImageStrength}%</output>
+    </div>
   `;
   const bgStrengthSlider = bgStrengthSection.querySelector('#bg-strength-slider') as HTMLInputElement;
   const bgStrengthValue = bgStrengthSection.querySelector('#bg-strength-value') as HTMLSpanElement;
@@ -176,11 +182,18 @@ export function createGeneralPages(
   const opacitySection = document.createElement('div');
   opacitySection.className = 'settings-section settings-inline';
   opacitySection.innerHTML = `
-    <label>${t('opacity')}: <span id="opacity-value">${current.opacity}%</span></label>
-    <input type="range" class="settings-slider" id="opacity-slider" min="20" max="100" value="${current.opacity}">
+    <label for="opacity-slider">${t('opacity')}</label>
+    <div class="settings-range">
+      <input type="range" class="settings-slider" id="opacity-slider" min="20" max="100" value="${current.opacity}">
+      <output for="opacity-slider" id="opacity-value">${current.opacity}%</output>
+    </div>
   `;
   const opacitySlider = opacitySection.querySelector('#opacity-slider') as HTMLInputElement;
   const opacityValue = opacitySection.querySelector('#opacity-value') as HTMLSpanElement;
+  function paintRange(input: HTMLInputElement) {
+    const percent = 100 * (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min));
+    input.style.setProperty('--position', percent + '%');
+  }
   opacitySlider.oninput = () => {
     const opacity = parseInt(opacitySlider.value, 10);
     opacityValue.textContent = `${opacity}%`;
@@ -192,8 +205,11 @@ export function createGeneralPages(
   const aiBarOpacitySection = document.createElement('div');
   aiBarOpacitySection.className = 'settings-section settings-inline';
   aiBarOpacitySection.innerHTML = `
-    <label>${t('aiBarOpacity')}: <span id="ai-bar-opacity-value">${current.aiBarOpacity}%</span></label>
-    <input type="range" class="settings-slider" id="ai-bar-opacity-slider" min="20" max="100" value="${current.aiBarOpacity}">
+    <label for="ai-bar-opacity-slider">${t('aiBarOpacity')}</label>
+    <div class="settings-range">
+      <input type="range" class="settings-slider" id="ai-bar-opacity-slider" min="20" max="100" value="${current.aiBarOpacity}">
+      <output for="ai-bar-opacity-slider" id="ai-bar-opacity-value">${current.aiBarOpacity}%</output>
+    </div>
   `;
   const aiBarOpacitySlider = aiBarOpacitySection.querySelector('#ai-bar-opacity-slider') as HTMLInputElement;
   const aiBarOpacityValue = aiBarOpacitySection.querySelector('#ai-bar-opacity-value') as HTMLSpanElement;
@@ -218,6 +234,10 @@ export function createGeneralPages(
   vibrancyToggle.onchange = () => {
     update({ enableVibrancy: vibrancyToggle.checked });
   };
+  for (const slider of [opacitySlider, aiBarOpacitySlider, bgStrengthSlider]) {
+    paintRange(slider);
+    slider.addEventListener('input', () => paintRange(slider));
+  }
   hint(vibrancySection, t('vibrancyHint'));
 
   // --- Font Size ---

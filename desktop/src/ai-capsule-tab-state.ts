@@ -28,9 +28,7 @@ export function resolveTabIdForSession(sessionId: string): string {
 }
 
 /**
- * Tab-state registry. All panes of the same tab share one TabState
- * instance stored here. The registry is held by AICapsuleManager as
- * a private field; this module exposes the factory helpers.
+ * Preserve tab state while a reconnect replaces the terminal session.
  */
 export class TabStateRegistry {
   private states = new Map<string, TabState>();
@@ -60,7 +58,6 @@ export class TabStateRegistry {
       agentDone: null,
       draftText: '',
       activeRunTargetPaneNumber: null,
-      pendingClosureNotices: [],
       chatPanel: null,
       chatOpen: false,
       chatMinimized: false,
@@ -97,20 +94,5 @@ export class TabStateRegistry {
     state.sideResizeHandle?.remove();
     state.chatPanel?.remove();
     this.states.delete(tabId);
-  }
-
-  /**
-   * Record a "Pane N was closed" one-shot notice for a tab. FIFO
-   * capped at 4; older notices are dropped when the cap is hit.
-   * Only surfaces to the agent if the tab actually has an active
-   * TabState (otherwise there's nobody to tell).
-   */
-  recordClosureNotice(tabId: string, paneNumber: number): void {
-    const state = this.states.get(tabId);
-    if (!state) return;
-    state.pendingClosureNotices.push({ paneNumber, at: Date.now() });
-    while (state.pendingClosureNotices.length > 4) {
-      state.pendingClosureNotices.shift();
-    }
   }
 }

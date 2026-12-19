@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // 传输历史管理模块（存储/加载/渲染/虚拟滚动/暂停继续取消）
 
 import { escapeHtml } from './status-bar';
@@ -416,7 +417,7 @@ export class TransferHistoryManager {
     }
 
     const localPathHtml = (record.type === 'download' && record.savePath && record.status === 'completed')
-      ? `<span class="save-path clickable" data-save-path="${escapeHtml(record.savePath)}" title="${escapeHtml(t('transferRevealIn'))}: ${escapeHtml(record.savePath)}"><svg class="save-path-icon" width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h3.879a1.5 1.5 0 0 1 1.06.44L8.562 3.5H13.5A1.5 1.5 0 0 1 15 5v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9z" fill="currentColor"/></svg> ${escapeHtml(record.savePath)}</span>`
+      ? `<span class="save-path clickable" data-save-path="${escapeHtml(record.savePath)}" title="${escapeHtml(t('transferRevealIn'))}: ${escapeHtml(record.savePath)}">${uiIcon('folderOpen', 12, 'save-path-icon')} ${escapeHtml(record.savePath)}</span>`
       : '';
 
     const errorMsg = record.error

@@ -71,7 +71,7 @@ export function sortConnections<T>(
  */
 export const UNGROUPED_GROUP = '__ungrouped__';
 
-/** Name and save time of a stored SSH or JumpServer connection. */
+/** Name and save time of a stored SSH connection. */
 export function connectionSortFields(item: { name: string; raw: unknown }): SortableConnection {
   const addedAt = (item.raw as { addedAt?: unknown } | null | undefined)?.addedAt;
   return { name: item.name, addedAt: typeof addedAt === 'number' && Number.isFinite(addedAt) ? addedAt : undefined };

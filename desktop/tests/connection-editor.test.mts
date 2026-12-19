@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ const source = readFileSync(new URL('../src/ssh.ts', import.meta.url), 'utf8');
 const js = ts.transpile(source.slice(source.indexOf('function createConnectionForm('),
   source.indexOf('export function createEmbeddedSSHForm')), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
 
-function editor(desktop = true) {
+function editor(desktop = true, embedded = false) {
   const nodes: any[] = [];
   const calls: string[] = [];
   const state = { fail: false, tested: async () => ({ ok: true }) };
@@ -18,6 +19,7 @@ function editor(desktop = true) {
         tag, value: '', className: '', style: {}, dataset: {}, isConnected: true,
         classList: { toggle() {} }, events: {} as Record<string, Function>,
         append() {}, appendChild() {}, setAttribute() {}, removeAttribute() {},
+        remove() {}, closest() { return null; }, scrollIntoView() {},
         addEventListener(key: string, fn: Function) { this.events[key] = fn; },
         focus() { calls.push('focus:' + (this as any).id); },
       };
@@ -26,6 +28,7 @@ function editor(desktop = true) {
     },
   };
   const deps = {
+    uiIcon: symbols.icon,
     document, supportsConnectionWorkflow: desktop, t: (key: string) => key,
     loadGroupOrder: () => ['dev'], getConnectionGroup: () => '', sshKey: String,
     setConnectionGroup() {}, removeConnectionGroup() {}, refreshKeyHints() {},
@@ -37,8 +40,8 @@ function editor(desktop = true) {
   };
   const create = new Function(...Object.keys(deps), js + '\nreturn createConnectionForm;')(...Object.values(deps));
   const form = create({ name: 'web', host: 'server', username: 'admin' },
-    () => calls.push('connect'), () => calls.push('saved'));
-  const field = (id: string) => nodes.find(el => el.id === 'ssh-' + id);
+    () => calls.push('connect'), () => calls.push('saved'), { embedded });
+  const field = (id: string) => nodes.find(el => el.id === (embedded ? 'ssh-inline-' : 'ssh-') + id);
   const button = (key: string) => nodes.find(el => el.textContent === 'ssh' + key);
   return { nodes, calls, state, form, field, button };
 }
@@ -102,4 +105,35 @@ test('a changed target cancels pending connect-and-save and releases the buttons
   assert.equal(submit.disabled, false);
   await submit.onclick();
   assert.deepEqual(calls, ['write', 'saved', 'connect']);
+});
+
+test('inline and modal editors keep separate labels and mask the password after switching methods', () => {
+  const modal = editor();
+  const inline = editor(true, true);
+  const ids = new Set(modal.nodes.map(n => n.id).filter(Boolean));
+  for (const node of inline.nodes) if (node.id) assert.ok(!ids.has(node.id));
+  for (const { nodes, field } of [modal, inline]) {
+    const toggle = nodes.find(n => n.className === 'ssh-pwd-toggle');
+    toggle.events.click();
+    assert.equal(field('password').type, 'text');
+    const method = field('authMethod');
+    method.value = 'key';
+    method.events.change();
+    assert.equal(field('cred-label').htmlFor, field('privateKey').id);
+    method.value = 'password';
+    method.events.change();
+    assert.equal(field('cred-label').htmlFor, field('password').id);
+    assert.equal(field('password').type, 'password');
+  }
+});
+
+test('proxy summary follows the selected route without exposing the host or credentials', () => {
+  const { nodes, field } = editor();
+  const route = nodes.find(n => n.className === 'ssh-proxy-route');
+  const type = field('proxy-type');
+  assert.equal(route.textContent, 'sshProxyNone');
+  type.value = 'socks5';
+  type.selectedOptions = [{ textContent: 'SOCKS5' }];
+  type.events.change();
+  assert.equal(route.textContent, 'SOCKS5');
 });

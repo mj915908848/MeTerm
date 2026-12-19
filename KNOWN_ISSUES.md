@@ -5,26 +5,6 @@
 
 ---
 
-## JS-001: 多 JumpServer 实例单窗口限制
-
-**模块**: `jumpserver-browser-window.ts`, `jumpserver-panel.ts`
-
-**现象**: 当连接多个 JumpServer 时，资产浏览器窗口为单实例设计（固定 label `jumpserver-browser`），后连接的 JumpServer 配置会覆盖前一个。
-
-**影响范围**:
-- `localStorage` 中的 `jumpserver-config` 会被最后一次连接覆盖
-- 独立窗口和停靠面板共用同一份配置，无法同时浏览不同 JumpServer 的资产
-- 面板 `startDockedBrowser()` 和独立窗口 `openJumpServerBrowser()` 均读取同一个 config key
-
-**当前状态**: 暂不修复。99% 场景只需连接单个 JumpServer，多实例需求极低。
-
-**未来方案**（如需支持）:
-1. 窗口 label 加入 JumpServer ID 后缀，支持多窗口并存
-2. `localStorage` key 按 JumpServer ID 隔离
-3. 面板支持多 tab 切换不同 JumpServer
-
----
-
 ## MAC-001: 主窗口位置与最大化还原在 macOS 尚未实机验收
 
 **模块**: `main.ts`, `event-listeners.ts`, `window-geometry.ts`, `window-geometry-core.ts`
@@ -46,7 +26,7 @@
 
 ---
 
-## MAC-002: SSH 分屏 / 重连与正式签名安装包在 macOS 未实机验收
+## MAC-002: SSH 标签重连与正式签名安装包在 macOS 未实机验收
 
 **模块**: `main.ts`（窗口生命周期）、`ssh-tab-title.ts`、`build-macos.sh`
 
@@ -54,7 +34,7 @@
 
 **影响范围**:
 
-- 分屏会话切换主机时，标签标题与 AI 对话主机归属的联动未实机验收
+- 分屏已移除。仍需在独立标签之间切换和重连，核对标题与 AI 对话主机归属
 - 临时签名（ad-hoc）构建通过，但分发签名安装包未构建
 - 按 `PROJECT_RULES.md` 规则 1，涉及 macOS 显示与交互的改动需项目负责人确认后再合入
 

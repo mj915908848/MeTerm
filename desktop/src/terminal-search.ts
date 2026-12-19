@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * terminal-search.ts — Find in the terminal buffer (Cmd+F / Ctrl+Shift+F).
  *
@@ -75,11 +76,11 @@ function createBar(container: HTMLElement, terminal: Terminal): SearchBar {
   const caseBtn = iconButton('terminal-search-toggle', t('terminalSearchCase'), '<span>Aa</span>');
   const regexBtn = iconButton('terminal-search-toggle', t('terminalSearchRegex'), '<span>.*</span>');
   const prevBtn = iconButton('', t('terminalSearchPrev'),
-    '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>');
+    uiIcon('chevronUp', 12));
   const nextBtn = iconButton('', t('terminalSearchNext'),
-    '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>');
+    uiIcon('chevronDown', 12));
   const closeBtn = iconButton('', t('terminalSearchClose'),
-    '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>');
+    uiIcon('x', 12));
 
   el.append(input, count, caseBtn, regexBtn, prevBtn, nextBtn, closeBtn);
   container.appendChild(el);

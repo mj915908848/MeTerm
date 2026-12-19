@@ -44,10 +44,9 @@ test('diagnosis does not read terminal buffers or collect a second pane', async 
   const { default: ts } = await import('typescript');
   const source = readFileSync(new URL('../src/ai-agent-context.ts', import.meta.url), 'utf8');
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
-  const tab = { focusedPaneId: 'b', paneNumbers: new Map([['a', 1], ['b', 2]]) };
+  const tab = { sessionId: 'target' };
   const deps: Record<string, any> = {
     './tabs': { TabManager: { locateSession: () => ({ tab }) } },
-    './split-pane': { getAllLeaves: () => [{ id: 'a', sessionId: 'target' }, { id: 'b', sessionId: 'other' }] },
     './terminal': { TerminalRegistry: {
       get: (id: string) => { assert.equal(id, 'target'); return { shellState: { hookInjected: true } }; },
       serializeBuffer: () => assert.fail('read raw output'),
@@ -55,7 +54,7 @@ test('diagnosis does not read terminal buffers or collect a second pane', async 
     './terminal-command-block': { lastCommandBlock: () => assert.fail('read raw command') },
     './drawer': { DrawerManager: { getServerInfo: () => ({ username: 'user', host: 'example', port: 22 }) } },
     './ai-host-facts': { remoteOsFor: () => undefined },
-    './ai-tools-core': { knownShellType: () => undefined },
+    './terminal-shell-type': { knownShellType: () => null },
   };
   const mod: any = {};
   new Function('exports', 'require', js)(mod, (key: string) => deps[key] ?? {});

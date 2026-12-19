@@ -68,11 +68,14 @@ export class IpcTransport implements TerminalTransport {
     const msgType = data[0];
     const payload = Array.from(data.slice(1));
 
+    // A queued invoke may outlive its owner during wake or pane teardown.
+    const clientId = this._clientId;
+    const connGen = this._connGen;
+    const isCurrent = () => this._connected && this._clientId === clientId && this._connGen === connGen;
+
     if (msgType === MsgInput) {
-      const clientId = this._clientId;
-      const connGen = this._connGen;
       this._inputQueue = this._inputQueue.then(() =>
-        invoke('ipc_session_input', {
+        !isCurrent() ? undefined : invoke('ipc_session_input', {
           sessionId: this._sessionId,
           clientId,
           connGen,
@@ -85,8 +88,8 @@ export class IpcTransport implements TerminalTransport {
         const rows = (payload[2] << 8) | payload[3];
         void invoke('ipc_session_resize', {
           sessionId: this._sessionId,
-          clientId: this._clientId,
-          connGen: this._connGen,
+          clientId,
+          connGen,
           cols, rows,
         }).catch((error) => this.handleInvokeError('IPC resize error:', error));
       }
@@ -110,10 +113,10 @@ export class IpcTransport implements TerminalTransport {
 
       let queue = this._controlQueues.get(queueKey) || Promise.resolve();
       queue = queue.then(() =>
-        invoke('ipc_session_control', {
+        !isCurrent() ? undefined : invoke('ipc_session_control', {
           sessionId: this._sessionId,
-          clientId: this._clientId,
-          connGen: this._connGen,
+          clientId,
+          connGen,
           msgType,
           payload,
         }) as Promise<void>
@@ -126,7 +129,9 @@ export class IpcTransport implements TerminalTransport {
    *  and stopped sending output). Surface it as a close so the owner can
    *  reconnect, instead of leaving a terminal that silently ignores input. */
   private handleInvokeError(label: string, error: unknown): void {
-    if (!isIpcClientStaleError(error)) {
+    // A missed session-end notification also leaves a dead transport.
+    // Reattaching once lets connectIpc confirm the loss and offer SSH retry.
+    if (!isIpcClientStaleError(error) && String(error) !== 'session not found') {
       console.error(label, error);
       return;
     }

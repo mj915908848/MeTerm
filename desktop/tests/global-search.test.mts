@@ -9,7 +9,7 @@ function boot() {
     { name: 'Docker', id: 'a', command: 'private text\nsecond line', run: true },
   ] };
   const state = { isHomeView: false, settings, session: 'one', tab: {} };
-  const sent: unknown[] = [], opened: unknown[] = [], restored: unknown[] = [];
+  const sent: unknown[] = [], opened: unknown[] = [];
   const terminal = { ended: false };
   let approve = async (_message: string) => false;
   const deps: Record<string, unknown> = {
@@ -18,31 +18,24 @@ function boot() {
     './tabs': { TabManager: { getActiveSessionId: () => state.session, getActiveTab: () => state.tab } },
     './drawer': { DrawerManager: { has: () => false } },
     './terminal': { TerminalRegistry: { get: () => terminal, typeIntoSession: (...args: unknown[]) => sent.push(args) } },
-    './workspaces': { workspacePrefix: 'ws:' },
-    './workspace-model': { decodeWorkspace: JSON.parse },
-    './workspace-sessions': { restoreWorkspace: (...args: unknown[]) => restored.push(args) },
     './view-manager': { openSettings: (...args: unknown[]) => opened.push(args) },
     '@tauri-apps/plugin-dialog': { confirm: (message: string) => approve(message) },
   };
   const source = readFileSync(new URL('../src/global-search.ts', import.meta.url), 'utf8');
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const mod: any = {};
-  const storage = { 'ws:production': '{"name":"production"}', getItem(key: string) { return this[key]; } };
-  new Function('exports', 'require', 'localStorage', js)(mod, (key: string) => deps[key] ?? {}, storage);
+  new Function('exports', 'require', js)(mod, (key: string) => deps[key] ?? {});
   const find = (q: string) => mod.filterCommands(mod.searchCommands(), q, false);
-  return { state, sent, opened, restored, find, confirm: (fn: typeof approve) => { approve = fn; } };
+  return { state, sent, opened, find, confirm: (fn: typeof approve) => { approve = fn; } };
 }
 
-test('global search matches bilingual catalog aliases and restores a workspace without directory commands', async () => {
+test('global search matches bilingual catalog aliases', async () => {
   const h = boot();
   h.state.isHomeView = true;
   await h.find('字号')[0].run();
   await h.find('context')[0].run();
   assert.deepEqual(h.opened, [[undefined, 'fontSize'], [undefined, 'aiHistoryBudgetTokens']]);
   assert.equal(h.find('docker').length, 0);
-  await h.find('prod')[0].run();
-  assert.deepEqual(h.restored, [[{ name: 'production' }, false]]);
-  assert.match(h.find('')[0].label, /production/);
 });
 
 test('search excludes snippet bodies and confirms full text before sending to the same pane', async () => {

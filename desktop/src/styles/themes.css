@@ -355,14 +355,8 @@ html.vibrancy-active #app {
   background-color: transparent !important;
   background: transparent !important;
 }
-html.vibrancy-active #terminal-panel {
-  background: rgba(var(--vibrancy-bg), var(--vibrancy-tint)) !important;
-}
 html.vibrancy-active .home-view {
   background: transparent !important;
-}
-html.vibrancy-active #window-toolbar {
-  background: rgba(var(--vibrancy-toolbar), var(--vibrancy-tint)) !important;
 }
 /* Docked connection sidebar under 毛玻璃: the card frosts to a toolbar tint. The
    surrounding gaps are #main-content's canvas, which goes transparent under vibrancy
@@ -385,11 +379,8 @@ html.vibrancy-active .settings-window-mode {
 html.vibrancy-active .about-container {
   background: rgba(var(--vibrancy-bg), var(--vibrancy-tint)) !important;
 }
-html.vibrancy-active .js-browser-window {
-  background: rgba(var(--vibrancy-bg), var(--vibrancy-tint)) !important;
-}
 /* Lighten form controls in vibrancy mode so they don't look like black holes */
-html.vibrancy-active .settings-select,
+html.vibrancy-active .settings-select:not(.swatches),
 html.vibrancy-active .settings-input {
   background: rgba(255, 255, 255, 0.08) !important;
 }
@@ -409,7 +400,7 @@ html.vibrancy-active .settings-test-btn:hover,
 html.vibrancy-active .settings-preset-btn:hover {
   background: rgba(255, 255, 255, 0.14) !important;
 }
-html.vibrancy-active .settings-slider {
+html.vibrancy-active .settings-slider:not(.settings-range *) {
   background: rgba(255, 255, 255, 0.08) !important;
 }
 html.vibrancy-active .settings-slider::-webkit-slider-thumb {

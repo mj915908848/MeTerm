@@ -31,6 +31,9 @@ export interface SessionInfo {
 }
 
 export interface ManagedTerminal {
+  viewReady: boolean;
+  paintWatch?: ReturnType<typeof import('./terminal-paint').watchTerminalPaint>;
+  disposeClickFocus?: () => void;
   inlineCompletion?: InlineCompletion;
   id: string;
   title: string;
@@ -62,13 +65,10 @@ export interface ManagedTerminal {
   observer: ResizeObserver | null;
   onStatus: (status: SessionStatus) => void;
   onTitleChange: (title: string) => void;
-  /** Count of \n bytes to filter from incoming data after SIGWINCH, 0 = disabled */
-  _postResizeNewlineFilter: number;
-  _postResizeFilterTimer: ReturnType<typeof setTimeout> | null;
-  /** True once user has sent any input — disables post-resize \n filter */
-  _hasUserInput: boolean;
   /** Suppress MsgRoleChange during cross-window tab transfer grace period */
   _transferGrace: boolean;
+  replayTimer?: ReturnType<typeof setTimeout> | null;
+  graceTimer?: ReturnType<typeof setTimeout> | null;
   /** Whether this session was kicked by the host */
   kicked?: boolean;
   /** Last reported OSC background color — used to detect actual theme change */

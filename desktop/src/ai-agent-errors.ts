@@ -160,3 +160,15 @@ export function classifyError(err: Error): { category: ErrorCategory; statusCode
 export function calculateRetryDelay(config: RetryConfig, attempt: number): number {
   return Math.min(config.baseDelayMs * Math.pow(config.backoffFactor, attempt), config.maxDelayMs);
 }
+
+// Context overflow needs compression, never a blind retry.
+export function nextAgentRetry(category: ErrorCategory, attempts: number) {
+  if (category !== 'network' && category !== 'rate_limit' && category !== 'server_error') return null;
+  const config = RETRY_CONFIGS[category];
+  if (attempts >= config.maxAttempts) return null;
+  return {
+    attempt: attempts + 1,
+    maxAttempts: config.maxAttempts,
+    delayMs: calculateRetryDelay(config, attempts),
+  };
+}

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 // ─── AI Capsule: Image Lightbox ────────────────────────────
 // A tiny modal that shows a single image at large size with a
 // dim backdrop. Used by the chat UI for both:
@@ -43,10 +44,7 @@ export function openImageLightbox(src: string, alt = ''): void {
   closeBtn.type = 'button';
   closeBtn.title = t('aiImageLightboxClose');
   closeBtn.innerHTML = `
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-      <line x1="4" y1="4" x2="14" y2="14"/>
-      <line x1="14" y1="4" x2="4" y2="14"/>
-    </svg>`;
+    ${uiIcon('x', 18)}`;
 
   stage.appendChild(img);
   stage.appendChild(closeBtn);

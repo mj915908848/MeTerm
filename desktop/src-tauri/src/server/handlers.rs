@@ -109,6 +109,43 @@ pub(super) fn classify_ssh_connect_error(error: &str) -> (StatusCode, &'static s
         return (StatusCode::GATEWAY_TIMEOUT, "ssh_connect_timeout");
     }
 
+    // Identify the transport before auth. A local TCP permission error
+    // must never prompt for a new SSH password.
+    if normalized.starts_with("tcp connect ") {
+        let code = if normalized.contains("no route to host")
+            || normalized.contains("unreachable")
+            || normalized.contains("network is down")
+        {
+            "ssh_network_unreachable"
+        } else if normalized.contains("permission denied")
+            || normalized.contains("operation not permitted")
+        {
+            "ssh_network_denied"
+        } else if normalized.contains("refused") {
+            "ssh_connection_refused"
+        } else if normalized.contains("lookup")
+            || normalized.contains("resolve")
+            || normalized.contains("no such host")
+        {
+            "ssh_dns_failed"
+        } else {
+            "ssh_tcp_failed"
+        };
+        return (StatusCode::BAD_GATEWAY, code);
+    }
+    if normalized.starts_with("socks5 proxy ")
+        || normalized.starts_with("http proxy ")
+        || normalized.starts_with("http connect ")
+    {
+        return (StatusCode::BAD_GATEWAY, "ssh_proxy_failed");
+    }
+    if normalized.starts_with("ssh connect:") {
+        return (StatusCode::BAD_GATEWAY, "ssh_handshake_failed");
+    }
+    if normalized.starts_with("terminal ") {
+        return (StatusCode::BAD_GATEWAY, "ssh_channel_failed");
+    }
+
     if normalized.contains("cannot determine home directory")
         || normalized.contains("private key path ")
         || normalized.contains("read private key ")
@@ -188,7 +225,7 @@ pub(super) async fn connect_and_start_ssh_session(
 
         // Initialize SFTP in background — does not block terminal usability.
         // Same dual-strategy + fallback as the Tauri create_ssh_session path:
-        // multiplex on the existing channel for JumpServer; otherwise prefer a
+        // multiplex on the existing channel when requested; otherwise prefer a
         // dedicated session but fall back to multiplex when the server refuses
         // a second auth (e.g. private-key rate limiting, MaxAuthTries=1).
         let session_bg = session.clone();

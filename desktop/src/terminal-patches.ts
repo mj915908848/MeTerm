@@ -1,6 +1,8 @@
 import type { Terminal } from '@xterm/xterm';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 
+const canvasOpacityCleanup = new WeakMap<HTMLElement, () => void>();
+
 /**
  * Patch Canvas 2D text rendering for sharper glyphs.
  *
@@ -95,36 +97,37 @@ export function sanitizeNotificationText(text: string): string {
  * when allowTransparency toggles and _setTransparency clones the canvas).
  */
 export function patchCanvasBgOpacity(container: HTMLElement, opacity: number): void {
-  // Clean up previous observer if any
-  const prevObs = (container as any).__bgOpacityObs as MutationObserver | undefined;
-  if (prevObs) {
-    prevObs.disconnect();
-    delete (container as any).__bgOpacityObs;
-  }
+  canvasOpacityCleanup.get(container)?.();
+  canvasOpacityCleanup.delete(container);
   if (opacity >= 1) return;
 
-  const patchCtx = (canvas: HTMLCanvasElement) => {
-    const ctx = canvas.getContext('2d');
+  let restore: (() => void) | undefined;
+  const patch = () => {
+    restore?.();
+    restore = undefined;
+    const canvas = container.querySelector<HTMLCanvasElement>('.xterm-screen canvas.xterm-text-layer');
+    const ctx = canvas?.getContext('2d');
     if (!ctx) return;
-    // If already patched (same or different opacity), get original fillRect
-    const orig: typeof ctx.fillRect = (ctx as any).__origFillRect || ctx.fillRect.bind(ctx);
-    (ctx as any).__origFillRect = orig;
-    ctx.fillRect = function (x: number, y: number, w: number, h: number) {
-      const saved = this.globalAlpha;
-      this.globalAlpha = saved * opacity;
-      orig(x, y, w, h);
-      this.globalAlpha = saved;
+    const original = ctx.fillRect;
+    const fill: typeof original = (x, y, w, h) => {
+      const alpha = ctx.globalAlpha;
+      try {
+        ctx.globalAlpha = alpha * opacity;
+        original.call(ctx, x, y, w, h);
+      } finally {
+        ctx.globalAlpha = alpha;
+      }
     };
+    ctx.fillRect = fill;
+    restore = () => { if (ctx.fillRect === fill) ctx.fillRect = original; };
   };
-  const tryPatch = () => {
-    const cv = container.querySelector('.xterm-screen canvas.xterm-text-layer') as HTMLCanvasElement | null;
-    if (cv) patchCtx(cv);
-  };
-  tryPatch();
-  // Re-patch if the canvas is replaced (e.g. _setTransparency clones it)
-  const obs = new MutationObserver(tryPatch);
-  obs.observe(container, { childList: true, subtree: true });
-  (container as any).__bgOpacityObs = obs;
+  patch();
+  const observer = new MutationObserver(patch);
+  observer.observe(container, { childList: true, subtree: true });
+  canvasOpacityCleanup.set(container, () => {
+    observer.disconnect();
+    restore?.();
+  });
 }
 
 /**
@@ -146,8 +149,7 @@ export function patchOverlayScrollbar(terminal: Terminal, container: HTMLElement
   let inAlternate = terminal.buffer.active.type === 'alternate';
 
   // Gate the overlay scrollbar on xterm.js's real buffer state instead of
-  // the viewport's scrollHeight.  When rows shrink (e.g. entering split-pane
-  // layout) xterm.js pushes blank lines into scrollback, inflating
+  // the viewport's scrollHeight.  When rows shrink xterm.js pushes blank lines into scrollback, inflating
   // scrollHeight even though nothing real is scrollable.  Using
   // buffer.active.baseY === 0 as the "no scrollback" signal keeps the
   // scrollbar hidden until real content actually scrolls off-screen.

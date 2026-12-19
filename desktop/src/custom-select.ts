@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * Custom select component for Windows platform.
  * On Windows, native <select> dropdown popups are rendered by the OS and cannot
@@ -112,7 +113,7 @@ function createCustomSelect(options: SelectOption[]): SettingsSelect {
 
   const arrow = document.createElement('span');
   arrow.className = 'custom-select-arrow';
-  arrow.innerHTML = `<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5L5 6.5L7.5 3.5"/></svg>`;
+  arrow.innerHTML = uiIcon('chevronDown', 10);
   trigger.appendChild(arrow);
 
   wrap.appendChild(trigger);
