@@ -23,6 +23,14 @@ export function showResult(instance: AICapsuleInstance, result: CommandResult, s
   }
 }
 
+export function clearResult(instance: AICapsuleInstance): void {
+  const history = instance.element.querySelector<HTMLButtonElement>('.ai-bar-btn-history[data-result]');
+  if (!history) return;
+  delete history.dataset.result;
+  delete history.dataset.success;
+  history.title = t('aiHistory');
+}
+
 function unavailable(): void {
   showToast({ title: t('aiHistory'), body: t('commandUnavailable') });
 }

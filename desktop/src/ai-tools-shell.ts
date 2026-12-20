@@ -10,11 +10,11 @@ import { invoke } from '@tauri-apps/api/core';
 // vim/top TUIs) — the wait would resolve while the process was still
 // blocking the PTY.  We now detect interactive state via prompt
 // patterns and alt-screen flags instead.  See ai-tools-prompt-detect.ts.
+import { setShellType } from './terminal-shell-type';
 import { loadSettings } from './themes';
 import {
   escapeShellSingle,
   exitCodeFromHook,
-  setShellType,
   stripAnsi,
   truncateOutput,
   TOKEN_BUDGET,
@@ -295,7 +295,7 @@ const HOST_IDENTITY_EXPR =
  * Three states, and the third is what keeps this a guard rather than a feature:
  *   - `known`   → inject, guarded by the value.
  *   - `pending` → say nothing yet; the probe re-enters the injection itself.
- *   - `none`    → nothing to ask (local / JumpServer session) or the probe
+ *   - `none`    → nothing to ask (local session) or the probe
  *                 failed: inject unguarded, exactly as before. An unavailable
  *                 guard may not turn into a missing feature.
  */
@@ -317,7 +317,7 @@ const _oscToken = new Map<string, string>();
 /**
  * Ask the host we are connected to for its identity — never the shell, which may
  * be somewhere else by now. A `null` answer means "this session has no remote
- * exec channel" (local / JumpServer), which is not a failure and is remembered
+ * exec channel" (local), which is not a failure and is remembered
  * as such; a rejected call is treated the same way, so a broken probe degrades
  * to the previous unguarded behaviour instead of blocking injection entirely.
  *

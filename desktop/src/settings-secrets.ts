@@ -6,6 +6,7 @@
  * them. Rust binds each credential to its provider type and canonical base URL.
  */
 
+import { readSettingsFields, writeSettingsFields } from './settings-storage.ts';
 import { invoke } from '@tauri-apps/api/core';
 
 export const SETTINGS_STORAGE_KEY = 'meterm-settings';
@@ -120,7 +121,11 @@ function normalizePresence(value: unknown): NativeSecretPresence | null {
 function readStoredSettings(): unknown {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) as unknown : null;
+    const base: unknown = raw ? JSON.parse(raw) : {};
+    // Pending legacy secrets must stay bound to their original endpoints
+    // until the native broker has successfully imported and scrubbed them.
+    if (!isRecord(base) || scanPlaintextSecrets(base, providerMetadata(base)).hasSensitiveFields) return base;
+    return readSettingsFields(base, ['aiProviders', 'searxngUrl', 'searxngUsername']);
   } catch {
     return null;
   }
@@ -343,6 +348,11 @@ function preserveExistingPlaintext(sanitized: unknown): unknown {
   return preserved;
 }
 
+// Field records must never duplicate even a pending legacy secret.
+export function savePublicSettingsPatch(patch: object): void {
+  writeSettingsFields(sanitizedSettings(patch) as Record<string, unknown>);
+}
+
 /** Remove credential inputs and derived presence flags before Web Storage. */
 export function stripSettingsSecretsForStorage(value: unknown): unknown {
   const sanitized = sanitizedSettings(value);
@@ -527,7 +537,7 @@ function mergePendingPlaintext(
 
 /** Queue authority metadata and any user-entered replacements for Rust. */
 export function updateSettingsSecrets(settings: SecretBearingSettings): void {
-  // `saveSettings` is shared by terminal windows (for example, resize state).
+  // `updateSettings` is shared by terminal windows (for example, resize state).
   // Only the explicit Settings WebView may turn that generic save into a
   // Keychain mutation.
   if (!settingsSessionAllowsNativeWrites) return;
@@ -546,6 +556,24 @@ export function updateSettingsSecrets(settings: SecretBearingSettings): void {
       writeTail = writeTail.catch(() => {}).then(() => Promise.reject(
         new Error('legacy plaintext credentials require explicit cleanup before migration'),
       ));
+      return;
+    }
+    // A different field may have triggered this retry. Never attach an old
+    // key to a new authority, or scrub a key whose provider was removed.
+    const original = requestForMetadata(stored, providerMetadata(stored), plaintext);
+    const changedProvider = original.providers.some(old => {
+      if (!old.replacement) return false;
+      const current = settingsRequest.providers.find(provider => provider.id === old.id);
+      return !current || (current.replacement === undefined
+        && (current.providerType !== old.providerType || current.baseUrl !== old.baseUrl));
+    });
+    const changedSearch = plaintext.searxngPassword && settingsRequest.searxng.replacement === undefined
+      && (original.searxng.baseUrl !== settingsRequest.searxng.baseUrl
+        || original.searxng.username !== settingsRequest.searxng.username);
+    if (changedProvider || changedSearch) {
+      writeTail = writeTail.catch(() => {}).then(() => {
+        throw new Error('legacy credential endpoint changed before migration');
+      });
       return;
     }
     request = mergePendingPlaintext(settingsRequest, plaintext);

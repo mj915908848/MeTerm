@@ -1,36 +1,36 @@
-import { planDownloads, type DownloadSelection } from './file-download-batch';
+import { planDownloads,type DownloadSelection } from './file-download-batch';
 import { isWindowsPlatform } from './app-state';
 import { getLanguage } from './i18n';
 import { showToast } from './notify';
-import { join, sep } from '@tauri-apps/api/path';
+import { join,sep } from '@tauri-apps/api/path';
 import { open as chooseDirectory } from '@tauri-apps/plugin-dialog';
-import { Channel, invoke } from '@tauri-apps/api/core';
+import { Channel,invoke } from '@tauri-apps/api/core';
 import {
-  MsgFileUploadStart,
-  MsgFileUploadChunk,
-  MsgFileUploadResume,
-  MsgFileOperation,
-  MsgFileDownloadPause,
-  MsgFileDownloadContinue,
-  MsgFileDownloadCancel,
-  type FileOperationRequest,
+MsgFileUploadStart,
+MsgFileUploadChunk,
+MsgFileUploadResume,
+MsgFileOperation,
+MsgFileDownloadPause,
+MsgFileDownloadContinue,
+MsgFileDownloadCancel,
+type FileOperationRequest,
 } from './protocol';
-import { encodeMessage, validateFileName } from './file-utils';
-import { showUploadConflictDialog as _showUploadConflictDialog, showDirConflictDialog as _showDirConflictDialog, type UploadConflictResult, type DirConflictResult } from './file-conflict-dialog';
+import { encodeMessage,validateFileName } from './file-utils';
+import { showUploadConflictDialog as _showUploadConflictDialog,showDirConflictDialog as _showDirConflictDialog,type UploadConflictResult,type DirConflictResult } from './file-conflict-dialog';
 import {
-  adaptPipeline as _adaptPipeline,
-  sendMkdirRequest, collectLocalFiles as _collectLocalFiles,
+adaptPipeline as _adaptPipeline,
+sendMkdirRequest,collectLocalFiles as _collectLocalFiles,
 } from './file-upload';
 import {
-  type DownloadState,
-  type DownloadQueueItem,
-  createDownloadState,
-  startDownloadFromQueue as _startDownloadFromQueue,
-  handleDownloadChunk as _handleDownloadChunk,
-  cleanupDownloadState as _cleanupDownloadState,
-  resumeDownload as _resumeDownload,
+type DownloadState,
+type DownloadQueueItem,
+createDownloadState,
+startDownloadFromQueue as _startDownloadFromQueue,
+handleDownloadChunk as _handleDownloadChunk,
+cleanupDownloadState as _cleanupDownloadState,
+resumeDownload as _resumeDownload,
 } from './file-download';
-import { mkdir, readFile, stat as fsStat, open as fsOpen, SeekMode } from '@tauri-apps/plugin-fs';
+import { mkdir,readFile,stat as fsStat,open as fsOpen } from '@tauri-apps/plugin-fs';
 import type { FileHandle } from '@tauri-apps/plugin-fs';
 
 export { _handleDownloadChunk as handleDownloadChunk };

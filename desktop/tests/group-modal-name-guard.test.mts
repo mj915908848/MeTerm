@@ -125,7 +125,6 @@ function openModal(currentName: string, currentColor = ''): {
       loadSavedRemoteConnections: () => [], loadRecentRemoteConnections: () => [], removeRecentRemoteConnection: noop,
       showRemoteEditDialog: noop, showRemoteCardSessionPopup: noop, removeRemoteConnection: noop,
     },
-    './jumpserver-api': { loadJumpServerConfigs: () => [], removeJumpServerConfig: noop },
   };
 
   const exports: any = {};

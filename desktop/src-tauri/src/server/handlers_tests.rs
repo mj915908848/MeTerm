@@ -26,8 +26,39 @@ fn ssh_transport_errors_are_reduced_to_stable_public_codes() {
         (
             "SOCKS5 proxy proxy.internal:1080: connection refused",
             StatusCode::BAD_GATEWAY,
-            "ssh_connect_failed",
+            "ssh_proxy_failed",
         ),
+        (
+            "TCP connect host:22: No route to host (os error 65)",
+            StatusCode::BAD_GATEWAY,
+            "ssh_network_unreachable",
+        ),
+        (
+            "TCP connect host:22: Permission denied",
+            StatusCode::BAD_GATEWAY,
+            "ssh_network_denied",
+        ),
+        (
+            "TCP connect host:22: Connection refused",
+            StatusCode::BAD_GATEWAY,
+            "ssh_connection_refused",
+        ),
+        (
+            "TCP connect host:22: failed to lookup address",
+            StatusCode::BAD_GATEWAY,
+            "ssh_dns_failed",
+        ),
+        (
+            "SSH connect: disconnected",
+            StatusCode::BAD_GATEWAY,
+            "ssh_handshake_failed",
+        ),
+        (
+            "terminal channel open: closed",
+            StatusCode::BAD_GATEWAY,
+            "ssh_channel_failed",
+        ),
+        ("other", StatusCode::BAD_GATEWAY, "ssh_connect_failed"),
     ];
 
     for (raw, expected_status, expected_code) in cases {

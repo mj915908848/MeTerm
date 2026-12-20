@@ -27,35 +27,6 @@ export function sendResize(mt: ManagedTerminal, cols: number, rows: number): voi
 }
 
 /**
- * Check if data consists solely of newline characters (\n, \r, \r\n).
- * Only filter when the entire chunk is pure whitespace newlines — never
- * strip \n from chunks that also carry escape sequences or text content.
- */
-export function filterPostResizeNewlines(mt: ManagedTerminal, data: Uint8Array): Uint8Array | null {
-  for (let i = 0; i < data.length; i++) {
-    if (data[i] !== 0x0a && data[i] !== 0x0d) { // not \n and not \r
-      // Chunk contains real content — stop filtering, pass through as-is
-      mt._postResizeNewlineFilter = 0;
-      if (mt._postResizeFilterTimer) {
-        clearTimeout(mt._postResizeFilterTimer);
-        mt._postResizeFilterTimer = null;
-      }
-      return data;
-    }
-  }
-  // Entire chunk is only \n / \r — drop it
-  mt._postResizeNewlineFilter--;
-  if (mt._postResizeNewlineFilter <= 0) {
-    mt._postResizeNewlineFilter = 0;
-    if (mt._postResizeFilterTimer) {
-      clearTimeout(mt._postResizeFilterTimer);
-      mt._postResizeFilterTimer = null;
-    }
-  }
-  return null;
-}
-
-/**
  * Core resize implementation.
  * @param sendSignal - true: fit display AND send SIGWINCH to PTY.
  *                     false: fit display only (no PTY signal).
@@ -82,13 +53,6 @@ export function doResizeInternal(
     return;
   }
 
-  // During split-pane drag, skip resize entirely to avoid
-  // buffer reflow artifacts from rapid intermediate sizes.
-  // resizeAll() after drag end handles the final resize.
-  if (document.body.classList.contains('split-resizing')) {
-    return;
-  }
-
   // 镜像(被远端主控)会话:PTY 尺寸归主控,本地只重排缩放居中
   if (isMirrored(mt.id)) {
     relayoutMirror(mt);
@@ -112,7 +76,7 @@ export function doResizeInternal(
   // Use fitAddon to calculate and apply correct dimensions
   mt.fitAddon.fit();
 
-  // When rows shrink (e.g. entering split-pane layout, focus-triggered
+  // When rows shrink (e.g. focus-triggered
   // layout shifts) xterm.js pushes the excess lines into scrollback even
   // when they are blank.  That inflates baseY and makes the overlay
   // scrollbar appear despite there being no real content to scroll.
@@ -170,20 +134,6 @@ export function doResizeInternal(
   // dimensions actually changed.  Deferring this to after the resize settles
   // avoids shells writing a prompt-redraw for every intermediate column count.
   if (sendSignal && (cols !== mt.lastSentCols || rows !== mt.lastSentRows)) {
-    const inSplitPane = mt.lastSentCols > 0 && mt.lastSentRows > 0 && mt.container.closest('.split-container');
-    if (inSplitPane && !mt._hasUserInput) {
-      // Enable post-resize newline filter to prevent blank lines from
-      // shell's SIGWINCH response (zsh themes output \n before prompt redraw).
-      // Only for fresh terminals with no prior user input — once the user
-      // has interacted, the \n spacing between prompts is expected behavior.
-      mt._postResizeNewlineFilter = 1;
-      if (mt._postResizeFilterTimer) clearTimeout(mt._postResizeFilterTimer);
-      mt._postResizeFilterTimer = setTimeout(() => {
-        mt._postResizeNewlineFilter = 0;
-        mt._postResizeFilterTimer = null;
-      }, 600);
-    }
-
     // Bundled conpty.dll (default) does not re-emit screen content on
     // resize, so no mute/suppression is needed — just send the resize
     // and let the TUI handle SIGWINCH naturally. This matches Windows
@@ -228,7 +178,7 @@ export function doResizeInternal(
   // Chrome (dev mode) handles this correctly with no extra step needed.
   if (import.meta.env.PROD) {
     requestAnimationFrame(() => {
-      if ((resizeGeneration.get(mt.id) || 0) === generation) {
+      if (!mt.ended && resizeGeneration.get(mt.id) === generation) {
         mt.terminal.refresh(0, mt.terminal.rows - 1);
       }
     });

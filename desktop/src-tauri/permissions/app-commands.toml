@@ -46,18 +46,12 @@ commands.allow = [
   "sync_migrate_known_secrets",
   "sync_development_credential_recovery_available",
   "sync_import_production_credential_for_development",
-  "set_proxy_mode",
-  "jumpserver_migrate_credentials",
-  "jumpserver_store_credentials",
-  "jumpserver_credential_status",
-  "jumpserver_delete_credentials",
   "ipc_connect_session",
   "ipc_disconnect_session",
   "ipc_session_input",
   "ipc_session_resize",
   "ipc_session_ping",
   "ipc_session_control",
-  "forward_jumpserver_browser_event",
   "initialize_settings_secrets",
   "update_settings_secrets",
   "fetch_ai_models",
@@ -95,13 +89,4 @@ commands.allow = [
   "tldr_query",
   "tldr_status",
   "tldr_list_commands",
-]
-
-[[permission]]
-identifier = "jumpserver-browser-commands"
-description = "Allows the JumpServer browser only the two presentation commands it needs."
-commands.allow = [
-  "set_window_vibrancy",
-  "reveal_window",
-  "forward_jumpserver_browser_event",
 ]

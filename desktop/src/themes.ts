@@ -1,7 +1,9 @@
+import { readSettingsFields } from './settings-storage.ts';
 import type { AIProviderEntry } from './ai-provider';
 import { isLegacyAutoAddedRuleSet } from './ai-permission-rules';
 import {
   SETTINGS_STORAGE_KEY,
+  savePublicSettingsPatch,
   applySettingsSecrets,
   stripSettingsSecretsForStorage,
   updateSettingsSecrets,
@@ -428,8 +430,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'default',
   terminalThemeDark: 'default',
   terminalThemeLight: 'defaultLight',
-  accentColor: 'mint',
-  colorScheme: 'darker',
+  accentColor: 'blue',
+  colorScheme: 'auto',
   opacity: 92,
   fontSize: 14,
   fontFamily: 'jetbrains-mono',
@@ -519,12 +521,28 @@ export function defaultPreference<K extends keyof AppSettings>(key: K): AppSetti
   return DEFAULT_SETTINGS[key];
 }
 
+const persistedFields = [
+  ...Object.keys(DEFAULT_SETTINGS),
+  'aiPermissionMode', 'aiPermissionRules', 'shortcuts', 'commandTracking',
+  'commandNotifications', 'aiStepLimitRaised', 'aiContextLinesRaised',
+];
+
 export function loadSettings(): AppSettings {
+  const base = loadSettingsBaseline();
+  try {
+    const merged = readSettingsFields(base, persistedFields);
+    return applySettingsSecrets({ ...DEFAULT_SETTINGS, ...merged });
+  } catch {
+    return applySettingsSecrets(base);
+  }
+}
+
+function loadSettingsBaseline(): AppSettings {
   try {
     const stored = localStorage.getItem(SETTINGS_KEY);
     if (stored) {
       const parsed = JSON.parse(stored);
-      let settings = { ...DEFAULT_SETTINGS, ...parsed } as AppSettings;
+      const settings = { ...DEFAULT_SETTINGS, ...parsed } as AppSettings;
       let needsSave = false;
 
       // The old Add button saved all defaults plus an unconditional ask rule.
@@ -620,40 +638,25 @@ export function loadSettings(): AppSettings {
         }
       }
 
-      settings = applySettingsSecrets(settings);
-      if (needsSave) saveSettings(settings);
+      if (needsSave) {
+        try { saveSettings(settings); } catch { /* Retry migration on next load. */ }
+      }
       return settings;
     }
-  } catch {
-    return applySettingsSecrets({
-      ...DEFAULT_SETTINGS,
-      aiProviders: DEFAULT_SETTINGS.aiProviders.map(provider => ({ ...provider })),
-    });
-  }
-  return applySettingsSecrets({
-    ...DEFAULT_SETTINGS,
-    aiProviders: DEFAULT_SETTINGS.aiProviders.map(provider => ({ ...provider })),
-  });
+  } catch { /* Fall back to defaults while retaining valid field records. */ }
+  return { ...DEFAULT_SETTINGS };
 }
 
+// Only migrate the old baseline; never fold concurrent field writes into it.
 function saveSettings(settings: AppSettings): void {
-  updateSettingsSecrets(settings);
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(stripSettingsSecretsForStorage(settings)));
 }
 
-/**
- * Merge a patch into the latest persisted settings and save the result.
- *
- * `saveSettings` overwrites the whole object, so a caller that wants to change
- * one field must merge into a freshly loaded copy instead of a copy captured
- * earlier — otherwise anything another window wrote in the meantime is rolled
- * back. The merge itself is not atomic (localStorage is synchronous but
- * cross-window writes are not serialized); keeping every caller on this path
- * leaves a single place to add that later.
- */
+/** Writes are ordered per field. A multi-field patch is not a transaction. */
 export function updateSettings(patch: Partial<AppSettings>): AppSettings {
+  savePublicSettingsPatch(patch);
   const next = { ...loadSettings(), ...patch };
-  saveSettings(next);
+  updateSettingsSecrets(next);
   return next;
 }
 
@@ -672,9 +675,10 @@ export function resolveIsDark(colorScheme: ColorScheme): boolean {
 
 /** Native window background color to prevent white flash before HTML loads. */
 export function windowBgColor(colorScheme: string, resolvedTheme: string): [number, number, number, number] {
-  if (colorScheme === 'darker') return [0x12, 0x12, 0x14, 255];
-  if (resolvedTheme === 'light') return [0xf5, 0xf5, 0xf5, 255];
-  return [0x2d, 0x2d, 0x2d, 255];
+  if (colorScheme === 'navy') return [0x0f, 0x1c, 0x39, 255];
+  if (colorScheme === 'darker') return [0x14, 0x14, 0x16, 255];
+  if (resolvedTheme === 'light') return [0xff, 0xff, 0xff, 255];
+  return [0x1e, 0x1e, 0x20, 255];
 }
 
 export function getEffectiveTheme(settings: AppSettings): string {
@@ -718,7 +722,7 @@ export function getColorSchemeBg(colorScheme: ColorScheme): string {
   switch (resolved) {
     case 'darker': return '#000000';
     case 'navy': return '#010309';
-    case 'light': return '#f8f8f8';
+    case 'light': return '#ffffff';
     default: return '#1e1e1e';
   }
 }
@@ -738,9 +742,9 @@ export function hexToOscRgb(hex: string): string {
   return `rgb:${r16}/${g16}/${b16}`;
 }
 
-export function hexToRgba(hex: string, alpha: number): string {
+export function hexToChannels(hex: string): string {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  return `${r}, ${g}, ${b}`;
 }

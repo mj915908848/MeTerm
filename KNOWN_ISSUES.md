@@ -5,26 +5,6 @@
 
 ---
 
-## JS-001: 多 JumpServer 实例单窗口限制
-
-**模块**: `jumpserver-browser-window.ts`, `jumpserver-panel.ts`
-
-**现象**: 当连接多个 JumpServer 时，资产浏览器窗口为单实例设计（固定 label `jumpserver-browser`），后连接的 JumpServer 配置会覆盖前一个。
-
-**影响范围**:
-- `localStorage` 中的 `jumpserver-config` 会被最后一次连接覆盖
-- 独立窗口和停靠面板共用同一份配置，无法同时浏览不同 JumpServer 的资产
-- 面板 `startDockedBrowser()` 和独立窗口 `openJumpServerBrowser()` 均读取同一个 config key
-
-**当前状态**: 暂不修复。99% 场景只需连接单个 JumpServer，多实例需求极低。
-
-**未来方案**（如需支持）:
-1. 窗口 label 加入 JumpServer ID 后缀，支持多窗口并存
-2. `localStorage` key 按 JumpServer ID 隔离
-3. 面板支持多 tab 切换不同 JumpServer
-
----
-
 ## MAC-001: 主窗口位置与最大化还原在 macOS 尚未实机验收
 
 **模块**: `main.ts`, `event-listeners.ts`, `window-geometry.ts`, `window-geometry-core.ts`
@@ -46,7 +26,7 @@
 
 ---
 
-## MAC-002: SSH 分屏 / 重连与正式签名安装包在 macOS 未实机验收
+## MAC-002: SSH 标签重连与正式签名安装包在 macOS 未实机验收
 
 **模块**: `main.ts`（窗口生命周期）、`ssh-tab-title.ts`、`build-macos.sh`
 
@@ -54,7 +34,7 @@
 
 **影响范围**:
 
-- 分屏会话切换主机时，标签标题与 AI 对话主机归属的联动未实机验收
+- 分屏已移除。仍需在独立标签之间切换和重连，核对标题与 AI 对话主机归属
 - 临时签名（ad-hoc）构建通过，但分发签名安装包未构建
 - 按 `PROJECT_RULES.md` 规则 1，涉及 macOS 显示与交互的改动需项目负责人确认后再合入
 
@@ -113,7 +93,7 @@
 
 ---
 
-## SET-001: 跨窗口设置写入尚未串行化
+## SET-001: 跨窗口设置已按字段保存，多字段不保证同时提交
 
 **模块**: `themes.ts` (`saveSettings` / `updateSettings`)、`keyboard-shortcuts.ts`、`appearance.ts`，以及另外 10 个文件（见下方清单）
 
@@ -149,14 +129,8 @@ saveSettings(s);            // 整对象覆写 localStorage
 
 实际暴露窗口**通常很短**：设置窗口每次改动都会 `emit('settings-changed')`，主窗口随即 `setSettings(loadSettings())` 刷新，中间只隔一次异步 `flushSettingsSecrets()` 往返。会长的情况是异常路径 —— `flushSettingsSecrets()` 失败时不会 emit，而 localStorage 已经写入，主窗口的快照可能整个会话都不再刷新。
 
-**当前状态（本地修复）**: 上述 14 处运行时写入已全部改为按字段调用 `updateSettings`；字号快捷键读取最新字号并同步应用状态，主题应用读取最新设置。整对象保存函数已收为 `themes.ts` 私有，仅用于旧数据迁移及统一补丁保存；上面的清单和示例记录修复前的情况。
+**当前状态**  运行时写入统一使用 `updateSettings`。每个顶层设置项单独写入 `meterm-settings-field-v1:` 前缀的记录，读取时覆盖旧版 `meterm-settings` 基线。不同字段互不覆盖，同一字段以最后一次成功写入为准。新记录不保存密钥、密码和凭据状态标志。
 
-**剩余限制**: `updateSettings` 仍是同步的「读取最新 → 合并 → 写回」，跨窗口未加锁，两个窗口真正同时保存仍可能竞争；目前只减少旧快照覆盖，不保证并发原子性。设置和凭据存储格式保持不变，尚未迁移到后端单写者。
-
-**可能的方案**:
-
-1. 已完成运行时调用点收口，并添加回归测试防止重新导入或调用整对象保存函数。
-2. 彻底方案：给设置写入加内存缓存与跨窗口单写者（版本号/时间戳）保护，`updateSettings` 已是收口点
-3. 在补齐 1 或 2 之前，新增设置项时优先使用 `updateSettings`，不要再写 `saveSettings({ ...loadSettings(), ... })`
+**剩余限制**  数组或嵌套对象按一个顶层字段处理。多个字段不属于同一事务，中途写入失败时可能仅部分生效。旧版程序只读取旧基线，不会显示新记录中的偏好。以上清单记录改动前的问题。
 
 ---

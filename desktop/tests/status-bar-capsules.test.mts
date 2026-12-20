@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 /**
  * The status bar is on screen only while there is something to report:
  * connecting, reconnecting, a failure, a file transfer, a running AI turn.
@@ -156,6 +157,7 @@ function boot(): Harness {
     clearInterval,
     console,
     require: (specifier: string) => {
+      if (specifier === './icons') return symbols;
       if (specifier === './i18n') return { t: (key: string) => key, tf: (key: string, vars: Record<string, unknown>) => `${key} ${JSON.stringify(vars)}` };
       throw new Error(`unexpected import ${specifier}`);
     },

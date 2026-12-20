@@ -1,3 +1,5 @@
+import { en } from '../src/locales/en.ts';
+import { zh } from '../src/locales/zh.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -69,16 +71,9 @@ test('isThinkingBudgetTier accepts exactly the offered tiers', () => {
 });
 
 test('every tier label key is declared in i18n for both languages', () => {
-  // Type declaration + English table + Chinese table = 3 occurrences.
-  // Catches a tier added to the dropdown but never translated.
-  const i18n = readFileSync(new URL('../src/i18n.ts', import.meta.url), 'utf8');
   for (const tier of THINKING_BUDGET_TIERS) {
-    const occurrences = i18n.split(`${tier.labelKey}:`).length - 1;
-    assert.equal(
-      occurrences,
-      3,
-      `${tier.labelKey} should appear 3× in i18n.ts (type + en + zh), found ${occurrences}`,
-    );
+    assert.ok(en[tier.labelKey]);
+    assert.ok(zh[tier.labelKey]);
   }
 });
 

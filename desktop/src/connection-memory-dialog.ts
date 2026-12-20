@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 import type { SSHConnectionConfig } from './ssh';
 import { createMemoryEditor } from './ai-host-memory-editor';
 import { hostNotesKey } from './ai-host-notes';
@@ -16,7 +17,7 @@ export function openConnectionMemory(config: SSHConnectionConfig): void {
   const header = document.createElement('header');
   header.textContent = title;
   const close = document.createElement('button');
-  close.textContent = '×';
+  close.innerHTML = uiIcon('x', 13);
   close.setAttribute('aria-label', getLanguage() === 'zh' ? '关闭' : 'Close');
   close.onclick = () => dialog.close();
   header.append(close);

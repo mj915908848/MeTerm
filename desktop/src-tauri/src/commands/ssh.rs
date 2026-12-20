@@ -100,10 +100,8 @@ pub async fn create_ssh_session(
         let session = pending_session.commit();
 
         // Initialize SFTP in background. Two strategies:
-        //   • multiplex_sftp = true (JumpServer, "JMS-{token}" sessions):
+        //   • multiplex_sftp = true:
         //       sub-channel on the existing authenticated session.
-        //       Required because Koko tokens are protocol-scoped and a
-        //       second SSH auth with the same token is rejected.
         //   • multiplex_sftp = false (plain OpenSSH default):
         //       new dedicated SSH session with a wider window, so bulk
         //       SFTP does not stall the interactive terminal.
@@ -126,21 +124,7 @@ pub async fn create_ssh_session(
                 match SshTerminal::connect_sftp(&sftp_config).await {
                     Ok(sftp) => Ok(sftp),
                     Err(dedicated_err) => {
-                        eprintln!(
-                            "[ssh] dedicated SFTP failed ({}), falling back to multiplexed channel",
-                            dedicated_err
-                        );
-                        // Log config context (no secrets) so users with weird
-                        // server policies (e.g. MaxAuthTries=1) can self-diagnose.
-                        eprintln!(
-                                "[ssh] sftp diag: auth_method={:?} has_private_key={} has_password={} has_passphrase={} trusted_fp={} proxy={}",
-                                sftp_config.auth_method,
-                                !sftp_config.private_key.is_empty(),
-                                !sftp_config.password.is_empty(),
-                                !sftp_config.passphrase.is_empty(),
-                                !sftp_config.trusted_fingerprint.is_empty(),
-                                if sftp_config.proxy_type.is_empty() { "none" } else { &sftp_config.proxy_type },
-                            );
+                        eprintln!("[ssh] dedicated SFTP failed, trying multiplexed SFTP");
                         match SshTerminal::init_sftp(&ssh_handle_for_sftp).await {
                             Ok(sftp) => {
                                 eprintln!("[ssh] multiplexed SFTP fallback succeeded");
@@ -158,10 +142,8 @@ pub async fn create_ssh_session(
                 Ok(sftp_client) => {
                     *session_bg.sftp.lock().unwrap() = Some(sftp_client);
                 }
-                Err(e) => {
-                    eprintln!("[ssh] SFTP setup failed: {}", e);
-                    // File-policy errors can be forwarded over a paired-device
-                    // WebSocket. Keep paths/proxy diagnostics local-only.
+                Err(_) => {
+                    eprintln!("[ssh] SFTP setup failed");
                     *session_bg.sftp_init_error.lock().unwrap() =
                         Some("sftp_init_failed".to_string());
                 }
@@ -267,8 +249,8 @@ pub async fn check_ssh_agent() -> SshAgentStatus {
 /// `ssh other-host`, the foreground prompt belongs to another machine, but the
 /// screen looks identical — so the caller compares this answer (from the
 /// connection we dialled) with what the shell reports and refuses to install the
-/// hook when they disagree. `null` is the ordinary answer for a local or
-/// JumpServer session, and the caller then injects unguarded as it always did.
+/// hook when they disagree. `null` is the ordinary answer for a local
+/// session, and the caller then injects unguarded as it always did.
 #[tauri::command]
 pub async fn ssh_host_identity(
     state: State<'_, Arc<ServerState>>,

@@ -168,8 +168,8 @@ test('the foreign-host code can never be read as a shell-type index', () => {
 });
 
 /**
- * `None` is a first-class answer from the probe, not an error path: a local or
- * JumpServer session has no exec channel at all, and any probe failure degrades
+ * `None` is a first-class answer from the probe, not an error path: a local
+ * session has no exec channel at all, and any probe failure degrades
  * the same way. Losing the guard may not lose the feature.
  */
 test('a missing answer degrades to the previous unguarded injection', () => {

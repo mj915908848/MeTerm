@@ -1,24 +1,25 @@
-import { getLanguage, t, tf } from './i18n';
+import { icon as uiIcon } from './icons';
+import { getLanguage,t } from './i18n';
 import { scrollChatToEnd } from './ai-chat-scroll';
-import { appendToRunGroup, collapseToolGroups } from './ai-capsule-tool-ui';
-import { formatUsage, formatUsageShort } from './ai-token-usage';
-import { buildSystemNotice, type NoticeTone } from './ai-system-notice';
+import { appendToRunGroup,collapseToolGroups } from './ai-capsule-tool-ui';
+import { formatUsage,formatUsageShort } from './ai-token-usage';
+import { buildSystemNotice,type NoticeTone } from './ai-system-notice';
 import { escapeHtml } from './status-bar';
-import { pulseIcon, thinkingIcon, stopIcon } from './ai-icons';
+import { pulseIcon,thinkingIcon,stopIcon } from './ai-icons';
 import { renderMarkdown } from './ai-capsule-markdown';
-import { updateSideSendButton, getSideSendButton } from './ai-capsule-layout';
+import { updateSideSendButton,getSideSendButton } from './ai-capsule-layout';
 import type { AICapsuleInstance } from './ai-capsule-types';
 import type { AgentCallbacks } from './ai-agent';
-import { notifyAgentComplete, notifyAgentError } from './ai-notifications';
+import { notifyAgentComplete,notifyAgentError } from './ai-notifications';
 import { attachLightboxClick } from './ai-image-lightbox';
 import { removeEmptyState } from './ai-empty-state';
 import { conversationNotesKey } from './ai-host-notes';
 import { experienceCard } from './ai-experience-card';
 import { supportsHostMemory } from './app-state';
-import { hostNotesLoadedNotice, hostNotesKeyForSession } from './ai-host-notes-popover';
+import { hostNotesLoadedNotice,hostNotesKeyForSession } from './ai-host-notes-popover';
 import { TabManager } from './tabs';
 
-export const LLM_SEND_SVG = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8L7 3.5 13.5 2.5 12.5 9 8 13.5z"/><path d="M2.5 8L6.5 6.5 9.5 9.5 8 13.5"/><circle cx="9.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`;
+export const LLM_SEND_SVG = uiIcon('arrowUp', 16);
 
 export function updateButtonHighlight(instance: AICapsuleInstance): void {
   const termBtn = instance.element.querySelector('.ai-bar-btn-term') as HTMLButtonElement;
@@ -62,7 +63,6 @@ export function appendUserMessage(
   instance: AICapsuleInstance,
   text: string,
   images?: Array<{ mediaType: string; data: string; label?: string }>,
-  paneNumber?: number,
 ): void {
   if (!instance.chatPanel) return;
   const container = instance.chatPanel.querySelector('.ai-chat-messages');
@@ -72,21 +72,6 @@ export function appendUserMessage(
 
   const msg = document.createElement('div');
   msg.className = 'ai-msg ai-msg-user';
-
-  // Phase 2: pane badge on the user message. Shown only when the
-  // tab has >1 pane — a single-pane tab doesn't need the noise.
-  // The badge marks "this message was sent from Pane N, and the
-  // agent will default to that pane for the whole run".
-  const effectivePane = paneNumber ?? instance.state.activeRunTargetPaneNumber ?? undefined;
-  const tab = TabManager.tabs.find((t) => t.id === instance.tabId);
-  const hasMultiPane = !!tab && tab.paneNumbers.size >= 2;
-  if (hasMultiPane && effectivePane !== undefined && effectivePane > 0) {
-    const badge = document.createElement('span');
-    badge.className = 'ai-msg-pane-badge';
-    badge.textContent = tf('aiPaneBadge', { n: effectivePane });
-    badge.title = tf('aiPaneSentFrom', { n: effectivePane });
-    msg.appendChild(badge);
-  }
 
   const content = document.createElement('div');
   content.className = 'ai-msg-content';

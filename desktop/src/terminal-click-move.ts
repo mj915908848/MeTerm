@@ -48,7 +48,7 @@ export function setupClickToMoveCursor(mt: ManagedTerminal): void {
   let downX = 0;
   let downY = 0;
   let lastClickTime = 0;
-  let mousedownFired = false; // guards against cross-pane mouseup in split-pane layouts
+  let mousedownFired = false;
   const DEBOUNCE_MS = 150;
 
   const sel: EditableSelection = {
@@ -66,6 +66,10 @@ export function setupClickToMoveCursor(mt: ManagedTerminal): void {
   const onFocusChange = () => updateHighlightMode(sel, document.hasFocus());
   window.addEventListener('focus', onFocusChange);
   window.addEventListener('blur', onFocusChange);
+  mt.disposeClickFocus = () => {
+    window.removeEventListener('focus', onFocusChange);
+    window.removeEventListener('blur', onFocusChange);
+  };
 
   // ── Mouse handlers ──
   screenEl.addEventListener('mousedown', (e: MouseEvent) => {
@@ -79,7 +83,6 @@ export function setupClickToMoveCursor(mt: ManagedTerminal): void {
 
   screenEl.addEventListener('mouseup', (e: MouseEvent) => {
     if (e.button !== 0) return;
-    // In split-pane layouts the user may mousedown on pane A and release on pane B.
     // Pane B's mouseup fires but its mousedown never did, so downX/downY are stale.
     // Guard: only process mouseup when this pane originated the current press.
     if (!mousedownFired) return;
@@ -468,7 +471,7 @@ function resolveClickPositions(terminal: Terminal, screenEl: HTMLElement, e: Mou
 
 // ---------------------------------------------------------------------------
 // Hookless mode helpers — fallback when shell hook (OSC 7768) is unavailable
-// (Windows SSH, WSL, JumpServer, etc.)
+// (Windows SSH, WSL, etc.)
 // ---------------------------------------------------------------------------
 
 /**
@@ -550,7 +553,6 @@ function buildMetaDigitPrefix(n: number): string {
 }
 
 function sendInput(mt: ManagedTerminal, data: string): void {
-  mt._hasUserInput = true;
   mt.shellState.lastUserInputAt = Date.now();
   sendToTerminal(mt, encodeMessage(MsgInput, new TextEncoder().encode(data)));
 }

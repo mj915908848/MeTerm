@@ -23,8 +23,8 @@ import { TabManager } from './tabs';
 /** Bilingual text for strings that are not in the i18n table. */
 const L = (zh: string, en: string): string => (settings?.language === 'zh' ? zh : en);
 
-const SEARCH_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>';
-const EDIT_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="M13.5 6.5l4 4"/></svg>';
+const SEARCH_SVG = icon('search', 16);
+const EDIT_SVG = icon('pencil', 13);
 
 /** At most this many rows per section with an empty query; typing searches everything. */
 const RECENT_LIMIT = 5;
@@ -210,7 +210,8 @@ export function openQuickSwitcher(): void {
   input.autocomplete = 'off';
   const kbd = document.createElement('span');
   kbd.className = 'qs-kbd';
-  kbd.textContent = shortcutLabel(supportsConnectionWorkflow ? 'search' : 'workspaces', settings?.shortcuts, navigator.userAgent.includes('Mac'));
+  kbd.textContent = supportsConnectionWorkflow ? shortcutLabel('search', settings?.shortcuts, navigator.userAgent.includes('Mac'))
+    : navigator.userAgent.includes('Mac') ? '⌘⇧O' : 'Ctrl+Shift+O';
   head.append(searchIcon, input, kbd);
   panel.appendChild(head);
 
@@ -324,7 +325,7 @@ export function openQuickSwitcher(): void {
         el.id = `qs-row-${index}`;
         el.setAttribute('role', 'option');
         if (row.kind === 'conn') {
-          const typeIcon = row.item.type === 'jumpserver' ? 'jumpserver' : 'ssh';
+          const typeIcon = 'ssh';
           el.innerHTML = `<span class="qs-icon">${icon(typeIcon)}</span>`
             + `<span class="qs-name">${escapeHtml(row.item.name)}</span>`
             + `<span class="qs-detail">${escapeHtml(row.item.detail)}</span>`

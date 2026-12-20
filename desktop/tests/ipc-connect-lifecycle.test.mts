@@ -36,12 +36,11 @@ function harness(errors: string[] = []) {
     options: unknown;
     constructor(type: string, options: unknown) { this.type = type; this.options = options; }
   }
-  const connectIpc = new Function('IpcTransport', 'DrawerManager', 'document', 'CustomEvent', 'handleIncomingMessage', 'setTimeout', 'console', js)(
+  const connectIpc = new Function('IpcTransport', 'document', 'CustomEvent', 'handleIncomingMessage', 'setTimeout', 'console', js)(
     FakeTransport,
-    { setTransport() {}, notifyDisconnect() {} },
     document,
     CustomEvent,
-    () => {},
+    () => events.push('output'),
     (run, delay) => retries.push({ run, delay }),
     { error() {} },
   ) as (mt: Record<string, unknown>, callbacks: Record<string, unknown>, recovering?: boolean) => Promise<void>;
@@ -50,6 +49,7 @@ function harness(errors: string[] = []) {
     reconnectAttempt: 0, onStatus: (status: string) => statuses.push(status),
   };
   const callbacks = {
+    onTransportReady() {}, onDisconnect() {},
     scheduleSettleResize() {}, getSettings: () => null,
     sendEncoding() {}, onReconnectNeeded() {},
   };
@@ -126,4 +126,62 @@ test('persistent wake failures stop after five retries', async () => {
   }
   assert.equal(h.retries.length, 0);
   assert.equal(h.statuses.at(-1), 'disconnected');
+});
+
+test('a lost live transport checks the old session once before offering manual login', async () => {
+  const errors: string[] = [];
+  const h = harness(errors);
+  h.finishConnect();
+  await h.connectIpc(h.mt, h.callbacks);
+  errors.push('session not found');
+  const old = h.transports[0];
+  assert.equal(typeof old.onclose, 'function');
+  (old.onclose as () => void)();
+  (old.onclose as () => void)();
+  assert.equal(h.mt.transport, null);
+  assert.equal(h.retries.length, 1);
+  const retry = h.retries.shift()!;
+  assert.equal(retry.delay, 250);
+  retry.run();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.owners, [null, 'ipc-owner']);
+  assert.deepEqual(h.statuses, ['connecting', 'connected', 'reconnecting', 'connecting', 'disconnected']);
+  assert.equal(h.retries.length, 0);
+  assert.deepEqual(h.events, ['meterm-terminal-connected']);
+});
+
+test('accept early IPC output but ignore queued messages from a replaced channel', async () => {
+  const h = harness();
+  const first = h.connectIpc(h.mt, h.callbacks);
+  const message = h.transports[0].onmessage as () => void;
+  message();
+  h.finishConnect();
+  await first;
+  await h.connectIpc(h.mt, h.callbacks);
+  assert.equal(h.transports.length, 1);
+  h.mt.transport = null;
+  await h.connectIpc(h.mt, h.callbacks);
+  message();
+  (h.transports[0].onclose as () => void)();
+  assert.equal(h.mt.transport, h.transports[1]);
+  assert.deepEqual(h.events, ['output', 'meterm-terminal-connected', 'meterm-terminal-connected']);
+  assert.equal(h.retries.length, 0);
+});
+
+test('a status callback closing the tab suppresses subsequent connection events', async () => {
+  const h = harness();
+  h.mt.onStatus = (status: string) => { if (status === 'connected') h.mt.ended = true; };
+  h.finishConnect();
+  await h.connectIpc(h.mt, h.callbacks);
+  assert.deepEqual(h.events, []);
+});
+
+test('a cancelled retry callback cannot replace a newer scheduled retry', async () => {
+  const h = harness(['temporarily unavailable']);
+  h.finishConnect();
+  await h.connectIpc(h.mt, h.callbacks, true);
+  h.mt.reconnectTimer = 42;
+  h.retries[0].run();
+  assert.equal(h.mt.reconnectTimer, 42);
+  assert.equal(h.transports.length, 1);
 });

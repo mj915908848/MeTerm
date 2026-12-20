@@ -20,7 +20,6 @@ pub mod executor;
 pub mod file_handler;
 pub mod file_search;
 pub mod handlers;
-pub mod jumpserver;
 pub mod osc_filter;
 pub(crate) mod private_file;
 pub mod protocol;
@@ -77,9 +76,6 @@ pub struct ServerState {
     pub config: ServerConfig,
     pub session_manager: Arc<SessionManager>,
     pub authenticator: Arc<Authenticator>,
-    /// Metadata-only bindings for sessions created by the fixed JumpServer
-    /// broker. Koko connection credentials never enter this registry.
-    pub(crate) jumpserver_sessions: jumpserver::ssh_session::JumpServerSessionRegistry,
     /// SSH 连接同步的元数据注册表(密钥另存钥匙串,见 `secret_vault`)。
     pub connections: Arc<ConnectionRegistry>,
     /// When true, all outgoing HTTP requests bypass system proxy (direct connection).
@@ -108,7 +104,6 @@ impl ServerState {
     fn disconnect_owner_generation(&self, retired_generation: uuid::Uuid) {
         self.session_manager
             .disconnect_owner_generation(retired_generation);
-        jumpserver::remove_owner_generation(retired_generation);
     }
 }
 
@@ -265,35 +260,6 @@ fn build_router(state: Arc<ServerState>) -> Router {
             "/api/sessions/ssh/saved/test",
             post(ssh_saved_session::test_ssh_session_from_saved),
         )
-        .route("/api/jumpserver/auth", post(jumpserver::handler::auth))
-        .route("/api/jumpserver/mfa", post(jumpserver::handler::mfa))
-        .route(
-            "/api/jumpserver/token-auth",
-            post(jumpserver::handler::token_auth),
-        )
-        .route(
-            "/api/jumpserver/assets",
-            get(jumpserver::handler::get_assets),
-        )
-        .route("/api/jumpserver/nodes", get(jumpserver::handler::get_nodes))
-        .route(
-            "/api/jumpserver/accounts",
-            get(jumpserver::handler::get_accounts),
-        )
-        .route(
-            "/api/jumpserver/test",
-            post(jumpserver::handler::test_connection),
-        )
-        // Credential refresh reuses the session's existing SSH secret while
-        // allowing the username/password fields to change.
-        .route(
-            "/api/sessions/{id}/refresh-sftp",
-            post(jumpserver::ssh_session::refresh_jumpserver_sftp_session),
-        )
-        .route(
-            "/api/jumpserver/ssh-session",
-            post(jumpserver::ssh_session::create_jumpserver_ssh_session),
-        )
         .layer(auth_layer);
 
     let trusted_origin_guard = middleware::from_fn({
@@ -371,7 +337,6 @@ pub fn create_dummy_state() -> ServerState {
         config: ServerConfig::default(),
         session_manager: sm,
         authenticator: auth,
-        jumpserver_sessions: jumpserver::ssh_session::JumpServerSessionRegistry::new(),
         // dummy state 无 app_data_dir,空路径即可(读写静默失败)。
         connections: Arc::new(
             ConnectionRegistry::new(std::path::PathBuf::new())

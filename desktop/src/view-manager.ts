@@ -15,25 +15,24 @@ import { DrawerManager } from './drawer';
 import { SidebarManager } from './file-sidebar';
 import { AICapsuleManager } from './ai-capsule';
 import { loadSettings } from './themes';
-import { SplitPaneManager, getAllLeaves, findLeafById } from './split-pane';
-import { createSSHHomeView, updateSSHHomeView } from './ssh';
-import { createGalleryView, updateGalleryView, startGalleryRefresh, stopGalleryRefresh } from './gallery';
+import { createSSHHomeView,updateSSHHomeView } from './ssh';
+import { createGalleryView,updateGalleryView,startGalleryRefresh,stopGalleryRefresh } from './gallery';
 import { t } from './i18n';
 import { StatusBar } from './status-bar';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { invoke } from '@tauri-apps/api/core';
 import { createUtilityWindow } from './window-utils';
 import { ServerInfoPanel } from './server-info-panel';
 import {
-  showSSHConnectingPlaceholder, removeSSHConnectingPlaceholder,
-  hideReclaimButton, hideMasterApprovalOverlay,
-  syncReclaimOverlayForActiveTab, syncMasterApprovalForActiveTab,
-  } from './overlays';
+showSSHConnectingPlaceholder,removeSSHConnectingPlaceholder,
+hideReclaimButton,hideMasterApprovalOverlay,
+syncReclaimOverlayForActiveTab,syncMasterApprovalForActiveTab,
+} from './overlays';
 import {
-  isHomeView, isGalleryView, setIsHomeView, setIsGalleryView,
-  type ViewMode,
-  sshConfigMap, sessionProgressMap, jumpServerConfigMap,
+isHomeView,isGalleryView,setIsHomeView,setIsGalleryView,
+type ViewMode,
+sshConfigMap
 } from './app-state';
+import { connecting } from './ssh-failure';
 import { renderSSHFailure } from './ssh-failure-panel';
 
 // ── DOM elements (lazily cached) ──
@@ -49,14 +48,11 @@ function getTerminalPanelEl(): HTMLDivElement {
 
 // ── Late-bound callbacks (set from main.ts to avoid circular deps) ──
 
-let _renderTabs: () => void = () => {};
 let _renderToolbarActions: () => void = () => {};
 
 export function setViewManagerCallbacks(cbs: {
-  renderTabs: () => void;
   renderToolbarActions: () => void;
 }): void {
-  _renderTabs = cbs.renderTabs;
   _renderToolbarActions = cbs.renderToolbarActions;
 }
 
@@ -86,11 +82,7 @@ export async function activateTab(tabId: string): Promise<void> {
   hideGalleryView();
 
   const tab = TabManager.tabs.find((t) => t.id === tabId);
-  const leaves = tab ? getAllLeaves(tab.splitRoot) : [];
-  // A split-layout rebuild can remount panes from the same tab. Keep their
-  // renderers while releasing the outgoing tab before allocating new ones.
-  TerminalRegistry.hideAll(new Set(leaves.map((leaf) => leaf.sessionId)));
-  SplitPaneManager.destroy(terminalPanelEl);
+  TerminalRegistry.hideAll(new Set(tab ? [tab.sessionId] : []));
   DrawerManager.hideAll();
   SidebarManager.hideAll();
   AICapsuleManager.hideAll();
@@ -101,14 +93,21 @@ export async function activateTab(tabId: string): Promise<void> {
   if (!tab) return;
 
   // If session is still pending (SSH connecting), show placeholder
-  if (leaves.length === 1 && leaves[0].sessionId.startsWith('pending-')) {
+  if (tab.sessionId.startsWith('pending-')) {
     if (renderSSHFailure(tab, terminalPanelEl)) {
       _renderToolbarActions();
       return;
     }
     if (tab.status === 'connecting') {
+      const target = connecting.get(tab);
+      if (target) {
+        showSSHConnectingPlaceholder(target);
+        _renderToolbarActions();
+        return;
+      }
       const placeholder = document.createElement('div');
       placeholder.id = 'ssh-connecting-placeholder';
+      placeholder.role = 'status';
       placeholder.className = 'ssh-connecting-placeholder';
       placeholder.innerHTML =
         `<div class="ssh-connecting-spinner"></div>` +
@@ -119,32 +118,8 @@ export async function activateTab(tabId: string): Promise<void> {
     }
   }
 
-  const isSplit = leaves.length > 1;
-
-  // Ensure terminal area exists as first flex item
-  const area = getOrCreateTerminalArea();
-
-  if (isSplit) {
-    // Multi-pane: render split tree into terminal area
-    SplitPaneManager.setFocusedPaneId(tab.focusedPaneId);
-    SplitPaneManager.render(tab.splitRoot, area);
-
-    // Mount each terminal into its pane
-    for (const leaf of leaves) {
-      const paneEl = area.querySelector(`.split-pane[data-pane-id="${leaf.id}"]`) as HTMLElement;
-      if (paneEl) {
-        TerminalRegistry.mountToPane(leaf.sessionId, paneEl);
-      }
-    }
-  } else {
-    // Single pane: mount terminal directly into terminal area
-    const leaf = leaves[0];
-    TerminalRegistry.mountTo(leaf.sessionId, area);
-  }
-
-  // Mount drawer and AI bar at panel level (shared across all panes)
-  const focusedLeaf = findLeafById(tab.splitRoot, tab.focusedPaneId);
-  const focusedSessionId = focusedLeaf?.sessionId || leaves[0].sessionId;
+  const focusedSessionId = tab.sessionId;
+  TerminalRegistry.mountTo(focusedSessionId, getOrCreateTerminalArea());
 
   if (DrawerManager.has(focusedSessionId)) {
     const fmMode = loadSettings().fileManagerMode;
@@ -155,18 +130,7 @@ export async function activateTab(tabId: string): Promise<void> {
       const mainContent = terminalPanelEl.parentElement;
       if (mainContent) {
         SidebarManager.mountTo(focusedSessionId, mainContent);
-        // File-sidebar open-state is conceptually TAB-level: if ANY pane in this
-        // tab had the sidebar open, keep it open and follow the focused pane.
-        // Consolidate the flag onto the focused session so there is exactly one
-        // open carrier per tab — that keeps connection-sidebar mutual-exclusivity
-        // (closeFileManager(getActiveSessionId())) correct. Without this, splitting
-        // moves focus to a new session that never opened the sidebar, so the
-        // per-session isOpen gate re-shows nothing and the sidebar "self-closes".
-        const tabSidebarOpen = leaves.some((l) => SidebarManager.isOpen(l.sessionId));
-        if (tabSidebarOpen) {
-          for (const l of leaves) {
-            if (l.sessionId !== focusedSessionId) SidebarManager.markOpen(l.sessionId, false);
-          }
+        if (SidebarManager.isOpen(focusedSessionId)) {
           SidebarManager.show(focusedSessionId);
         }
       }
@@ -181,46 +145,16 @@ export async function activateTab(tabId: string): Promise<void> {
   AICapsuleManager.mountTo(focusedSessionId, terminalPanelEl);
   AICapsuleManager.show(focusedSessionId);
 
-  if (isSplit && focusedLeaf) {
-    TerminalRegistry.focusTerminal(focusedSessionId);
-  }
-
   TerminalRegistry.resizeAll();
-  if (isSplit) {
-    // Re-fit once the browser has applied the new flex layout, so panes whose
-    // size just changed (split / close / extract / drag-rearrange / swap) get
-    // accurate rows/cols instead of measuring a pre-layout (stale) size.
-    requestAnimationFrame(() => TerminalRegistry.resizeAll());
-  }
   syncReclaimOverlayForActiveTab();
   syncMasterApprovalForActiveTab();
-  syncPaneStatusBar();
   // Keep the left-docked server info panel pointed at the tab being activated.
   ServerInfoPanel.syncToActiveSession();
   _renderToolbarActions();
 }
 
-/**
- * Sync the status bar's pane-number capsule with the currently-
- * active tab's focused pane. Called on tab activation and on pane
- * focus change within a tab. Hidden automatically for single-pane
- * tabs by StatusBar.setPane.
- */
-export function syncPaneStatusBar(): void {
-  const tab = TabManager.tabs.find((t) => t.id === TabManager.activeTabId);
-  if (!tab) {
-    StatusBar.setPane(null, 0);
-    return;
-  }
-  const total = tab.paneNumbers.size;
-  const paneNumber = tab.paneNumbers.get(tab.focusedPaneId) ?? null;
-  StatusBar.setPane(paneNumber, total);
-}
-
 /** Label the status bar's connection capsule shows for a session. */
 export function connectionLabelFor(sessionId: string | null): string {
-  const js = sessionId ? jumpServerConfigMap.get(sessionId) : undefined;
-  if (js) return `${js.account.username}@${js.asset.address}`;
   const ssh = sessionId ? sshConfigMap.get(sessionId) : undefined;
   if (ssh) return `${ssh.username}@${ssh.host}`;
   return t('statusLocal');
@@ -259,7 +193,6 @@ export function statusLabel(status: string): string {
 export function showHomeView(): void {
   const terminalPanelEl = getTerminalPanelEl();
   setViewMode('home');
-  SplitPaneManager.destroy(terminalPanelEl);
   TerminalRegistry.hideAll();
   DrawerManager.hideAll();
   SidebarManager.hideAll();
@@ -293,7 +226,6 @@ export function hideHomeView(): void {
 export function showGalleryView(): void {
   const terminalPanelEl = getTerminalPanelEl();
   setViewMode('gallery');
-  SplitPaneManager.destroy(terminalPanelEl);
   TerminalRegistry.hideAll();
   DrawerManager.hideAll();
   SidebarManager.hideAll();
@@ -372,42 +304,3 @@ export async function openSettings(tab?: string, query?: string): Promise<void> 
     console.error('Failed to create settings window:', e);
   }
 }
-
-/** Open the editor window — identical pattern to openSettings() */
-export async function openEditorWindow(): Promise<void> {
-  const existing = await WebviewWindow.getByLabel('editor');
-  if (existing) {
-    void existing.show();
-    void existing.setFocus();
-    return;
-  }
-
-  // Restore persisted size or use defaults
-  const DEFAULT_W = 960, DEFAULT_H = 680;
-  let w = DEFAULT_W, h = DEFAULT_H;
-  try {
-    const saved = localStorage.getItem('meterm-editor-window-size');
-    if (saved) {
-      const s = JSON.parse(saved) as { width: number; height: number };
-      if (s.width >= 400 && s.height >= 300) { w = s.width; h = s.height; }
-    }
-  } catch { /* ignore */ }
-
-  try {
-    await createUtilityWindow({
-      label: 'editor',
-      url: '?window=editor',
-      title: 'MeTerm Editor',
-      width: w,
-      height: h,
-      resizable: true,
-    });
-    setTimeout(async () => {
-      const w = await WebviewWindow.getByLabel('editor');
-      if (w) void w.show().then(() => w.setFocus());
-    }, 150);
-  } catch (e) {
-    console.error('Failed to create editor window:', e);
-  }
-}
-

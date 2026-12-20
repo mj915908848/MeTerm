@@ -549,7 +549,7 @@ export async function pullConnections(): Promise<void> {
       // ③ 活跃且陌生(别的设备新建)。
       // 名称冲突:本地已有同名连接(必属另一个 id)——不覆盖,仅告警跳过。
       if (local.some((c) => c.name === s.name)) {
-        console.warn(`[connection-sync] pull: name collision for "${s.name}", skipping foreign id ${s.id}`);
+        console.warn('[connection-sync] name collision, skipping foreign record');
         continue;
       }
       const cfg = toSSHConnectionConfig(s);
@@ -571,6 +571,6 @@ export async function pullConnections(): Promise<void> {
       document.dispatchEvent(new CustomEvent('ssh-connections-changed'));
     }
   } catch (e) {
-    console.warn('[connection-sync] pullConnections failed:', e);
+    console.warn('[connection-sync] pullConnections failed');
   }
 }

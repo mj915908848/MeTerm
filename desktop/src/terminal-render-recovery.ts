@@ -1,3 +1,4 @@
+import { resumeVisibleRenderer } from './terminal-paint';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { isMacPlatform } from './app-state';
 import type { ManagedTerminal } from './terminal-types';
@@ -13,9 +14,7 @@ import type { ManagedTerminal } from './terminal-types';
 export function recoverTerminalRenderer(mt: ManagedTerminal): void {
   if (mt.ended) return;
 
-  const core = (mt.terminal as any)._core;
-  core?._renderService?.onIntersectionChange?.(true);
-  core?.viewport?.onIntersectionChange?.(true);
+  resumeVisibleRenderer(mt);
 
   try {
     // xterm.js documents this as the recovery path for texture corruption

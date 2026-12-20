@@ -16,13 +16,12 @@ import './styles/quick-switcher.css';
 import './styles/home-connection-manager.css';
 import './styles/file-sidebar.css';
 import './styles/ai-bar.css';
-import './styles/split-pane.css';
+import './styles/terminal-controls.css';
 import './styles/ai-chat.css';
 import './styles/ai-settings.css';
 import './styles/ai-todo-board.css';
 import './styles/ai-attachments.css';
 import './styles/session-control.css';
-import './styles/jumpserver.css';
 import './styles/osc-progress.css';
 import './styles/toast.css';
 import './styles/misc.css';
@@ -38,21 +37,18 @@ import {
   hydrateSettingsSecretPresenceFromStorage,
   initializeSettingsSecrets,
 } from './settings-secrets';
-import { applyWindowOpacity, applyAiBarOpacity, applyColorScheme, applyBackgroundImage, applyVibrancy } from './appearance';
-import { applyUiFont } from './fonts';
+import { applyWindowTheme, applyWindowOpacity, applyAiBarOpacity, applyColorScheme, applyBackgroundImage, applyVibrancy } from './appearance';
 import { setHomeViewSettings } from './home';
 import { setGalleryViewSettings, setGalleryProgressGetter } from './gallery';
 import { initSettingsWindow } from './settings-window';
 import { initAboutWindow } from './about-window';
 import { scheduleStartupUpdateCheck } from './updater';
-import { initJumpServerBrowserWindow } from './jumpserver-browser-window';
 import { initEditorWindowShell } from './file-editor-init';
 import { setupQuickSwitcherSync } from './quick-switcher';
 import { initMacFullscreen } from './fullscreen-mac';
 import { initLanguage, setLanguage } from './i18n';
 import { setSSHConnectHandler } from './ssh';
 import { detectSshMigrationPendingAtStartup, pullConnections } from './connection-sync';
-import { detectJumpServerCredentialMigrationPendingAtStartup } from './jumpserver-api';
 import { setupTabTransferListener, type TabTransferSessionInfo } from './tab-drag';
 import { escapeHtml } from './status-bar';
 import { StatusBar } from './status-bar';
@@ -94,12 +90,10 @@ import {
   sshConfigMap, sessionProgressMap,
 } from './app-state';
 import { installConnectionNavigation } from './connection-navigation';
-import { setupOverviewSync } from './home-overview';
-import { updateDashboardHomeView } from './home-dashboard';
 import { setupDomEventListeners, setupTauriEventListeners, setupPostReadyEventListeners } from './event-listeners';
 import { initTldr, getTldrCommands } from './tldr-help';
 import { globalCompletionIndex } from './cmd-completion-data';
-import { HISTORY_STORAGE_KEY } from './ai-capsule-types';
+import { HISTORY_STORAGE_KEY } from './command-history';
 
 // Prevent unhandled promise rejections from crashing the Tauri webview.
 // On macOS, unhandled rejections in WKWebView can silently kill the window.
@@ -111,8 +105,15 @@ window.addEventListener('unhandledrejection', (event) => {
 const terminalPanelEl = document.getElementById('terminal-panel') as HTMLDivElement;
 
 async function init(): Promise<void> {
+  initMacFullscreen();
   // Route to utility windows if URL parameter is set
   const params = new URLSearchParams(window.location.search);
+  if (['settings', 'about', 'editor'].includes(params.get('window') ?? '')) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      const latest = loadSettings();
+      if (latest.colorScheme === 'auto') applyWindowTheme(latest);
+    });
+  }
   if (params.get('window') === 'settings') {
     await initializeSettingsSecrets('settings');
     initSettingsWindow();
@@ -120,10 +121,6 @@ async function init(): Promise<void> {
   }
   if (params.get('window') === 'about') {
     initAboutWindow();
-    return;
-  }
-  if (params.get('window') === 'jumpserver-browser') {
-    initJumpServerBrowserWindow();
     return;
   }
   if (params.get('window') === 'editor') {
@@ -156,7 +153,7 @@ async function init(): Promise<void> {
   setCloseAllSessionsHandler(closeAllSessions);
   TabManager.setSessionRelease(releaseSession);
   setOverlayCallbacks({ activateTab, renderTabs, showHomeView, terminalPanelEl });
-  setViewManagerCallbacks({ renderTabs, renderToolbarActions });
+  setViewManagerCallbacks({ renderToolbarActions });
   setSessionActionsCallbacks({ renderTabs, renderToolbarActions });
   setTabRendererCallbacks({ showTabContextMenu });
   setToolbarCallbacks({ showShellContextMenu });
@@ -175,14 +172,7 @@ async function init(): Promise<void> {
     } catch (error) {
       // Startup only records a redacted pending/manual state. Credential reads
       // and writes require the explicit migration UI or normal user edits.
-      console.warn('[security] SSH credential migration requires explicit action:', error);
-    }
-    try {
-      await detectJumpServerCredentialMigrationPendingAtStartup();
-    } catch (error) {
-      // The durable manual marker prevents startup retries. Explicit use of the
-      // JumpServer UI retains the existing on-demand migration path.
-      console.warn('[security] JumpServer credential migration incomplete:', error);
+      console.warn('[security] SSH credential migration requires explicit action');
     }
   }
 
@@ -194,18 +184,6 @@ async function init(): Promise<void> {
   void pullConnections();
   setInterval(() => { void pullConnections(); }, 10000);
 
-  // Setup JumpServer: restore state from localStorage (only for secondary windows, not on app restart)
-  import('./jumpserver-handler').then(({ setupJumpServerEventListener, restoreActiveJumpServersFromStorage, clearActiveJumpServersStorage }) => {
-    if (currentWindowLabel === 'main') {
-      // First window on app launch — clear stale JumpServer state from previous session
-      clearActiveJumpServersStorage();
-    } else {
-      // Secondary window — restore state from localStorage (main process still alive)
-      restoreActiveJumpServersFromStorage();
-    }
-    setupJumpServerEventListener();
-  });
-  void TerminalRegistry.setSettings(settings);
   setHomeViewSettings(settings);
   setGalleryViewSettings(settings);
   setGalleryProgressGetter((id) => sessionProgressMap.get(id));
@@ -214,7 +192,6 @@ async function init(): Promise<void> {
   applyColorScheme(settings);
   applyBackgroundImage(settings, terminalPanelEl);
   void applyVibrancy(settings.enableVibrancy);
-  applyUiFont(settings.uiFontFamily);
   // Restore the remembered window frame (size + position + maximized state).
   // Utility windows are filtered out inside the helper; on Windows only the
   // primary window is resized this early (see window-geometry.ts).
@@ -222,7 +199,6 @@ async function init(): Promise<void> {
 
   setSSHConnectHandler(handleSSHConnect);
   installConnectionNavigation();
-  setupOverviewSync(updateDashboardHomeView);
 
   // Register all DOM and Tauri event listeners
   setupDomEventListeners();
@@ -234,7 +210,6 @@ async function init(): Promise<void> {
   setupSelectionActions();
   initTerminalMouseBehavior();
   setupToolbarDrag();
-  initMacFullscreen();
 
   // Mark initialized early — right after close handler is registered, BEFORE
   // heavy async work (StatusBar, ensureMeTermReady, tldr).  This prevents

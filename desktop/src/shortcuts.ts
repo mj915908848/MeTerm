@@ -1,7 +1,6 @@
 // Store the part after the platform modifier, e.g. "Shift+P".
 export const actions = {
   search: ['全局搜索', 'Global search'],
-  workspaces: ['工作区', 'Workspaces'],
   find: ['搜索当前终端', 'Find in terminal'],
   snippets: ['快捷命令', 'Command snippets'],
   duplicate: ['在新标签中重新连接', 'Duplicate session in new tab'],
@@ -15,7 +14,7 @@ export const actionIds = Object.keys(actions) as Action[];
 
 export function defaults(mac: boolean): Bindings {
   return {
-    search: 'Shift+P', workspaces: 'Shift+O', find: mac ? 'F' : 'Shift+F',
+    search: 'Shift+P', find: mac ? 'F' : 'Shift+F',
     snippets: 'Shift+S', help: 'Shift+H',
     duplicate: mac ? 'D' : 'Shift+D', clear: 'K', close: 'W',
   };

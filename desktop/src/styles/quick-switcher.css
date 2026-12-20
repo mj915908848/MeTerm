@@ -92,7 +92,6 @@
 .qs-icon { display: inline-flex; flex-shrink: 0; color: var(--text-muted); }
 .qs-icon svg { width: 14px; height: 14px; }
 .qs-row-ssh .qs-icon { color: #3b82f6; }
-.qs-row-jumpserver .qs-icon { color: #f59e0b; }
 .qs-name {
   flex: 0 1 180px;
   min-width: 0;

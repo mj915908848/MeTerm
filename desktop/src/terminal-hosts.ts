@@ -21,7 +21,7 @@ export function renderHostNavigator(toolbar: HTMLElement, active: boolean): void
   toggle.type = 'button';
   toggle.className = 'toolbar-action-btn';
   toggle.title = t('connectionsWindowTitle');
-  toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="3" width="17" height="14" rx="2"/><path d="M8 3v14"/></svg>';
+  toggle.innerHTML = icon('panelLeft', 16);
   toolbar.append(toggle);
   const refresh = () => {
     toggle.classList.toggle('active', expanded);

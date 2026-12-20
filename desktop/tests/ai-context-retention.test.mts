@@ -101,7 +101,8 @@ test('command blocks skip buffer serialization only for Agent prompts, changed o
     './terminal-command-block': { lastCommandBlock: () => command },
     './drawer': { DrawerManager: { getServerInfo: () => ({ username: 'user', host: 'example', port: 22 }) } },
     './ai-host-facts': { remoteOsFor: () => undefined },
-    './ai-tools-core': { knownShellType: () => undefined, stripAnsi: (s: string) => s },
+    './terminal-shell-type': { knownShellType: () => null },
+    './ai-tools-core': { stripAnsi: (s: string) => s },
   });
   const reads = new Map([['a', output]]);
   const pane = () => mod.gatherContext('a', 20, { reads }).panes[0];

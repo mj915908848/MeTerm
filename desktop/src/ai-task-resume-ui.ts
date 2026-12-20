@@ -49,11 +49,11 @@ export function showResume(instance: AICapsuleInstance, send: (text: string) => 
       const label = conversationHostLabel(target.host);
       const diagnosing = run.turn.content.startsWith(DIAGNOSIS);
       const prompt = diagnosing
-        ? (zh ? `在 ${label} 的窗格 ${target.paneNumber} 继续诊断？本轮仍只分析，不执行操作。`
-          : `Resume diagnosis on ${label}, pane ${target.paneNumber}? This turn remains analysis only.`)
+        ? (zh ? `在 ${label} 继续诊断？本轮仍只分析，不执行操作。`
+          : `Resume diagnosis on ${label}? This turn remains analysis only.`)
         : zh
-        ? `在 ${label} 的窗格 ${target.paneNumber} 继续？请确认账号和工作目录。命令和写入操作将再次请求授权。`
-        : `Resume on ${label}, pane ${target.paneNumber}? Check the account and working directory. Commands and writes will require approval.`;
+        ? `在 ${label} 继续？请确认账号和工作目录。命令和写入操作将再次请求授权。`
+        : `Resume on ${label}? Check the account and working directory. Commands and writes will require approval.`;
       if (!await confirm(prompt, { kind: 'warning' })) return;
       const live = focusedRunTarget(instance);
       if (!current() || !live || live.sessionId !== target.sessionId || live.paneNumber !== target.paneNumber

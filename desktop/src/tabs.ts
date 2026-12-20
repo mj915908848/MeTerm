@@ -1,21 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
-import { TerminalRegistry, type SessionStatus } from './terminal';
+import { TerminalRegistry,type SessionStatus } from './terminal';
 import { t } from './i18n';
 import { DrawerManager } from './drawer';
-import {
-  type SplitNode,
-  type SplitDirection,
-  type LeafNode,
-  generatePaneId,
-  countLeaves,
-  removeLeaf,
-  getAllLeaves,
-  getFirstLeaf,
-  findLeafById,
-  updateRatio,
-  movePaneAdjacent,
-  swapLeafSessions,
-} from './split-pane';
 
 type SessionCreateResponse = {
   id: string;
@@ -25,25 +11,9 @@ type SessionCreateResponse = {
 
 export interface Tab {
   id: string;                // unique tab ID (no longer equals sessionId)
-  splitRoot: SplitNode;      // split tree root
-  focusedPaneId: string;     // focused pane ID
-  title: string;             // derived from focused pane's session
-  status: SessionStatus;     // derived from focused pane's session
-  /**
-   * Monotonic counter used to allocate per-tab pane numbers.
-   * The FIRST pane of a new tab is always #1; each subsequent split
-   * consumes the next integer. Closed panes do NOT recycle their
-   * number — if pane #2 closes, a later split mints #5, not #2.
-   * The counter resets only when the whole tab closes.
-   */
-  paneCounterNext: number;
-  /**
-   * Map from paneId → human-facing pane number. Updated on split and
-   * on close. The UI and the agent read pane numbers from this map
-   * (not from the paneId string), so numbers survive pane creation
-   * order changes in the binary tree.
-   */
-  paneNumbers: Map<string, number>;
+  sessionId: string;
+  title: string;
+  status: SessionStatus;
 }
 
 let tabIdCounter = 0;
@@ -73,36 +43,29 @@ class TabManagerClass {
     this.listeners.forEach((listener) => listener());
   }
 
+  private focusedOwner(tabId: string, sessionId: string): Tab | undefined {
+    return this.tabs.find(tab => tab.id === tabId && tab.sessionId === sessionId);
+  }
+
   updateStatus(tabId: string, sessionId: string, status: SessionStatus): void {
-    const tab = this.tabs.find((t) => t.id === tabId);
+    const tab = this.focusedOwner(tabId, sessionId);
     if (!tab) return;
-    // Only update tab-level status if this is the focused session
-    const focusedLeaf = findLeafById(tab.splitRoot, tab.focusedPaneId);
-    if (focusedLeaf && focusedLeaf.sessionId === sessionId) {
-      tab.status = status;
-      this.notify();
-    }
+    tab.status = status;
+    this.notify();
   }
 
   updateTitle(tabId: string, sessionId: string, title: string): void {
-    const tab = this.tabs.find((t) => t.id === tabId);
+    const tab = this.focusedOwner(tabId, sessionId);
     if (!tab) return;
-    const focusedLeaf = findLeafById(tab.splitRoot, tab.focusedPaneId);
-    if (focusedLeaf && focusedLeaf.sessionId === sessionId) {
-      tab.title = title || tab.title;
-      this.notify();
-    }
+    tab.title = title || tab.title;
+    this.notify();
   }
 
-  addPendingTab(kind: 'ssh' | 'js', title: string): Tab {
-    const pane = generatePaneId();
-    const id = `tab-${kind}-${pane}`;
+  addPendingTab(title: string): Tab {
+    const id = generateTabId();
     const tab: Tab = {
       id, title, status: 'connecting',
-      splitRoot: { type: 'leaf', id: pane, sessionId: `pending-${id}` },
-      focusedPaneId: pane,
-      paneCounterNext: 2,
-      paneNumbers: new Map([[pane, 1]]),
+      sessionId: `pending-${id}`,
     };
     this.tabs.push(tab);
     this.activeTabId = id;
@@ -119,7 +82,6 @@ class TabManagerClass {
       throw new Error(`Failed to parse session response: ${raw}`);
     }
     const sessionId = parsed.id;
-    const paneId = generatePaneId();
     const tabId = generateTabId();
 
     // Use shell name as initial tab title when a specific shell is provided
@@ -128,12 +90,9 @@ class TabManagerClass {
 
     const tab: Tab = {
       id: tabId,
-      splitRoot: { type: 'leaf', id: paneId, sessionId },
-      focusedPaneId: paneId,
+      sessionId,
       title: initialTitle,
       status: 'connecting',
-      paneCounterNext: 2,
-      paneNumbers: new Map([[paneId, 1]]),
     };
 
     this.tabs.push(tab);
@@ -158,16 +117,12 @@ class TabManagerClass {
   /// 不 POST create_session)。attach 后本端成为 loopback 客户端,其他窗口的
   /// 发现 poller 据 has_local_client 跳过,不会重复开标签。
   addTabForSession(sessionId: string, port: number, token: string, title?: string, executorType?: string, sshInfo?: { host: string; username: string; port: number }): void {
-    const paneId = generatePaneId();
     const tabId = generateTabId();
     const tab: Tab = {
       id: tabId,
-      splitRoot: { type: 'leaf', id: paneId, sessionId },
-      focusedPaneId: paneId,
+      sessionId,
       title: title || `${t('responseSession')} ${this.tabs.length + 1}`,
       status: 'connecting',
-      paneCounterNext: 2,
-      paneNumbers: new Map([[paneId, 1]]),
     };
     this.tabs.push(tab);
     // 手机端建的会话与桌面自建会话一样需要一个 Drawer 实例,否则工具栏"文件管理"按钮
@@ -194,20 +149,6 @@ class TabManagerClass {
 
   activate(tabId: string): void {
     this.activeTabId = tabId;
-    this.notify();
-  }
-
-  // Register before attaching so synchronous terminal callbacks can resolve
-  // their owner. Keep focus on the original window until restoration finishes.
-  mountWorkspaceTab(tab: Tab, attach: (leaf: LeafNode) => void): void {
-    this.tabs.push(tab);
-    try {
-      for (const leaf of getAllLeaves(tab.splitRoot)) attach(leaf);
-    } catch (error) {
-      this.tabs = this.tabs.filter(candidate => candidate !== tab);
-      this.notify();
-      throw error;
-    }
     this.notify();
   }
 
@@ -245,11 +186,7 @@ class TabManagerClass {
     const tab = this.tabs.find((t) => t.id === tabId);
     if (!tab) return;
 
-    // Destroy all sessions in the split tree
-    const leaves = getAllLeaves(tab.splitRoot);
-    for (const leaf of leaves) {
-      this.releaseSession(leaf.sessionId);
-    }
+    this.releaseSession(tab.sessionId);
 
     this.tabs = this.tabs.filter((t) => t.id !== tabId);
 
@@ -267,8 +204,7 @@ class TabManagerClass {
     if (!this.activeTabId) return null;
     const tab = this.tabs.find((t) => t.id === this.activeTabId);
     if (!tab) return null;
-    const leaf = findLeafById(tab.splitRoot, tab.focusedPaneId);
-    return leaf?.sessionId || null;
+    return tab.sessionId;
   }
 
   /**
@@ -279,180 +215,14 @@ class TabManagerClass {
     return this.tabs.find((t) => t.id === this.activeTabId) || null;
   }
 
-  /**
-   * Close a single pane. If it's the last pane, closes the tab.
-   */
-  async closePane(tabId: string, paneId: string): Promise<void> {
-    const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab) return;
-
-    const leaf = findLeafById(tab.splitRoot, paneId);
-    if (!leaf) return;
-
-    // Remember the number before we delete it — the agent needs to
-    // be told "Pane N was closed" exactly once on the next iteration.
-    const closedNumber = tab.paneNumbers.get(paneId);
-
-    // Destroy the session
-    this.releaseSession(leaf.sessionId);
-
-    // Remove from tree
-    const newRoot = removeLeaf(tab.splitRoot, paneId);
-    if (!newRoot) {
-      // Last pane — close the tab
-      tab.paneNumbers.delete(paneId);
-      this.tabs = this.tabs.filter((t) => t.id !== tabId);
-      if (this.activeTabId === tabId) {
-        this.activeTabId = this.tabs.length > 0 ? this.tabs[this.tabs.length - 1].id : null;
-      }
-      this.notify();
-      return;
-    }
-
-    tab.splitRoot = newRoot;
-    tab.paneNumbers.delete(paneId);
-
-    // Notify any tab-scoped agent listeners so they can surface a
-    // one-shot "Pane N closed" system notice on the next iteration.
-    if (closedNumber !== undefined) {
-      document.dispatchEvent(new CustomEvent('meterm-pane-closed', {
-        detail: { tabId, paneNumber: closedNumber },
-      }));
-    }
-
-    // Update focused pane if the closed one was focused
-    if (tab.focusedPaneId === paneId) {
-      const firstLeaf = getFirstLeaf(newRoot);
-      tab.focusedPaneId = firstLeaf.id;
-      // Update title/status from new focused pane
-      const mt = TerminalRegistry.get(firstLeaf.sessionId);
-      if (mt) {
-        tab.title = mt.shellTitle || mt.title;
-        tab.status = mt.ended ? 'ended' : (mt.ws || mt.transport?.connected) ? 'connected' : 'disconnected';
-      }
-    }
-
-    this.notify();
-  }
-
-  /**
-   * Extract a pane out of its tab into a brand-new standalone tab, keeping the
-   * session alive. No-op when the tab has only one pane. Returns the new tab id.
-   */
-  extractPaneToNewTab(tabId: string, paneId: string): string | null {
-    const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab) return null;
-    const leaf = findLeafById(tab.splitRoot, paneId);
-    if (!leaf) return null;
-    if (countLeaves(tab.splitRoot) <= 1) return null; // already standalone
-
-    const sessionId = leaf.sessionId;
-
-    // Detach from the source tab (do NOT destroy the session).
-    const newRoot = removeLeaf(tab.splitRoot, paneId);
-    if (!newRoot) return null;
-    tab.splitRoot = newRoot;
-    tab.paneNumbers.delete(paneId);
-    if (tab.focusedPaneId === paneId) {
-      const fl = getFirstLeaf(newRoot);
-      tab.focusedPaneId = fl.id;
-      const mt = TerminalRegistry.get(fl.sessionId);
-      if (mt) {
-        tab.title = mt.shellTitle || mt.title;
-        tab.status = mt.ended ? 'ended' : (mt.ws || mt.transport?.connected) ? 'connected' : 'disconnected';
-      }
-    }
-
-    // Build the standalone tab carrying the extracted session.
-    const newPaneId = generatePaneId();
-    const newTabId = generateTabId();
-    const mt = TerminalRegistry.get(sessionId);
-    const newTab: Tab = {
-      id: newTabId,
-      splitRoot: { type: 'leaf', id: newPaneId, sessionId },
-      focusedPaneId: newPaneId,
-      title: mt?.shellTitle || mt?.title || 'Terminal',
-      status: mt?.ended ? 'ended' : (mt?.ws || mt?.transport?.connected) ? 'connected' : 'disconnected',
-      paneCounterNext: 2,
-      paneNumbers: new Map([[newPaneId, 1]]),
-    };
-
-    const srcIdx = this.tabs.findIndex((t) => t.id === tabId);
-    this.tabs.splice(srcIdx >= 0 ? srcIdx + 1 : this.tabs.length, 0, newTab);
-    this.activeTabId = newTabId;
-    this.notify();
-    return newTabId;
-  }
-
-  /** Move a pane next to a target (drag-to-rearrange / insert-reorder). */
-  movePane(tabId: string, sourcePaneId: string, targetPaneId: string, direction: SplitDirection, before: boolean): void {
-    const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab || sourcePaneId === targetPaneId) return;
-    tab.splitRoot = movePaneAdjacent(tab.splitRoot, sourcePaneId, targetPaneId, direction, before);
-    this.notify();
-  }
-
-  /** Swap two panes' sessions (drop on a pane's CENTER → replace). */
-  swapPanes(tabId: string, paneA: string, paneB: string): void {
-    const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab || paneA === paneB) return;
-    tab.splitRoot = swapLeafSessions(tab.splitRoot, paneA, paneB);
-    this.notify();
-  }
-
-  /**
-   * Update the split ratio for a branch node.
-   */
-  updateSplitRatio(tabId: string, branchId: string, ratio: number): void {
-    const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab) return;
-    tab.splitRoot = updateRatio(tab.splitRoot, branchId, ratio);
-    // No need to notify — DOM is already updated during drag
-  }
-
-  /**
-   * Find tab by session ID (searches all leaves).
-   */
   findTabBySessionId(sessionId: string): Tab | null {
-    for (const tab of this.tabs) {
-      const leaves = getAllLeaves(tab.splitRoot);
-      if (leaves.some((l) => l.sessionId === sessionId)) {
-        return tab;
-      }
-    }
-    return null;
+    return this.tabs.find(tab => tab.sessionId === sessionId) ?? null;
   }
 
-  /**
-   * Return the (tab, paneId, paneNumber) triple for a sessionId, or
-   * null when the session is not in any tab's split tree.
-   */
-  locateSession(sessionId: string): { tab: Tab; paneId: string; paneNumber: number } | null {
-    for (const tab of this.tabs) {
-      const leaves = getAllLeaves(tab.splitRoot);
-      const leaf = leaves.find((l) => l.sessionId === sessionId);
-      if (leaf) {
-        const n = tab.paneNumbers.get(leaf.id) ?? 0;
-        return { tab, paneId: leaf.id, paneNumber: n };
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Resolve a pane number to its sessionId within a given tab.
-   * Returns null when the number doesn't exist in that tab.
-   */
-  resolvePaneNumber(tabId: string, paneNumber: number): { paneId: string; sessionId: string } | null {
-    const tab = this.tabs.find((t) => t.id === tabId);
-    if (!tab) return null;
-    for (const [paneId, num] of tab.paneNumbers.entries()) {
-      if (num === paneNumber) {
-        const leaf = findLeafById(tab.splitRoot, paneId);
-        if (leaf) return { paneId, sessionId: leaf.sessionId };
-      }
-    }
-    return null;
+  // Existing AI run records use target number 1 for the sole session.
+  locateSession(sessionId: string) {
+    const tab = this.findTabBySessionId(sessionId);
+    return tab ? { tab, paneNumber: 1 } : null;
   }
 }
 

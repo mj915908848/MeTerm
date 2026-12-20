@@ -2,7 +2,7 @@
 // The agent loop lives in ai-agent.ts and should not import the
 // capsule/UI layer directly. This module is a tiny registration
 // seam through which the UI layer can expose tab-scoped data
-// (locked target pane, one-shot closure notices) to the agent
+// (the session bound at send time) to the agent
 // loop without a circular dependency.
 //
 // AICapsuleManager registers a provider function with
@@ -19,19 +19,12 @@ export interface SessionMeta {
   historyScope?: () => import('./ai-tools-history').HistoryScope | undefined;
   /** pane_number to default all tool calls to. null = "use focus". */
   targetPaneNumber: number | null;
-  /**
-   * Consume + return any pending "Pane N closed" notices for this
-   * session's tab. Calling this is expected to CLEAR the underlying
-   * queue so the same notice is never surfaced twice.
-   */
-  consumeClosureNotices: () => number[];
 }
 
 type Provider = (sessionId: string) => SessionMeta;
 
 let _provider: Provider = () => ({
   targetPaneNumber: null,
-  consumeClosureNotices: () => [],
 });
 
 export function setSessionMetaProvider(p: Provider): void {

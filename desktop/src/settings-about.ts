@@ -1,3 +1,4 @@
+import appIconUrl from '../src-tauri/icons/icon.svg';
 import { t } from './i18n';
 import { getVersion } from '@tauri-apps/api/app';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -14,33 +15,7 @@ export function createAboutTab(): HTMLDivElement {
 
   const logoWrap = document.createElement('div');
   logoWrap.className = 'about-logo-wrap';
-  logoWrap.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="64" height="64">
-    <defs>
-      <linearGradient id="about-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" style="stop-color:#1a1a2e"/>
-        <stop offset="100%" style="stop-color:#16213e"/>
-      </linearGradient>
-      <linearGradient id="about-accent" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" style="stop-color:#0f3460"/>
-        <stop offset="100%" style="stop-color:#533483"/>
-      </linearGradient>
-      <linearGradient id="about-mGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" style="stop-color:#58a6ff"/>
-        <stop offset="50%" style="stop-color:#d2a8ff"/>
-        <stop offset="100%" style="stop-color:#f78166"/>
-      </linearGradient>
-    </defs>
-    <rect x="64" y="64" width="896" height="896" rx="180" ry="180" fill="url(#about-bg)"/>
-    <rect x="128" y="180" width="768" height="560" rx="24" ry="24" fill="#0d1117" stroke="#30363d" stroke-width="8"/>
-    <rect x="128" y="180" width="768" height="72" rx="24" ry="24" fill="#161b22"/>
-    <rect x="128" y="228" width="768" height="24" fill="#161b22"/>
-    <circle cx="200" cy="216" r="20" fill="#ff5f56"/>
-    <circle cx="272" cy="216" r="20" fill="#ffbd2e"/>
-    <circle cx="344" cy="216" r="20" fill="#27c93f"/>
-    <path d="M240,690 L240,290 L512,575 L784,290 L784,690 L714,690 L714,395 L512,635 L310,395 L310,690 Z" fill="url(#about-mGrad)" opacity="0.9"/>
-    <rect x="192" y="740" width="640" height="60" rx="12" fill="url(#about-accent)" opacity="0.6"/>
-    <rect x="256" y="800" width="512" height="60" rx="12" fill="url(#about-accent)" opacity="0.4"/>
-  </svg>`;
+  logoWrap.innerHTML = `<img src="${appIconUrl}" width="68" height="68" alt="">`;
   hero.appendChild(logoWrap);
 
   const nameEl = document.createElement('div');
@@ -122,7 +97,6 @@ export function createAboutTab(): HTMLDivElement {
     { name: 'xterm.js', url: 'https://github.com/xtermjs/xterm.js', license: 'MIT', desc: t('aboutAckXterm') },
     { name: 'Tauri', url: 'https://github.com/tauri-apps/tauri', license: 'MIT / Apache-2.0', desc: t('aboutAckTauri') },
     { name: 'Windows Terminal', url: 'https://github.com/microsoft/terminal', license: 'MIT', desc: t('aboutAckConpty') },
-    { name: 'JumpServer', url: 'https://github.com/jumpserver/jumpserver', license: 'GPL-3.0', desc: t('aboutAckJumpserver') },
     { name: 'tldr-pages', url: 'https://github.com/tldr-pages/tldr', license: 'MIT / CC BY 4.0', desc: t('aboutAckTldr') },
     { name: 'SearXNG', url: 'https://github.com/searxng/searxng', license: 'AGPL-3.0', desc: t('aboutAckSearxng') },
     { name: 'CodeMirror', url: 'https://github.com/codemirror/dev', license: 'MIT', desc: t('aboutAckCodemirror') },

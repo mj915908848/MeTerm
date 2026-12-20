@@ -1,3 +1,5 @@
+import { en } from '../src/locales/en.ts';
+import { zh } from '../src/locales/zh.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,17 +11,6 @@ import { readFileSync } from 'node:fs';
 // the toolbar resolves every user-facing string through `t()`.
 
 const toolbarSrc = readFileSync(new URL('../src/toolbar.ts', import.meta.url), 'utf8');
-const i18nSrc = readFileSync(new URL('../src/i18n.ts', import.meta.url), 'utf8');
-
-const enAt = i18nSrc.indexOf('\n  en: {');
-const zhAt = i18nSrc.indexOf('\n  zh: {');
-assert.ok(enAt > 0 && zhAt > enAt, 'could not locate the en/zh translation blocks');
-const enBlock = i18nSrc.slice(enAt, zhAt);
-const zhBlock = i18nSrc.slice(zhAt);
-
-function valueOf(block: string, key: string): string | undefined {
-  return new RegExp(`^\\s+${key}: '([^']*)',\\s*$`, 'm').exec(block)?.[1];
-}
 
 // Keys introduced when toolbar.ts moved off inline language checks.
 const TOOLBAR_KEYS = [
@@ -37,7 +28,7 @@ const TOOLBAR_KEYS = [
   'windowMaximize',
   'windowRestore',
   'windowClose',
-];
+] as const;
 
 test('toolbar.ts does not pick user-facing strings inline from settings.language', () => {
   assert.ok(
@@ -48,8 +39,8 @@ test('toolbar.ts does not pick user-facing strings inline from settings.language
 
 test('every toolbar i18n key is defined in both languages and actually wired up', () => {
   for (const key of TOOLBAR_KEYS) {
-    assert.ok(valueOf(enBlock, key), `${key} is missing from the en translations`);
-    assert.ok(valueOf(zhBlock, key), `${key} is missing from the zh translations`);
+    assert.ok(en[key], `${key} is missing from the en translations`);
+    assert.ok(zh[key], `${key} is missing from the zh translations`);
     assert.ok(
       toolbarSrc.includes(`t('${key}')`),
       `${key} is translated but never used by toolbar.ts`,
@@ -60,8 +51,8 @@ test('every toolbar i18n key is defined in both languages and actually wired up'
 test('toolbar translations are not left untranslated (zh must differ from en)', () => {
   for (const key of TOOLBAR_KEYS) {
     assert.notEqual(
-      valueOf(zhBlock, key),
-      valueOf(enBlock, key),
+      zh[key],
+      en[key],
       `${key} carries the en text in the zh block`,
     );
   }

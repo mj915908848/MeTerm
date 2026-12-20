@@ -114,7 +114,7 @@ export function openSkills(destination?: Destination): void {
       const prompt = diagnosisRequest(evidence.value, zh, health);
       if (prompt !== preview.textContent) { refresh(); return; }
       if (destination.send(prompt)) dialog.close();
-      else status.textContent = text('请核对目标主机、窗格、当前任务和待发送附件。', 'Check the host, pane, current task and queued attachments.');
+      else status.textContent = text('请核对目标主机、会话、当前任务和待发送附件。', 'Check the host, session, current task and queued attachments.');
     }, true);
     const refresh = () => {
       status.textContent = '';
@@ -173,7 +173,7 @@ export function openSkills(destination?: Destination): void {
         if (loadSkills().revision !== data.revision) throw new Error('stale');
         const prompt = expandSkill(skill.body, values);
         if (destination?.send(prompt)) dialog.close();
-        else status.textContent = text('请检查目标窗格、主机、模型配置和待发送附件，等待当前任务结束后重试。',
+        else status.textContent = text('请检查目标会话、主机、模型配置和待发送附件，等待当前任务结束后重试。',
           'Check the pane, host, model and pending attachments. Wait for the current task to finish.');
       } catch (error) { failed(error); }
     }, true);

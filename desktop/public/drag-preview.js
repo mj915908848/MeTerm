@@ -4,11 +4,11 @@
 // window writes it just before creating this overlay, so it's ready on load.
 (function () {
   var DARK = {
-    bg: '#1c1c1e', titlebar: '#2a2a2d', fg: '#e8e8e8',
+    bg: '#141416', titlebar: '#1c1c1e', fg: '#e8e8e8',
     dim: '#9a9a9a', border: 'rgba(255,255,255,0.10)',
   };
   var LIGHT = {
-    bg: '#fbfbfd', titlebar: '#ececef', fg: '#1a1a1a',
+    bg: '#ffffff', titlebar: '#f3f3f5', fg: '#1a1a1a',
     dim: '#6a6a6a', border: 'rgba(0,0,0,0.12)',
   };
 

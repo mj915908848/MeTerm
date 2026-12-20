@@ -1,9 +1,10 @@
+import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { hostsMatch, sshConversationHost, validHost } from '../src/ai-conversation-host.ts';
-import { bindLegacyHistory } from '../src/ai-conversation-binding-store.ts';
+import { bindLegacyHistory, deleteHistoryFiles } from '../src/ai-conversation-binding-store.ts';
 import { trackRun } from '../src/ai-task-resume.ts';
 import * as historyStore from '../src/ai-chat-history-store.ts';
 
@@ -19,6 +20,7 @@ function loadModule(file: string, dependencies: Record<string, any>) {
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 } }).outputText;
   const module = { exports: {} as any };
   new Function('require', 'exports', 'module', js)((name: string) => {
+    if (name === './icons') return symbols;
     assert.ok(name in dependencies, `unexpected dependency ${name}`); return dependencies[name];
   }, module.exports, module);
   return module.exports;
@@ -51,7 +53,7 @@ test('side history preview stays inline, preserves active task and returns to th
   let renderedReadonly = false;
   let renderedToolCard = false;
   const mod = loadModule('ai-conversation-host-ui.ts', {
-    './drawer': {}, './tabs': {}, './split-pane': {}, './notify': {},
+    './drawer': {}, './tabs': {}, './notify': {},
     './ai-capsule-tool-ui': { buildToolCard: () => { renderedToolCard = true; const card = new Node(); card.className = 'ai-tool-card'; return card; } },
     './ai-icons': { thinkingIcon: () => '' },
     './i18n': { t: (key: string) => key },
@@ -259,34 +261,35 @@ test('readonly markdown keeps copy but cannot produce executable command buttons
   assert.doesNotMatch(readonly, /ai-cmd-run|data-session=/);
   assert.match(readonly, /ai-cmd-copy/); assert.match(readonly, /ai-response-copy/);
 });
-test('focused pane determines host and different username does not affect identity', () => {
-  let focusedPaneId = 'b';
+test('AI target stays bound to its own tab and rejects a replaced session', () => {
+  let sessionId = 'ssh';
   let connected = true;
   let warnings = 0;
   const mod = loadModule('ai-conversation-host-ui.ts', {
     './drawer': { DrawerManager: { getInstance: (id: string) => ({ executorType: id === 'local' ? 'local' : 'ssh' }), getServerInfo: (id: string) => id === 'ssh' ? { host: 'Host', port: 22, username: 'root' } : null } },
-    './tabs': { TabManager: { locateSession: (id: string) => !connected ? null : ({ paneNumber: id === 'ssh' ? 2 : 1, tab: { id: 'tab', paneNumbers: new Map([['a', 1], ['b', 2]]), get focusedPaneId() { return focusedPaneId; }, splitRoot: {} } }) } },
-    './split-pane': { getAllLeaves: () => [{ id: 'a', sessionId: 'local' }, { id: 'b', sessionId: 'ssh' }] },
+    './tabs': { TabManager: { locateSession: (id: string) => !connected || id !== sessionId ? null : ({ paneNumber: 1, tab: { id: 'tab', sessionId } }) } },
     './i18n': { t: (key: string) => key },
     './notify': { showToast: () => warnings++ },
     './ai-conversation-host': { hostsMatch, sshConversationHost },
     '@tauri-apps/plugin-clipboard-manager': {}, './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': {}, '@tauri-apps/plugin-dialog': {}, './ai-capsule-tool-ui': {}, './ai-icons': {},
   });
-  const instance = { tabId: 'tab', sessionId: 'local', conversationHost: sshConversationHost('host', 22) };
+  const instance = { tabId: 'tab', sessionId: 'ssh', conversationHost: sshConversationHost('host', 22) };
   const locked = mod.focusedRunTarget(instance);
-  assert.deepEqual(locked, { paneNumber: 2, sessionId: 'ssh', host: instance.conversationHost });
+  assert.deepEqual(locked, { paneNumber: 1, sessionId: 'ssh', host: instance.conversationHost });
   assert.equal(mod.focusedRunTarget({ ...instance, tabId: 'other' }), undefined);
   assert.ok(hostsMatch(mod.currentConversationHost(instance), instance.conversationHost));
   assert.equal(mod.allowConversationSend(instance), true);
-  focusedPaneId = 'gone';
+  sessionId = 'local';
   assert.equal(mod.focusedRunTarget(instance), undefined);
-  focusedPaneId = 'a';
+  instance.sessionId = 'local';
   assert.equal(mod.focusedRunTarget(instance).sessionId, 'local');
   assert.equal(locked.sessionId, 'ssh');
   const stillCurrent = () => mod.matchesRunTarget(locked.sessionId, 'tab', locked.paneNumber, locked.host);
-  assert.equal(stillCurrent(), true);
-  assert.equal(mod.matchesRunTarget('ssh', 'tab', 1, locked.host), false);
-  assert.equal(mod.matchesRunTarget('ssh', 'tab', 2, sshConversationHost('other', 22)), false);
+  assert.equal(stillCurrent(), false);
+  sessionId = 'ssh';
+  assert.ok(stillCurrent());
+  assert.equal(mod.matchesRunTarget('ssh', 'tab', 2, locked.host), false);
+  assert.equal(mod.matchesRunTarget('ssh', 'tab', 1, sshConversationHost('other', 22)), false);
   // Blocked send surfaces an in-app toast instead of blocking the webview.
   assert.equal(mod.allowConversationSend(instance), false);
   assert.equal(warnings, 1);
@@ -300,8 +303,8 @@ test('save captures binding before async IO and explicit snapshots never borrow 
   const gate = new Promise<void>(resolve => { release = resolve; });
   const writes: any[] = [];
   const persistence = loadModule('ai-capsule-chat-persistence.ts', {
-    '@tauri-apps/plugin-fs': { BaseDirectory: { AppData: 1 }, exists: async () => { await gate; return true; }, rename: async () => {},
-      writeTextFile: async (path: string, text: string) => { if (!path.includes('/index/')) writes.push(JSON.parse(text)); } },
+    '@tauri-apps/plugin-fs': { BaseDirectory: { AppData: 1 }, exists: async () => { await gate; return true; }, remove: async () => {}, rename: async () => {},
+      writeTextFile: async (path: string, text: string) => { if (path.endsWith('.tmp') && !path.includes('/index/')) writes.push(JSON.parse(text)); } },
     './i18n': {}, './ai-icons': {}, './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': {}, './ai-capsule-history': {}, './ai-capsule-tool-ui': {}, './overlay-scrollbar': {},
     './ai-conversation-host': { hostsMatch, validHost }, './ai-conversation-host-ui': {},
     './ai-conversation-binding-store': {}, './notify': {}, './ai-chat-history-store': historyStore,
@@ -368,7 +371,7 @@ test('legacy preview requires confirmation and freezes target before asynchronou
   }
   let address = 'first'; let accepted = false; const targets: any[] = [];
   const mod = loadModule('ai-conversation-host-ui.ts', {
-    './split-pane': {}, './notify': {}, '@tauri-apps/plugin-clipboard-manager': {}, './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': {}, './ai-capsule-tool-ui': {}, './ai-icons': {},
+    './notify': {}, '@tauri-apps/plugin-clipboard-manager': {}, './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': {}, './ai-capsule-tool-ui': {}, './ai-icons': {},
     // Keeps the {host} placeholder so the test can assert the frozen target below.
     './i18n': { t: (key: string) => key === 'aiChatBindConfirmBody' ? 'Bind {host}?' : key },
     './ai-conversation-host': { hostsMatch, sshConversationHost },
@@ -424,7 +427,9 @@ test('both inputs dispatch to the focused session and late completion preserves 
   target = { sessionId: 'ssh', paneNumber: 2, host: sshConversationHost('host', 22) };
   assert.equal(send(instance, 'first', host), true);
   assert.deepEqual(instance.conversationHost, target.host);
-  assert.equal(instance.messages[0].paneNumber, 2);
+  assert.equal(instance.state.activeRunTargetPaneNumber, 2);
+  assert.deepEqual(sessions, ['ssh']);
+  assert.equal(instance.messages[0].content, 'first');
   assert.equal(send(instance, 'follow-up', host), true);
   assert.equal(injected, 1);
   instance.isStreaming = false;
@@ -441,4 +446,103 @@ test('both inputs dispatch to the focused session and late completion preserves 
   await runs[1].promise;
   assert.equal(instance.state.activeRunTargetPaneNumber, null);
   assert.equal(instance.state.resumingTask, false);
+});
+
+function historyDisk() {
+  const files = new Map<string, string>();
+  const notices: string[] = [];
+  const staged: string[] = [];
+  const fs = {
+    BaseDirectory: { AppData: 1 },
+    exists: async (path: string) => path === 'chat-history' || path === 'chat-history/index' || files.has(path),
+    readDir: async () => [...files.keys()].filter(path => !path.includes('/index/')).map(path => ({ name: path.split('/')[1] })),
+    readTextFile: async (path: string) => files.get(path)!,
+    writeTextFile: async (path: string, text: string) => { staged.push(path); files.set(path, text); },
+    rename: async (from: string, to: string) => { files.set(to, files.get(from)!); files.delete(from); },
+    remove: async (path: string) => { files.delete(path); },
+  };
+  const open = () => loadModule('ai-capsule-chat-persistence.ts', {
+    '@tauri-apps/plugin-fs': fs, './i18n': { t: (key: string) => key }, './overlay-scrollbar': {},
+    './ai-conversation-host': { validHost }, './ai-conversation-host-ui': {}, './ai-conversation-binding-store': { deleteHistoryFiles },
+    './notify': { showToast: ({ body }: any) => notices.push(body) }, './ai-chat-history-store': historyStore,
+    './themes': { loadSettings: () => ({ aiSaveChatHistory: true, aiChatHistoryLimit: 1 }) },
+  });
+  const chat = (content: string) => ({ currentConversationId: 'c', messages: [{ type: 'user', timestamp: 1, content }] });
+  return { open, files, notices, staged, fs, chat };
+}
+
+test('restart rebuilds the summary after a partial commit even with identical activity time', async () => {
+  const { open, files, notices, fs, chat } = historyDisk();
+  const first = open();
+  await first.saveConversation(chat('old'));
+  const rename = fs.rename;
+  fs.rename = async (from, to) => {
+    if (to.includes('/index/')) throw Error('index unavailable');
+    await rename(from, to);
+  };
+  await first.saveConversation(chat('new'));
+  assert.equal(JSON.parse(files.get('chat-history/c.json')!).title, 'new');
+  fs.rename = rename;
+  assert.equal((await open().loadConversationSummaries())[0].title, 'new');
+  assert.equal(JSON.parse(files.get('chat-history/index/c.json')!).title, 'new');
+  assert.deepEqual(notices, ['aiChatHistorySummaryFailed']);
+  assert.equal(files.size, 2);
+});
+
+test('failed body commit keeps the prior conversation and reports a save failure', async () => {
+  const { open, files, notices, staged, fs, chat } = historyDisk();
+  const first = open();
+  await first.saveConversation(chat('old'));
+  fs.rename = async () => { throw Error('full'); };
+  await first.saveConversation(chat('new'));
+  assert.equal(JSON.parse(files.get('chat-history/c.json')!).title, 'old');
+  assert.deepEqual(notices, ['aiChatHistorySaveFailed']);
+  assert.equal(staged.filter(path => path.endsWith('.tmp')).length, new Set(staged.filter(path => path.endsWith('.tmp'))).size);
+  assert.ok(![...files.keys()].some(path => path.endsWith('.tmp')));
+});
+
+test('a delayed rebuild cannot overwrite a newer save and waiting drains queued writes', async () => {
+  const { open, files, fs, chat } = historyDisk();
+  const first = open();
+  await first.saveConversation(chat('old'));
+  files.delete('chat-history/index/c.json');
+  let release!: () => void;
+  let started!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const rebuilding = new Promise<void>(resolve => { started = resolve; });
+  const rename = fs.rename;
+  fs.rename = async (from, to) => {
+    if (to.includes('/index/') && JSON.parse(files.get(from)!).title === 'old') {
+      started();
+      await gate;
+    }
+    await rename(from, to);
+  };
+  const listing = first.loadConversationSummaries();
+  await rebuilding;
+  const second = globalThis.navigator?.locks ? open() : first;
+  void second.saveConversation(chat('new'));
+  void second.saveConversation(chat('newest'));
+  const drained = second.waitForConversationSave('c');
+  await new Promise(resolve => setImmediate(resolve));
+  release();
+  await Promise.all([drained, listing]);
+  assert.equal(JSON.parse(files.get('chat-history/index/c.json')!).title, 'newest');
+  assert.equal(JSON.parse(files.get('chat-history/c.json')!).title, 'newest');
+});
+
+test('pruning skips a chat held open by another window', { skip: !globalThis.navigator?.locks }, async () => {
+  const { open, files, chat } = historyDisk();
+  const first = open();
+  await first.saveConversation(chat('old'));
+  const [old] = await first.loadConversationSummaries();
+  const summaries = [{ ...old, id: 'other', updatedAt: 2 }, old];
+  await navigator.locks.request('meterm:chat-open:c', async () => {
+    await first.deleteConversation('c', true);
+    assert.ok(files.has('chat-history/c.json'));
+    assert.deepEqual(await first.pruneConversations(summaries, new Set()), summaries);
+    assert.ok(files.has('chat-history/c.json'));
+  });
+  assert.deepEqual(await first.pruneConversations(summaries, new Set()), [summaries[0]]);
+  assert.equal(files.size, 0);
 });

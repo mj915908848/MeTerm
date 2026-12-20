@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * ai-capsule-layout.ts — AI chat panel layout mode management
  *
@@ -27,8 +28,8 @@ const SIDE_MAX_RATIO = 0.45;
 
 // ── SVG icons ──
 
-export const SVG_LAYOUT_SIDE = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="12" rx="2"/><line x1="10" y1="2" x2="10" y2="14"/></svg>`;
-export const SVG_LAYOUT_BOTTOM = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="12" rx="2"/><line x1="1" y1="10" x2="15" y2="10"/></svg>`;
+export const SVG_LAYOUT_SIDE = uiIcon('panelRight', 14);
+export const SVG_LAYOUT_BOTTOM = uiIcon('panelBottom', 14);
 
 // ── Persistence ──
 
@@ -62,14 +63,10 @@ export function getSidePanelBounds(): { min: number; max: number } {
   if (!mainContent) return { min: SIDE_MIN_WIDTH, max: SIDE_MAX_WIDTH };
 
   const totalW = mainContent.offsetWidth;
-  const jsPanel = document.getElementById('jumpserver-panel');
-  const jsWidth = jsPanel && jsPanel.style.display !== 'none' ? jsPanel.offsetWidth : 0;
-  const jsHandle = mainContent.querySelector('.js-panel-resize-handle') as HTMLElement | null;
-  const jsHandleW = jsHandle && jsHandle.style.display !== 'none' ? jsHandle.offsetWidth : 0;
 
   const rail = mainContent.querySelector<HTMLElement>('.terminal-tools');
   const railWidth = rail ? rail.offsetWidth + (parseFloat(getComputedStyle(mainContent).columnGap) || 0) : 0;
-  const available = totalW - jsWidth - jsHandleW - railWidth;
+  const available = totalW - railWidth;
   return {
     min: Math.max(SIDE_MIN_WIDTH, Math.round(available * SIDE_MIN_RATIO)),
     max: Math.min(SIDE_MAX_WIDTH, Math.round(available * SIDE_MAX_RATIO)),
@@ -166,7 +163,7 @@ export function createSideInputArea(
 
   const modelArrow = document.createElement('span');
   modelArrow.className = 'ai-side-model-arrow';
-  modelArrow.innerHTML = `<svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polyline points="2 3 4 5 6 3"/></svg>`;
+  modelArrow.innerHTML = uiIcon('chevronDown', 12);
 
   const modelDropdown = document.createElement('div');
   modelDropdown.className = 'ai-side-model-dropdown styled-scrollbar';
@@ -204,7 +201,7 @@ export function createSideInputArea(
   const chatHistBtn = document.createElement('button');
   chatHistBtn.className = 'ai-side-btn ai-side-btn-chat-history';
   chatHistBtn.title = t('aiChatHistory');
-  chatHistBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12v8a1 1 0 01-1 1H5l-3 2.5V4a1 1 0 011-1z"/><line x1="5" y1="6.5" x2="11" y2="6.5"/><line x1="5" y1="9" x2="9" y2="9"/></svg>`;
+  chatHistBtn.innerHTML = uiIcon('recent', 16);
   chatHistBtn.addEventListener('click', () => {
     callbacks.toggleSideChatHistory(callbacks.resolveCurrentInstance(instance));
   });
@@ -425,22 +422,11 @@ export function switchToSideMode(instance: AICapsuleInstance, callbacks: SideInp
   // Add class to AI Bar to hide agent buttons (bar stays in terminal-panel)
   instance.element.classList.add('ai-bar--side-active');
 
-  // Insert into #main-content (before JumpServer panel if exists)
-  const jsHandle = mainContent.querySelector('.js-panel-resize-handle');
-  if (jsHandle) {
-    if (instance.sideResizeHandle.parentElement !== mainContent) {
-      mainContent.insertBefore(instance.sideResizeHandle, jsHandle);
-    }
-    if (instance.sidePanel.parentElement !== mainContent) {
-      mainContent.insertBefore(instance.sidePanel, jsHandle);
-    }
-  } else {
-    if (instance.sideResizeHandle.parentElement !== mainContent) {
-      mainContent.appendChild(instance.sideResizeHandle);
-    }
-    if (instance.sidePanel.parentElement !== mainContent) {
-      mainContent.appendChild(instance.sidePanel);
-    }
+  if (instance.sideResizeHandle.parentElement !== mainContent) {
+    mainContent.appendChild(instance.sideResizeHandle);
+  }
+  if (instance.sidePanel.parentElement !== mainContent) {
+    mainContent.appendChild(instance.sidePanel);
   }
 
   instance.sideResizeHandle.style.display = '';

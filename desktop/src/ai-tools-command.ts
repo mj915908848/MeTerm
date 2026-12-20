@@ -5,40 +5,42 @@
 import { truncateWithRecall } from './ai-output-store';
 import { TerminalRegistry } from './terminal';
 import {
-  ToolHandler,
-  TOKEN_BUDGET,
-  exitCodeFromHook,
-  stripAnsi,
-  truncateOutput,
-  isDangerousCommand,
-  isExtremelyDangerous,
-  resolvePaneTarget,
-  type PaneInfo,
-  type ToolContext,
+ToolHandler,
+TOKEN_BUDGET,
+exitCodeFromHook,
+stripAnsi,
+truncateOutput,
+isDangerousCommand,
+isExtremelyDangerous,
+resolvePaneTarget,
+type PaneInfo,
+type ToolContext,
 } from './ai-tools-core';
-import { executeAgentCommand, withSessionPtyLock } from './ai-tools-shell';
+import { executeAgentCommand,withSessionPtyLock } from './ai-tools-shell';
 import {
-  createWatchLifecycle,
-  watchTimeoutSeconds,
-  precheckWatch,
-  EXIT_CODE_UNKNOWN,
-  shouldCompleteFromPromptTail,
-  userTypedRecently,
-  lastMatchingLine,
-  tailOf,
-  WATCH_DETECT_SILENCE_MS,
-  WATCH_DETECT_TAIL_CHARS,
-  WATCH_PROMPT_SETTLE_MS,
+createWatchLifecycle,
+watchTimeoutSeconds,
+precheckWatch,
+EXIT_CODE_UNKNOWN,
+shouldCompleteFromPromptTail,
+userTypedRecently,
+lastMatchingLine,
+tailOf,
+WATCH_DETECT_SILENCE_MS,
+WATCH_DETECT_TAIL_CHARS,
+WATCH_PROMPT_SETTLE_MS,
 } from './ai-terminal-watch-lifecycle';
-import { detectInteractiveState, endsWithShellPrompt } from './ai-tools-prompt-detect';
+import { detectInteractiveState,endsWithShellPrompt } from './ai-tools-prompt-detect';
 import {
-  isShellPromptVisible,
-  watchForPromptReturn,
-  type PromptReturnWatch,
+isShellPromptVisible,
+watchForPromptReturn,
+type PromptReturnWatch,
 } from './ai-wait-prompt-return';
 import { resolveSingleKey } from './ai-tools-keys';
 import type { InputLine } from './ai-terminal-submit';
 import { waitAutoDetectedReason } from './ai-tool-i18n';
+import { captureTerminalScreen } from './ai-tools-screen';
+import type { ToolOutputWithImages } from './ai-tools-core';
 
 // ─── Pre-emptive wait card lifecycle ────────────────────────────
 //
@@ -239,16 +241,6 @@ function consumeActivePreWait(sessionId: string): { cardId: string } | null {
 }
 
 /**
- * Shared pane-parameter schema fragment. Every terminal tool exposes
- * an optional `pane: <number>` that routes the call to a non-default
- * pane of the same tab.
- */
-const PANE_PARAM_SCHEMA = {
-  type: 'number',
-  description: 'Optional target pane number (1-based). Omit to use the default target (the pane the user focused when they hit Send). Invalid numbers return an error.',
-} as const;
-
-/**
  * Resolve the pane target and return a `[pane: N]` prefix for tool
  * result messages, or an error string. When the pane equals the
  * default target, the prefix is omitted (cleaner results).
@@ -371,8 +363,6 @@ function checkPasswordGate(sessionId: string): string | null {
   }
   return null;
 }
-import { captureTerminalScreen } from './ai-tools-screen';
-import type { ToolOutputWithImages } from './ai-tools-core';
 
 // ─── run_command ─────────────────────────────────────────────────
 
@@ -402,7 +392,6 @@ export function createRunCommandTool(): ToolHandler {
             description: 'Timeout in seconds to wait for output (default: 30, max: 1800)',
             default: 30,
           },
-          pane: PANE_PARAM_SCHEMA,
         },
         required: ['command'],
       },
@@ -548,7 +537,7 @@ export function createReadTerminalTool(): ToolHandler {
     definition: {
       name: 'read_terminal',
       description:
-        'Read the most recent N lines from a pane\'s terminal screen buffer. Use it to check terminal state before acting, or to read output of commands the user ran — NEVER after your own run_command (which already returns output; use read_output for the full text). Pass `pane: <N>` to read a non-default pane (useful for correlating state across panes — e.g. check pane 2\'s logs while operating pane 1).',
+        'Read the most recent N lines from a pane\'s terminal screen buffer. Use it to check terminal state before acting, or to read output of commands the user ran — NEVER after your own run_command (which already returns output; use read_output for the full text).',
       parameters: {
         type: 'object',
         properties: {
@@ -557,7 +546,6 @@ export function createReadTerminalTool(): ToolHandler {
             description: 'Number of lines to read (default: 50)',
             default: 50,
           },
-          pane: PANE_PARAM_SCHEMA,
         },
         required: [],
       },
@@ -613,7 +601,6 @@ export function createTypeTextTool(): ToolHandler {
             type: 'string',
             description: 'Literal text to type. Sent verbatim — no escape parsing.',
           },
-          pane: PANE_PARAM_SCHEMA,
         },
         required: ['text'],
       },
@@ -685,7 +672,6 @@ export function createPressKeysTool(): ToolHandler {
             type: 'string',
             description: 'One or more key tokens. Accepts a single name ("Enter"), a space-separated list ("Down Down Enter"), or a JSON array ("[\\"Down\\",\\"Down\\",\\"Enter\\"]"). Case-insensitive. Modifiers: Ctrl-, Alt-, Shift-.',
           },
-          pane: PANE_PARAM_SCHEMA,
         },
         required: ['keys'],
       },
@@ -801,7 +787,6 @@ export function createWatchTerminalTool(): ToolHandler {
             type: 'number', minimum: 3, maximum: 300, default: 60,
             description: 'Total observation deadline in seconds (3–300, default 60). timeout ends observation only; it does not stop the process.',
           },
-          pane: PANE_PARAM_SCHEMA,
         },
         required: [],
       },
@@ -1364,7 +1349,6 @@ export function createReadScreenTool(): ToolHandler {
       parameters: {
         type: 'object',
         properties: {
-          pane: PANE_PARAM_SCHEMA,
         },
         required: [],
       },

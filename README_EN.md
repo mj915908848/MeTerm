@@ -4,7 +4,7 @@
 
 # MeTerm
 
-**Cross-platform terminal for local, SSH and JumpServer sessions**
+**Cross-platform terminal for local and SSH sessions**
 
 [![CI](https://github.com/mj915908848/MeTerm/actions/workflows/ci.yml/badge.svg)](https://github.com/mj915908848/MeTerm/actions/workflows/ci.yml)
 [![Build macOS](https://github.com/mj915908848/MeTerm/actions/workflows/build-macos.yml/badge.svg)](https://github.com/mj915908848/MeTerm/actions/workflows/build-macos.yml)
@@ -22,13 +22,9 @@
 
 ![MeTerm](docs/images/terminal.png)
 
-| SFTP File Manager | Home Search |
+| SFTP File Manager | Connections |
 |:---:|:---:|
-| ![file-manager](docs/images/file-manager.png) | ![home-search](docs/images/home-search.png) |
-
-| JumpServer Asset Browser | JumpServer Terminal | JumpServer File Manager |
-|:---:|:---:|:---:|
-| ![jumpserver-browser](docs/images/jumpserver-3.png) | ![jumpserver-terminal](docs/images/jumpserver-2.png) | ![jumpserver-files](docs/images/jumpserver-1.png) |
+| ![file-manager](docs/images/file-manager.png) | ![connections](docs/images/connections.png) |
 
 | AI Assistant | Settings |
 |:---:|:---:|
@@ -42,7 +38,6 @@
 |---|---|---|
 | Global search | `⌘⇧P` | `Ctrl+Shift+P` |
 | Global search (Home only) | `⌘K` | `Ctrl+K` |
-| Save or open a workspace | `⌘⇧O` | `Ctrl+Shift+O` |
 | Find in the current pane | `⌘F` | `Ctrl+Shift+F` |
 | Insert or run a snippet | `⌘⇧S` | `Ctrl+Shift+S` |
 | Open the current connection in a new tab | `⌘D` | `Ctrl+Shift+D` |
@@ -51,11 +46,11 @@
 
 Filter saved connections by group, favorites or recent use. Select **…** for details. Double-click to connect, or hold Shift while clicking **Connect** to force a new session. In an SSH tab, **+** opens another connection to the same host. Select terminal text to copy it or draft an AI question (up to 4,000 characters). Review the draft before sending. Choose a theme and accent in Settings → Appearance.
 
-Home counts saved connections, live sessions in this window and valid workspaces. Select a live session to focus its tab. SSH status in favorites and recent connections uses existing sessions without probing hosts. Select a workspace to restore its layout without changing directories. Each section remembers whether it was collapsed.
+Home counts saved connections and live sessions in this window. Select a live session to focus its tab. SSH status in favorites and recent connections uses existing sessions without probing hosts. Each section remembers whether it was collapsed.
 
 ### Global search
 
-Select **Search all** above the home connection list or the magnifier in the terminal toolbar. Search hosts, addresses, groups, workspaces and settings. Use ↑↓ to select, Enter to open and Esc to clear or close. For hosts, Shift+Enter starts another session and ⌘E or Ctrl+E edits the connection. Choose **Filter connection list** on the home page to keep matching hosts for multi-selection. Click × to clear the filter.
+Select **Search all** above the home connection list or the magnifier in the terminal toolbar. Search hosts, addresses, groups and settings. Use ↑↓ to select, Enter to open and Esc to clear or close. For hosts, Shift+Enter starts another session and ⌘E or Ctrl+E edits the connection. Choose **Filter connection list** on the home page to keep matching hosts for multi-selection. Click × to clear the filter.
 
 In a terminal, toggle the AI panel or available file manager, or find a snippet by name. Command bodies are excluded from search. Review the full command and its destination before sending.
 
@@ -72,19 +67,6 @@ In Settings › Shortcuts, search by action or current binding. Select a binding
 In Settings on Windows or macOS, press Ctrl+F or ⌘F to search. Combine English and Chinese terms such as `AI 上下文` or `terminal font size`. Esc clears the search. Choose **Common** for frequent options or jump to a section on the Terminal and AI pages.
 
 **Modified** lists resettable preferences with their current and default values. Click a name to locate its control, reset one item, or review the list before resetting a category. Credentials, permission rules, host notes and command snippets are excluded.
-
-### Save and reopen a workspace
-
-On Windows and macOS, Ctrl-click (⌘-click on Mac) saved SSH hosts on the home page, or Shift-click a range. Select at least two and choose **SSH workspace** below the list. Preview one tab per connection. Choose **Open now** to start sessions, or enter a name and save the layout without connecting.
-
-1. Arrange your tabs. Click the layout icon in the toolbar, enter a name and select **Save current window**. MeTerm asks before replacing an existing workspace.
-2. Select **Open** in the workspace list. MeTerm adds tabs to the current window and opens legacy panes as separate tabs in order, preserving focus. If one tab fails to connect, the others can still open. Choose **Retry failed tabs** to try again without duplicating successful sessions.
-
-Each workspace supports up to 64 tabs. Layouts, directories and connection identifiers stay on this device. Reopening creates new sessions. Workspaces do not store passwords, terminal output or running processes.
-
-- **Local** sessions open the recorded directory in the default shell.
-- **SSH** uses saved connections. Directory restore is off by default. Enable the shell hook and select the directory option in the workspace panel to let MeTerm try `cd` at the first Bash or Zsh prompt.
-- **JumpServer** checks the asset and account again and may ask you to sign in.
 
 ### Batch commands
 
@@ -112,7 +94,6 @@ You can keep editing during a save. If you save again, the editor queues the lat
 
 - **Local Terminal** — Out-of-the-box local shell sessions
 - **SSH Remote** — Password/key authentication to remote servers
-- **JumpServer** — Browse and connect bastion host assets (tested v2 & v4, supports MFA authentication)
 
 To bring in existing SSH hosts, open **Settings › Connections › Import & Export › Import OpenSSH config** and select your `~/.ssh/config`. The importer previews named hosts with a `User` setting and skips saved names. It accepts `Host`, `HostName`, `User`, `Port`, and one `IdentityFile` per host. Entries that require a jump host or multiple identity files are skipped. `Include` and `Match` are currently unsupported.
 
@@ -139,7 +120,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 - **Personal preferences (Windows / macOS)** — In Settings › AI › Personal Preferences, save reply preferences, workflow habits and reminders (500 characters each). Sharing is off by default. Turn it on to include them in AI chats across hosts on this device with the current model. Turn it off to keep the text locally, or clear it to delete it. Avoid secrets. Reminders do not change Agent permissions.
 - **Suggested lessons (Windows / macOS)** — After multiple steps and a successful check in the same pane, the Agent may suggest one troubleshooting or deployment lesson with its final reply. Verify the host and content, then edit, dismiss or save it under Experience in host notes. Saving requires a click even in automatic mode. No separate model request is needed. Turn suggestions off in Settings › AI › Host Notes.
 - SFTP File Manager — Breadcrumb navigation, keyboard nav, file search, multi-select, remote copy/move, chmod, bookmarks, speed limit, transfer notifications, drag-and-drop, resume, parallel high-speed transfers via adaptive SFTP pipeline
-- **SFTP batch downloads (macOS and Windows)** — In the sidebar or drawer, use Cmd-click (Ctrl-click on Windows) or Shift-click, then right-click and choose Download. For multiple files, duplicate names are numbered. Select folders alone or with files to preserve the directory tree in a new local folder or save a .tar.gz archive. Regular downloads fall back to recursive SFTP on JumpServer or when tar is unavailable. Set upload and download concurrency separately from 1 to 3 per session.
+- **SFTP batch downloads (macOS and Windows)** — In the sidebar or drawer, use Cmd-click (Ctrl-click on Windows) or Shift-click, then right-click and choose Download. For multiple files, duplicate names are numbered. Select folders alone or with files to preserve the directory tree in a new local folder or save a .tar.gz archive. Regular downloads fall back to recursive SFTP when tar is unavailable. Set upload and download concurrency separately from 1 to 3 per session.
 - On macOS and Windows, press Enter in sidebar search to reveal the first match. Drawer filters survive sorting and refresh, clear on folder changes, and exclude hidden results from batch selections.
 - Built-in Editor — Remote file editing, Markdown preview, image preview, word wrap, multi-format formatting (JSON/XML/HTML/CSS), [line-by-line comparison](#compare-file-changes)
 - Shell Hook Integration — OSC 7766/7768 semantic prompts: click-to-move cursor, drag-select-to-edit in command area; automatic fallback when hook is unavailable
@@ -158,7 +139,7 @@ To bring in existing SSH hosts, open **Settings › Connections › Import & Exp
 
 - Windows right-click menu integration (Open in MeTerm)
 - Clickable file paths in terminal output (open files/folders directly)
-- SSH proxy support — SOCKS5 / HTTP CONNECT, independent proxy config per JumpServer
+- SSH proxy support — SOCKS5 / HTTP CONNECT
 - OSC enhancements — OSC 52 clipboard passthrough, OSC 8 hyperlinks, image display protocol
 - Chrome-style tab switching shortcuts (Ctrl/Cmd 1-9)
 - Window always-on-top pin button
@@ -279,6 +260,8 @@ This target never opens or overwrites an installed production `MeTerm.app`.
 Use the same signing identity on later rebuilds so development Keychain access
 continues to match the app's designated requirement.
 
+The packaged macOS development app uses a small launcher and a same-team signed library containing Rust code and frontend assets. `make desktop-build-dev` verifies the signatures before atomically replacing the bundle at its usual path. Quit the old process before opening the new build.
+
 The expected signer common name and team ID are resolved from the local
 keychain at build time (`scripts/dev-relay-provenance.sh`) and injected as
 `METERM_DEV_SIGNER_CN` / `METERM_DEV_TEAM_ID`, so neither the personal Apple ID
@@ -314,7 +297,7 @@ show the exact normalized path. A desktop key-ladder grant copies no production
 secret bytes and writes only a fresh authority marker after owner confirmation.
 
 Normal startup also does not open Keychain for old localStorage/name-keyed SSH,
-Remote, JumpServer, or settings credentials. It only inspects Web Storage and
+Remote, or settings credentials. It only inspects Web Storage and
 records redacted pending/manual/complete states or a non-secret presence cache.
 Re-save the corresponding connection/settings when needed. Until the formal,
 owner-confirmed recovery UI is implemented, old credentials are not claimed as
@@ -375,17 +358,16 @@ MeTerm/
 │   │   ├── file-*        #     SFTP file manager & built-in editor
 │   │   ├── session*      #     Session management (Tauri IPC)
 │   │   ├── terminal-*    #     Terminal instances & IPC transport
-│   │   ├── split-pane*   #     Terminal mounting and legacy layout support
+│   │   ├── tabs.ts       #     Tabs and terminal sessions
 │   │   └── ...
 │   ├── tests/            #   Frontend unit & regression tests (.test.mts)
 │   └── src-tauri/        #   Rust backend
 │       └── src/
 │           ├── commands/  #     Tauri IPC commands (terminal Channel, session, window, menu, AI, etc.)
-│           └── server/    #     In-process backend (session manager, PTY/SSH, local HTTP for JumpServer)
+│           └── server/    #     In-process backend (session manager, PTY/SSH)
 │               ├── session/    # Session state machine & manager
 │               ├── terminal/   # Cross-platform PTY (Unix/Windows/WSL/SSH)
 │               ├── executor/   # Local & SSH executors
-│               ├── jumpserver/ # JumpServer asset browser
 │               ├── dispatch/   # Binary protocol message routing
 │               ├── file_handler/ # File transfer (SFTP adaptive pipeline)
 │               ├── auth        # Bearer token & loopback origin authentication

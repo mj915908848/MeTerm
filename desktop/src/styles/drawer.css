@@ -53,9 +53,7 @@ html.vibrancy-active .file-drawer {
 
 /* Closed drawer must occupy NO space and paint NO line. Its height:0 box still
    renders the 1px border-top (and lets overflow:visible children show), which
-   appears as a stray full-width divider at the bottom of the terminal panel —
-   especially in split mode, where it's an order:2 flex item sitting under all
-   panes. toggle() already sets display:none on close; enforce it for the
+   appears as a stray full-width divider at the bottom of the terminal panel. toggle() already sets display:none on close; enforce it for the
    initial (never-opened) mount too. */
 .file-drawer:not(.open) {
   display: none;
@@ -1643,6 +1641,6 @@ html.vibrancy-active .speed-limit-popup {
   cursor: pointer;
 }
 .session-queue button:hover { background: var(--fill-hover); }
-.session-queue button[aria-pressed="true"] { background: var(--accent); color: white; }
+.session-queue button[aria-pressed="true"] { background: var(--action); color: var(--on-accent); }
 .session-queue option { background: rgb(var(--bg-settings)); }
 .session-queue button:disabled { opacity: .6; cursor: wait; }

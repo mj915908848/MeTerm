@@ -204,7 +204,7 @@ test('a closed dock keeps polling off even with an SSH terminal on screen', () =
   assert.deepEqual(h.calls, []);
 });
 
-test('no session, a local session and a JumpServer session all stay off', () => {
+test('no session, a local session stay off', () => {
   for (const state of [{ sessionId: null }, { remote: false }, { sessionId: 'local-1', remote: false }]) {
     const h = gate({ ...state, panelDisplay: 'none' });
     assert.equal(h.canPoll(), false, `must not poll for ${JSON.stringify(state)}`);

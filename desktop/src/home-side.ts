@@ -25,14 +25,11 @@ import {
 const UNGROUPED = '__ungrouped__';
 const L = (zh: string, en: string): string => (settings?.language === 'zh' ? zh : en);
 
-const STAR_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.2 1.03 6L12 17l-5.38 2.8 1.03-6L3.3 9.6l6-.9z"/></svg>`;
+const STAR_SVG = icon('star', 12);
 
 // Favourites live in connection-pins.ts; re-exported for existing callers.
 import { isPinned, togglePin } from './connection-pins';
 export { isPinned, loadPinned, togglePin } from './connection-pins';
-
-export const connTypeIcon = (type: ConnectionItem['type']): 'ssh' | 'jumpserver' =>
-  type === 'jumpserver' ? 'jumpserver' : 'ssh';
 
 export interface SidebarListDeps {
   isCurrent?: (item: ConnectionItem) => boolean;
@@ -125,6 +122,11 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
     const empty = document.createElement('div');
     empty.className = 'home-side-empty';
     empty.textContent = query ? L('无匹配连接', 'No matching connections') : L('暂无连接，点上方按钮新建', 'No connections yet — add one above');
+    if (library) {
+      empty.innerHTML = icon('server');
+      empty.append(query || matches.length ? L('当前筛选下没有连接', 'No connections match this filter')
+        : L('还没有保存的连接', 'No saved connections yet'));
+    }
     listEl.appendChild(empty);
     return;
   }
@@ -198,32 +200,41 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
       const pinned = isPinned(item.key);
       const status = item.sessions?.length ? 'connected' : item.attempt?.status;
       const label = item.sessions?.length ? t('connected') + ' · ' + item.sessions.length : item.attempt?.label;
-      const name = `<span class="hsr-name" title="${escapeHtml(item.detail)}">${escapeHtml(item.name)}</span>`;
-      row.innerHTML = `<span class="hsr-icon">${icon(connTypeIcon(item.type))}</span>`
+      const name = `<span class="hsr-name" title="${escapeHtml(library ? item.name : item.detail)}">${escapeHtml(item.name)}</span>`;
+      row.innerHTML = (library ? '' : `<span class="hsr-icon">${icon('ssh')}</span>`)
         + (supportsConnectionWorkflow
           ? `<span class="hsr-identity">${name}<bdi dir="ltr" class="hsr-address" title="${escapeHtml(item.detail)}">${escapeHtml(item.detail)}</bdi></span>`
           : name)
         + (status && label ? `<span class="hcm-live hcm-live-${status}">${escapeHtml(label)}</span>` : '')
         + `<button class="hsr-pin${pinned ? ' pinned' : ''}" type="button" tabindex="-1" title="${L('收藏', 'Pin')}">${STAR_SVG}</button>`;
       if (library) {
+        const pin = row.querySelector('button')!;
+        pin.tabIndex = 0;
+        pin.setAttribute('aria-pressed', String(pinned));
+        pin.setAttribute('aria-label', pin.title + ' ' + item.name);
         const group = document.createElement('span');
         group.className = 'library-group';
-        group.textContent = isUngrouped ? t('homeGroupUngrouped') : g;
+        group.title = group.textContent = isUngrouped ? t('homeGroupUngrouped') : g;
         const action = document.createElement('button');
         action.type = 'button';
         action.className = 'library-connect';
-        action.textContent = item.sessions?.length ? L('切换到终端', 'Switch to tab') : L('连接', 'Connect');
+        action.textContent = item.sessions?.length ? L('切换到终端', 'Switch to tab')
+          : item.attempt?.status === 'failed' ? L('重试', 'Retry')
+          : item.attempt?.status === 'connecting' ? L('查看进度', 'View progress') : L('连接', 'Connect');
+        action.title = action.textContent + ' · ' + L('按住 Shift 新建会话', 'Shift to open a new session');
+        action.setAttribute('aria-label', action.textContent + ' ' + item.name);
         action.onclick = e => { e.stopPropagation(); deps.onRowActivate?.(item, e.shiftKey); };
         const details = document.createElement('button');
         details.type = 'button';
         details.className = 'library-details';
-        details.textContent = '···';
+        details.innerHTML = icon('chevronRight');
         details.title = L('连接详情', 'Connection details');
+        details.setAttribute('aria-label', details.title + ' ' + item.name);
         details.onclick = e => { e.stopPropagation(); library.details(item); };
         if (!status || !label) {
           const idle = document.createElement('span');
           idle.className = 'hcm-live library-idle';
-          idle.textContent = '—';
+          idle.textContent = L('未连接', 'Idle');
           row.append(idle);
         }
         row.append(group, action, details);

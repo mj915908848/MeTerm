@@ -27,7 +27,7 @@ function methodBody(source: string, signature: string): string {
 }
 
 // Server info is an SSH-only feature: a local session has no remote side, and a
-// JumpServer session's Koko connection never granted an exec channel. The drawer
+// disconnected session never granted an exec channel. The drawer
 // instance resolves that type once per session, so the panel must read it rather
 // than re-deriving "is this remote?" from its own ideas.
 test('only plain SSH sessions are describable, and the type comes from the drawer', () => {
@@ -46,7 +46,7 @@ test('only plain SSH sessions are describable, and the type comes from the drawe
   );
 });
 
-// Switching to a local/JumpServer tab must stop the 5s poll and hide the panel.
+// Switching to a local tab must stop the 5s poll and hide the panel.
 // Keeping the panel visible with a placeholder is what this replaced.
 test('switching to a session without remote server info stops polling and hides the panel', () => {
   const body = methodBody(panel, '  syncToActiveSession(): void {');
@@ -118,25 +118,5 @@ test('the toolbar renders the entry from the shared predicate', () => {
   assert.ok(
     !toolbar.includes('executorType'),
     'toolbar must not re-derive the session type — use hasRemoteServerInfo',
-  );
-});
-
-// The backend used to answer every non-SSH session with the *local* machine's
-// hostname/OS. For a JumpServer session that labelled this machine's data as the
-// remote asset's; it now has to refuse instead.
-test('the backend refuses a JumpServer session instead of returning local info', () => {
-  const rust = fs.readFileSync(
-    new URL('../src-tauri/src/server/server_info.rs', import.meta.url),
-    'utf8',
-  );
-  const start = rust.indexOf('pub async fn handle_server_info');
-  assert.ok(start >= 0, 'handle_server_info not found');
-  const head = rust.slice(start, rust.indexOf('// SSH session — run commands via exec channel'));
-  const rejectAt = head.indexOf('"jumpserver"');
-  const localAt = head.indexOf('handle_local_server_info(&req_type)');
-  assert.ok(rejectAt > 0, 'the jumpserver branch must be handled explicitly');
-  assert.ok(
-    localAt > rejectAt,
-    'the local-info branch must come after the jumpserver rejection, so jumpserver never reaches it',
   );
 });

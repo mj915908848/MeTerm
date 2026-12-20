@@ -220,7 +220,7 @@ pub struct Session {
     /// Encoding name (utf-8 by default, can be gbk/big5/etc.)
     pub encoding_name: Mutex<String>,
 
-    /// Executor type: "local-shell", "ssh", "jumpserver"
+    /// Executor type: "local-shell", "ssh"
     pub executor_type: Mutex<String>,
 
     /// 终端窗口标题(OSC 0/2,由 osc_filter 旁路记录)。空 = shell 未设置过。
@@ -236,7 +236,7 @@ pub struct Session {
 
     /// Last failure encountered while initializing SFTP, if any. Surfaced
     /// in the `SFTP_NOT_AVAILABLE` error so the frontend can show *why*
-    /// it never became ready (e.g. "subsystem rejected by Koko") rather
+    /// it never became ready rather
     /// than the generic "not ready yet, please retry".
     pub sftp_init_error: Mutex<Option<String>>,
 

@@ -1,3 +1,4 @@
+import { icon as uiIcon } from './icons';
 /**
  * file-sidebar.ts — Left sidebar file manager (tree view)
  *
@@ -47,7 +48,7 @@ interface SidebarInstance {
   currentRootPath: string;
   /**
    * Whether the tree root should auto-follow FileManager's currentPath.
-   * Starts true so JumpServer auto-cd (root → asset dir) is picked up
+   * Starts true so the initial directory change is picked up
    * even when the sidebar was opened mid-connection. Set to false once
    * the user manually navigates the tree (breadcrumb edit, lock toggle).
    */
@@ -223,7 +224,7 @@ class SidebarManagerClass {
 
     this.sidebars.set(sessionId, instance);
 
-    // Recursive search row (server-side: walkdir local / read_dir SFTP+JumpServer).
+    // Recursive search row (server-side: walkdir local / read_dir SFTP).
     const searchRow = element.querySelector('.sidebar-search-row') as HTMLElement;
     const searchInput = element.querySelector('.sidebar-search-input') as HTMLInputElement;
     const searchClear = element.querySelector('.sidebar-search-clear') as HTMLButtonElement;
@@ -357,6 +358,10 @@ class SidebarManagerClass {
     TerminalRegistry.resizeAll();
   }
 
+  getRootPath(sessionId: string): string | undefined {
+    return this.sidebars.get(sessionId)?.tree?.getRootPath();
+  }
+
   has(sessionId: string): boolean {
     return this.sidebars.has(sessionId);
   }
@@ -424,26 +429,21 @@ class SidebarManagerClass {
         <div class="sidebar-breadcrumb"></div>
         <div class="sidebar-actions">
           <button class="btn-sidebar-switch-mode" title="${t('sidebarSwitchView')}">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="12" rx="2"/><line x1="1" y1="10.5" x2="15" y2="10.5"/></svg>
+            ${uiIcon('panelBottom', 12)}
           </button>
           <button class="btn-sidebar-transfers" title="${t('transferList')}">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 12V4M1.5 6.5L4 4l2.5 2.5"/><path d="M12 4v8M9.5 9.5L12 12l2.5-2.5"/>
-            </svg>
+            ${uiIcon('arrowUpDown', 12)}
           </button>
           <button class="btn-sidebar-lock" title="${t('sidebarUnlockRoot')}">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="7" width="10" height="7" rx="1.5"/>
-              <path d="M5 7V5a3 3 0 0 1 6 0" />
-            </svg>
+            ${uiIcon('lockKeyhole', 12)}
           </button>
           <button class="btn-sidebar-search" title="搜索文件">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg>
+            ${uiIcon('search', 12)}
           </button>
         </div>
       </div>
       <div class="sidebar-search-row" style="display:none">
-        <span class="sidebar-search-icon"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><line x1="10.5" y1="10.5" x2="14" y2="14"/></svg></span>
+        <span class="sidebar-search-icon">${uiIcon('search', 12)}</span>
         <input class="sidebar-search-input" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" />
         <button class="sidebar-search-clear" type="button" tabindex="-1" style="display:none">&times;</button>
       </div>
@@ -457,7 +457,7 @@ class SidebarManagerClass {
             <button class="stf-btn" data-filter="active" title="${t('transferFilterActive')}">●</button>
           </div>
           <button class="stf-clear" title="${t('transferClearHistory')}">
-            <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M5 2V1h6v1h4v1H1V2h4zm1 3v8h1V5H6zm3 0v8h1V5H9zM2 4l1 11h10l1-11H2z" fill="currentColor"/></svg>
+            ${uiIcon('trash2', 11)}
           </button>
         </div>
         <div class="sidebar-transfer-list"></div>
@@ -613,7 +613,7 @@ class SidebarManagerClass {
    * underlying SFTP listing is forced fresh:
    *   - terminal CWD tracking / breadcrumb edit / drag-to-breadcrumb /
    *     lock toggle → true (user did something, give fresh data)
-   *   - FileManager auto-follow (e.g. JumpServer auto-cd) → false
+   *   - FileManager auto-follow → false
    *     (drawer just populated the cache, hit it for a near-instant render)
    */
   private async changeTreeRoot(
@@ -713,20 +713,22 @@ class SidebarManagerClass {
       instance.element.style.setProperty('--sidebar-width', `${newWidth}px`);
     };
 
-    const onMouseUp = () => {
+    const finishDrag = () => {
       if (!isResizing) return;
       isResizing = false;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
       instance.element.classList.remove('resizing');
       document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
+      document.removeEventListener('mouseup', finishDrag);
+      window.removeEventListener('blur', finishDrag);
       updateSettings({ sidebarWidth: instance.width });
       TerminalRegistry.resizeAll();
       this.updateBreadcrumb(instance, instance.currentRootPath);
     };
 
     handle.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || isResizing) return;
       e.preventDefault();
       isResizing = true;
       startX = e.clientX;
@@ -735,7 +737,8 @@ class SidebarManagerClass {
       document.body.style.userSelect = 'none';
       instance.element.classList.add('resizing');
       document.addEventListener('mousemove', onMouseMove);
-      document.addEventListener('mouseup', onMouseUp);
+      document.addEventListener('mouseup', finishDrag);
+      window.addEventListener('blur', finishDrag);
     });
 
     const presets = [240, 320, 400];
@@ -894,15 +897,9 @@ class SidebarManagerClass {
     lockBtn.classList.toggle('active', instance.locked);
     lockBtn.title = instance.locked ? t('sidebarLockRoot') : t('sidebarUnlockRoot');
     if (instance.locked) {
-      lockBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="7" width="10" height="7" rx="1.5"/>
-        <path d="M5 7V5a3 3 0 0 1 6 0v2"/>
-      </svg>`;
+      lockBtn.innerHTML = uiIcon('lockKeyhole', 12);
     } else {
-      lockBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="7" width="10" height="7" rx="1.5"/>
-        <path d="M5 7V5a3 3 0 0 1 6 0" />
-      </svg>`;
+      lockBtn.innerHTML = uiIcon('lockKeyholeOpen', 12);
     }
   }
 
@@ -996,7 +993,7 @@ class SidebarManagerClass {
 
     let revealHtml = '';
     if (r.type === 'download' && r.status === 'completed' && r.savePath) {
-      revealHtml = `<button class="st-action st-reveal" data-action="reveal" data-id="${r.id}" data-save-path="${escapeHtml(r.savePath)}" title="${escapeHtml(r.savePath)}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h3.879a1.5 1.5 0 0 1 1.06.44L8.562 3.5H13.5A1.5 1.5 0 0 1 15 5v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 12.5v-9z" fill="currentColor"/></svg></button>`;
+      revealHtml = `<button class="st-action st-reveal" data-action="reveal" data-id="${r.id}" data-save-path="${escapeHtml(r.savePath)}" title="${escapeHtml(r.savePath)}">${uiIcon('folderOpen', 12)}</button>`;
     }
 
     const date = new Date(r.timestamp).toLocaleString(getLanguage() === 'zh' ? 'zh-CN' : 'en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -1037,9 +1034,7 @@ class SidebarManagerClass {
 
     // Long-term follower: re-mirror FileManager's currentPath whenever it
     // changes, until the user explicitly navigates the sidebar tree
-    // (breadcrumb edit → followingFm=false) or locks it. This is what
-    // makes the JumpServer auto-cd (load `/`, then load `/asset-name`)
-    // reach the tree root.
+    // (breadcrumb edit → followingFm=false) or locks it.
     if (!instance.fmPathUnsub) {
       instance.fmPathUnsub = fm.addPathListener((path: string) => {
         if (!instance.isOpen) return;
@@ -1059,11 +1054,6 @@ class SidebarManagerClass {
     }
 
     // Use the FM's last-loaded state if it ever loaded a directory.
-    // The earlier check `currentPath !== '/'` was wrong for JumpServer
-    // assets whose home IS the root (no auto-cd into a single subdir):
-    // we'd treat "FM idle at /" as "FM hasn't loaded yet" and wait
-    // forever for a path event that never came. `hasLoaded()` makes the
-    // distinction explicit.
     if (fm.hasLoaded()) {
       const currentPath = fm.getCurrentPath();
       try {

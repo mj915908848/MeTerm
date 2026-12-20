@@ -8,76 +8,68 @@
 import { TabManager } from './tabs';
 import { watchTerminalWake } from './terminal-wake';
 import { TerminalRegistry } from './terminal';
-import { enterMirror, exitMirror } from './viewer-mirror';
-import { ServerInfoPanel } from './server-info-panel';
-import { DrawerManager } from './drawer';
-import { SidebarManager } from './file-sidebar';
-import { getAllLeaves } from './split-pane';
+import { enterMirror,exitMirror } from './viewer-mirror';
 import { AICapsuleManager } from './ai-capsule';
 import { loadSettings } from './themes';
 import { hydrateSettingsSecretPresenceFromStorage } from './settings-secrets';
-import { changedSettingKeys, isLiveAppearanceOnly } from './settings-sync';
-import { applyWindowOpacity, applyAiBarOpacity, applyVibrancy, resolveThemeAttr, applyColorScheme, applyBackgroundImage } from './appearance';
-import { applyUiFont } from './fonts';
+import { changedSettingKeys,isLiveAppearanceOnly } from './settings-sync';
+import { applyWindowOpacity,applyAiBarOpacity,applyVibrancy,applyColorScheme,applyBackgroundImage } from './appearance';
 import { setHomeViewSettings } from './home';
-import { updateGalleryView, setGalleryViewSettings } from './gallery';
+import { updateGalleryView,setGalleryViewSettings } from './gallery';
 import { t } from './i18n';
 import { setLanguage } from './i18n';
-import { updateSSHHomeView, exportConnectionsToFile, formatSSHExportResult, importConnectionsFromJSON, type SSHConnectionConfig } from './ssh';
+import { updateSSHHomeView,exportConnectionsToFile,formatSSHExportResult,importConnectionsFromJSON,type SSHConnectionConfig } from './ssh';
 import { StatusBar } from './status-bar';
 import { invoke } from '@tauri-apps/api/core';
-import { emit, emitTo, listen } from '@tauri-apps/api/event';
+import { emitTo,listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { confirmSystem, showInfoSystem, showAboutDialog, showHideToTrayDialog, requestQuitWithConfirm, syncTrayLanguage } from './window-lifecycle';
+import { confirmSystem,showInfoSystem,showAboutDialog,showHideToTrayDialog,requestQuitWithConfirm,syncTrayLanguage } from './window-lifecycle';
 import { readTextFile } from '@tauri-apps/plugin-fs';
-import { performCopy, performPaste, performSelectAll } from './clipboard-actions';
+import { performCopy,performPaste,performSelectAll } from './clipboard-actions';
 import { notifyUser } from './notify';
 import {
-  activateTab,
-  showHomeView, hideHomeView, showGalleryView, hideGalleryView,
-  openSettings,
-  syncPaneStatusBar, syncConnectionStatusBar, connectionLabelFor,
+activateTab,
+showHomeView,hideHomeView,showGalleryView,hideGalleryView,
+openSettings,
+syncConnectionStatusBar,connectionLabelFor,
 } from './view-manager';
 import {
-  createNewSession,
-  closeAllSessions, createNewWindowNearCurrent,
+createNewSession,
+closeAllSessions,createNewWindowNearCurrent,
 } from './session-actions';
 import {
-  renderTabs, syncTabMarqueeState,
-  syncTabProgressLayers, syncGalleryProgressBars,
+renderTabs,syncTabMarqueeState,
+syncTabProgressLayers,syncGalleryProgressBars,
 } from './tab-renderer';
 import {
-  renderToolbarActions,
-  WIN_ICON_MAXIMIZE, WIN_ICON_RESTORE,
+renderToolbarActions,
+WIN_ICON_MAXIMIZE,WIN_ICON_RESTORE,
 } from './toolbar';
-import { showShellContextMenu, showCustomContextMenu } from './context-menu';
+import { showShellContextMenu,showCustomContextMenu } from './context-menu';
 import { handleSSHConnect } from './ssh-handler';
 import { checkUpdateNow } from './updater';
 import {
-  showReconnectOverlay, removeReconnectOverlay,
-  showKickedOverlay,
-  showMasterApprovalDialog,
-  reclaimSessionIds, hideReclaimButton, syncReclaimOverlayForActiveTab,
-  } from './overlays';
+showReconnectOverlay,removeReconnectOverlay,
+showKickedOverlay,
+showMasterApprovalDialog,
+reclaimSessionIds,hideReclaimButton,syncReclaimOverlayForActiveTab,
+} from './overlays';
 import {
-  port, authToken, metermReady, setPort, setAuthToken, setMetermReady,
-  settings, setSettings,
-  isHomeView, isGalleryView, supportsConnectionWorkflow,
-  sshConfigMap, sessionProgressMap,
-  isMacPlatform, isWindowsPlatform,
-  setLastFocusedMainWindowLabel,
+port,authToken,metermReady,settings,setSettings,
+isHomeView,isGalleryView,supportsConnectionWorkflow,supportsCommandTracking,
+sshConfigMap,sessionProgressMap,
+isMacPlatform,isWindowsPlatform
 } from './app-state';
-import { flushMainWindowGeometry, trackMainWindowGeometry } from './window-geometry';
-import { restoreActiveJumpServersFromStorage } from './jumpserver-handler';
+import { flushMainWindowGeometry,trackMainWindowGeometry } from './window-geometry';
 import { requestEditorCloseBeforeLastMainWindow } from './last-main-editor-close';
 import { waitForEditorReady } from './file-editor-bridge';
 import {
-  EDITOR_MAIN_CLOSE_REQUEST_EVENT,
-  EDITOR_MAIN_CLOSE_RESULT_EVENT,
-  EDITOR_WINDOW_LABEL,
-  type EditorMainCloseResult,
+EDITOR_MAIN_CLOSE_REQUEST_EVENT,
+EDITOR_MAIN_CLOSE_RESULT_EVENT,
+EDITOR_WINDOW_LABEL,
+type EditorMainCloseResult,
 } from './file-editor-events';
 
 async function requestEditorCloseWithConfirmation(): Promise<boolean> {
@@ -178,7 +170,6 @@ export function setupDomEventListeners(): void {
   // TabManager subscription
   TabManager.subscribe(() => {
     StatusBar.setSessionCount(TabManager.tabs.length);
-    syncPaneStatusBar();
     syncConnectionStatusBar();
     renderTabs();
     renderToolbarActions();
@@ -189,84 +180,6 @@ export function setupDomEventListeners(): void {
       updateGalleryView();
     }
   });
-
-  // Split pane focus change: update drawer/AI to follow focused pane
-  document.addEventListener('split-pane-focus-changed', ((e: CustomEvent<{ paneId: string; sessionId: string }>) => {
-    const { paneId, sessionId } = e.detail;
-    const activeTab = TabManager.getActiveTab();
-    if (!activeTab) return;
-
-    activeTab.focusedPaneId = paneId;
-
-    // Update tab title/status from newly focused session
-    const mt = TerminalRegistry.get(sessionId);
-    if (mt) {
-      activeTab.title = mt.shellTitle || mt.title;
-      activeTab.status = mt.ended ? 'ended' : (mt.ws || mt.transport?.connected) ? 'connected' : 'disconnected';
-    }
-
-    // Switch drawer/AI bar to focused session (side panel stays put within same tab)
-    DrawerManager.hideAll();
-    if (DrawerManager.has(sessionId)) {
-      DrawerManager.mountTo(sessionId, terminalPanelEl);
-      DrawerManager.show(sessionId);
-    }
-    // File sidebar (per-session FileManager) follows the focused pane too,
-    // mirroring the drawer above — but only when the tab's sidebar is open, and
-    // keep a single open carrier per tab so connection-sidebar mutual-exclusivity
-    // (which closes the focused session's sidebar) stays correct. Clicking a pane
-    // does NOT re-run activateTab, so without this the sidebar shows the previous
-    // pane's stale files and the open flag drifts off the focused session.
-    if (loadSettings().fileManagerMode === 'sidebar') {
-      const sbLeaves = getAllLeaves(activeTab.splitRoot);
-      if (sbLeaves.some((l) => SidebarManager.isOpen(l.sessionId))) {
-        SidebarManager.hideAll();
-        const mainContent = document.getElementById('main-content');
-        if (mainContent) {
-          if (!SidebarManager.has(sessionId)) SidebarManager.create(sessionId);
-          SidebarManager.mountTo(sessionId, mainContent);
-          for (const l of sbLeaves) {
-            if (l.sessionId !== sessionId) SidebarManager.markOpen(l.sessionId, false);
-          }
-          SidebarManager.show(sessionId);
-        }
-      }
-    }
-    // Only switch AI Bar, keep side panel as-is (shared within tab)
-    AICapsuleManager.switchBarOnly(sessionId, terminalPanelEl);
-    if (supportsConnectionWorkflow && ServerInfoPanel.isOpen()) ServerInfoPanel.syncToActiveSession();
-    TerminalRegistry.focusTerminal(sessionId);
-
-    // Phase 2: refresh the status-bar pane capsule for the
-    // newly-focused pane. (Its total is unchanged, but the number
-    // moves.)
-    syncPaneStatusBar();
-
-    TabManager.notify();
-  }) as EventListener);
-
-  // Split ratio change: persist to tab data
-  document.addEventListener('split-ratio-changed', ((e: CustomEvent<{ branchId: string; ratio: number }>) => {
-    const activeTab = TabManager.getActiveTab();
-    if (!activeTab) return;
-    TabManager.updateSplitRatio(activeTab.id, e.detail.branchId, e.detail.ratio);
-  }) as EventListener);
-
-  // Drag-to-rearrange: drop on the CENTER → swap (replace); drop near an EDGE →
-  // insert the pane on that side. Then re-render + re-mount.
-  document.addEventListener('pane-move-request', ((e: CustomEvent<{ sourcePaneId: string; targetPaneId: string; edge: 'center' | 'left' | 'right' | 'top' | 'bottom' }>) => {
-    const activeTab = TabManager.getActiveTab();
-    if (!activeTab) return;
-    const { sourcePaneId, targetPaneId, edge } = e.detail;
-    if (edge === 'center') {
-      TabManager.swapPanes(activeTab.id, sourcePaneId, targetPaneId);
-    } else {
-      const direction = (edge === 'left' || edge === 'right') ? 'horizontal' : 'vertical';
-      const before = edge === 'left' || edge === 'top';
-      TabManager.movePane(activeTab.id, sourcePaneId, targetPaneId, direction, before);
-    }
-    void activateTab(activeTab.id).then(() => renderTabs());
-  }) as EventListener);
 
   // Window aspect ratio helper
   function updateWindowAspectRatio(): void {
@@ -409,12 +322,10 @@ export function setupDomEventListeners(): void {
   }) as EventListener);
 
   // 会话被远端(手机)显式删除:自动关闭对应标签。
-  // 分屏 tab(多面板)不整个关——只让该面板显示已结束,避免误伤其他面板。
   document.addEventListener('session-deleted', ((e: CustomEvent<{ sessionId: string }>) => {
     const { sessionId } = e.detail;
-    const tab = TabManager.tabs.find((t) =>
-      getAllLeaves(t.splitRoot).some((l) => l.sessionId === sessionId));
-    if (tab && getAllLeaves(tab.splitRoot).length === 1) {
+    const tab = TabManager.findTabBySessionId(sessionId);
+    if (tab) {
       void TabManager.closeTab(tab.id);
     }
   }) as EventListener);
@@ -448,30 +359,15 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     return event.target_window === currentWindowLabel || event.target_window === 'all';
   };
 
-  // ── Last-focused main window tracking (for JumpServer multi-window routing) ──
-  // When this window gains focus, broadcast to all windows
   void getCurrentWindow().listen('tauri://focus', () => {
-    setLastFocusedMainWindowLabel(currentWindowLabel);
-    void emit('main-window-focused', { label: currentWindowLabel });
     // Normal app foregrounding does not necessarily fire visibilitychange.
     // Repair only xterm's macOS renderer here; PTY/TUI SIGWINCH recovery stays
     // scoped to actual sleep/lock.
     if (isMacPlatform && metermReady) {
       TerminalRegistry.refreshRenderingAfterFocus();
     }
-  });
-  // When another main window broadcasts its focus
-  void listen<{ label: string }>('main-window-focused', (event) => {
-    setLastFocusedMainWindowLabel(event.payload.label);
-  });
 
-  // ── Sync activeJumpServers state across windows ──
-  // When another window authenticates a JumpServer, re-read from localStorage
-  void listen('jumpserver-state-changed', () => {
-    restoreActiveJumpServersFromStorage();
-    renderToolbarActions();
   });
-
   // Handle individual window close (red X button)
   // Must be registered BEFORE ensureMeTermReady() so windows can always be closed
   void listen<{ target_window: string }>('window-close-requested', async (event) => {
@@ -519,7 +415,7 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     if (TabManager.tabs.length > 0) await closeAllSessions();
     // Close auxiliary windows when the last main window is closing.
     if (mainWindowCount <= 1) {
-      for (const label of ['jumpserver-browser', 'about']) {
+      for (const label of ['about']) {
         const w = await WebviewWindow.getByLabel(label);
         if (w) void w.close();
       }
@@ -705,6 +601,8 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
   });
 
   // Listen for settings changes from the settings window
+  // Font shortcuts can update the shared settings before this event arrives.
+  let trackingEnabled = settings.commandTracking !== false;
   void listen('settings-changed', () => {
     // The settings window already committed native changes and published only
     // versioned presence flags. Other windows must not re-open Keychain.
@@ -715,8 +613,10 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     // Dragging an opacity slider sends a stream of these. Reloading fonts,
     // re-theming every terminal and rebuilding the home view for each one made
     // the drag stutter, so purely visual changes take the short path.
-    if (isLiveAppearanceOnly(changedSettingKeys(previous, settings))) {
+    const trackingChanged = supportsCommandTracking && (settings.commandTracking !== false) !== trackingEnabled;
+    if (!trackingChanged && isLiveAppearanceOnly(changedSettingKeys(previous, settings))) {
       applyWindowOpacity(settings.opacity);
+      TerminalRegistry.setWindowOpacity(settings.opacity);
       applyAiBarOpacity(settings.aiBarOpacity);
       applyBackgroundImage(settings, terminalPanelEl);
       void applyVibrancy(settings.enableVibrancy);
@@ -730,15 +630,14 @@ export function setupTauriEventListeners(currentWindowLabel: string): void {
     applyAiBarOpacity(settings.aiBarOpacity);
     applyBackgroundImage(settings, terminalPanelEl);
     void applyVibrancy(settings.enableVibrancy);
-    applyUiFont(settings.uiFontFamily);
-    void TerminalRegistry.setSettings(settings);
+    const enabled = settings.commandTracking !== false;
+    if (supportsCommandTracking && enabled !== trackingEnabled) {
+      trackingEnabled = enabled;
+      AICapsuleManager.syncCommandTracking(enabled);
+    }
     void syncTrayLanguage();
     renderTabs();
     renderToolbarActions();
-
-    // Update native window title bar theme
-    const nativeTheme = resolveThemeAttr(settings.colorScheme) === 'light' ? 'light' as const : 'dark' as const;
-    void getCurrentWindow().setTheme(nativeTheme);
 
     if (isHomeView) {
       hideHomeView();

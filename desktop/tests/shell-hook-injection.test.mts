@@ -50,7 +50,7 @@ interface HarnessOptions {
   /**
    * What `ssh_host_identity` answers: a host identity string (an SSH session with
    * an exec channel), or null/absent for "this session has no exec channel"
-   * (local, JumpServer). `probeThrows` models the call itself failing.
+   * (local). `probeThrows` models the call itself failing.
    */
   hostIdentity?: string | null;
   probeThrows?: boolean;
@@ -515,7 +515,7 @@ test('a session with no exec channel injects unguarded, as it always did', async
   h.mod.injectShellHook('s1');
   await h.settle();
 
-  assert.equal(h.inputs.length, 1, 'local and JumpServer sessions have nothing to compare against');
+  assert.equal(h.inputs.length, 1, 'local sessions have nothing to compare against');
   assert.ok(!h.inputs[0].includes('__meterm_id='), 'so no comparison is added to their command');
 });
 

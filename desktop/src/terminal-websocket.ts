@@ -1,23 +1,17 @@
 import {
-  decodeHello,
-  decodeMessage,
-  encodeMessage,
-  ErrSessionNotFound,
-  ErrKicked,
-  MsgError,
-  MsgHello,
-  MsgOutput,
-  MsgPong,
-  MsgResize,
-  MsgRoleChange,
-  MsgSessionEnd,
-  MsgSetEncoding,
-  MsgMasterRequestNotify,
-  MsgOscEvent,
+decodeHello,
+decodeMessage,ErrSessionNotFound,
+ErrKicked,
+MsgError,
+MsgHello,
+MsgOutput,
+MsgPong,
+MsgResize,
+MsgRoleChange,
+MsgSessionEnd,MsgMasterRequestNotify,
+MsgOscEvent
 } from './protocol';
-import { DrawerManager } from './drawer';
-import { filterPostResizeNewlines } from './terminal-resize';
-import { applyMirror, clearMirror, enterMirror, exitMirror, isMirrored } from './viewer-mirror';
+import { applyMirror,clearMirror,enterMirror,exitMirror,isMirrored } from './viewer-mirror';
 import { IpcTransport } from './terminal-transport';
 import { feedThumbnail } from './terminal-thumbnail-feed';
 import type { AppSettings } from './themes';
@@ -31,6 +25,8 @@ const PONG_RTT_UNKNOWN = 0xFFFFFFFF;
 const outputDecoders = new WeakMap<ManagedTerminal, TextDecoder>();
 
 export interface WsCallbacks {
+  onTransportReady: (id: string, transport: IpcTransport) => void;
+  onDisconnect: (id: string) => void;
   scheduleSettleResize: (mt: ManagedTerminal) => void;
   getSettings: () => AppSettings | null;
   sendEncoding: (mt: ManagedTerminal, encoding: string) => void;
@@ -71,11 +67,7 @@ export function handleIncomingMessage(
   }
 
   if (type === MsgOutput) {
-    let outData: Uint8Array | null = payload;
-    if (mt._postResizeNewlineFilter > 0) {
-      outData = filterPostResizeNewlines(mt, outData);
-      if (!outData) return;
-    }
+    const outData = payload;
 
     const outListeners = callbacks.getOutputListeners(mt.id);
     if (outListeners && outListeners.size > 0) {
@@ -171,7 +163,7 @@ export function handleIncomingMessage(
     }
     mt.ended = true;
     mt.onStatus('ended');
-    DrawerManager.notifyDisconnect(mt.id);
+    callbacks.onDisconnect(mt.id);
     if (closeFn) closeFn();
     return;
   }
@@ -214,20 +206,23 @@ export function handleIncomingMessage(
 }
 
 async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks, recovering = false): Promise<void> {
-  if (mt.ended || mt.ipcConnecting) return;
+  if (mt.ended || mt.ipcConnecting || mt.transport) return;
+  mt.ipcConnecting = true;
   mt.commandTracker = undefined;
-  mt.onStatus('connecting');
   const transport = new IpcTransport(mt.id, mt.clientId);
 
+  // Native output may arrive before connect() resolves. Once attached, only
+  // the current transport may deliver output, even if a callback was queued.
+  let pending = true;
   transport.onmessage = (data) => {
-    if (mt.ended) return;
+    if (mt.ended || (!pending && mt.transport !== transport)) return;
     handleIncomingMessage(mt, data, callbacks, () => transport.close());
   };
   transport.onclose = () => {
     transport.onmessage = null;
     if (mt.transport === transport) {
       mt.transport = null;
-      DrawerManager.notifyDisconnect(mt.id);
+      callbacks.onDisconnect(mt.id);
       // The backend dropped this connection (stale heartbeat while the window
       // was hidden or asleep). Re-attach with the same client id so the
       // session is not reaped behind a terminal that still looks alive.
@@ -235,8 +230,9 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks, recoverin
     }
   };
 
-  mt.ipcConnecting = true;
   try {
+    mt.onStatus('connecting');
+    if (mt.ended) return;
     await transport.connect();
   } catch (e) {
     transport.onmessage = null;
@@ -252,6 +248,7 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks, recoverin
     mt.onStatus('disconnected');
     return;
   } finally {
+    pending = false;
     mt.ipcConnecting = false;
   }
 
@@ -265,7 +262,9 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks, recoverin
   mt.transport = transport;
   mt.clientId = transport.clientId;
   mt.onStatus('connected');
+  if (mt.ended || mt.transport !== transport) return;
   document.dispatchEvent(new CustomEvent('meterm-terminal-connected', { detail: { sessionId: mt.id } }));
+  if (mt.ended || mt.transport !== transport) return;
   callbacks.scheduleSettleResize(mt);
 
   const settings = callbacks.getSettings();
@@ -273,7 +272,7 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks, recoverin
     callbacks.sendEncoding(mt, settings.encoding);
   }
 
-  DrawerManager.setTransport(mt.id, transport);
+  callbacks.onTransportReady(mt.id, transport);
 }
 
 const IPC_MAX_RECONNECT_ATTEMPTS = 5;
@@ -287,11 +286,14 @@ function scheduleIpcReconnect(mt: ManagedTerminal, callbacks: WsCallbacks): void
   const delay = Math.min(250 * Math.pow(2, mt.reconnectAttempt), 4000);
   mt.reconnectAttempt += 1;
   mt.onStatus('reconnecting');
+  if (mt.ended || mt.transport) return;
   if (mt.reconnectTimer) clearTimeout(mt.reconnectTimer);
-  mt.reconnectTimer = setTimeout(() => {
+  const timer = setTimeout(() => {
+    if (mt.reconnectTimer !== timer) return;
     mt.reconnectTimer = null;
     if (!mt.ended) void connectIpc(mt, callbacks);
   }, delay);
+  mt.reconnectTimer = timer;
 }
 
 export function connectTerminal(mt: ManagedTerminal, callbacks: WsCallbacks, recovering = false): void {

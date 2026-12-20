@@ -1,3 +1,4 @@
+import appIconUrl from '../src-tauri/icons/icon.svg';
 import { shortcutLabel } from './shortcuts';
 /**
  * home-connection-manager.ts — the home page's saved-connection manager.
@@ -25,7 +26,6 @@ import { createOverlayScrollbar } from './overlay-scrollbar';
 import { loadPinned, renderSidebarList } from './home-side';
 import {
   collectAllConnections,
-  createAssetHistoryRow,
   renderStartLists,
   setStartEditDelegate,
   editConnection,
@@ -40,7 +40,7 @@ import {
 import {
   assignConnectionsToGroup,
   createGroup,
-  getJSAssetHistoryByFrequency,
+  loadGroupColors,
   loadGroupMap,
   loadGroupOrder,
   setGroupColor,
@@ -53,7 +53,6 @@ import { icon } from './icons';
 import { showGroupSortMenu } from './group-sort-menu';
 import { UNGROUPED_GROUP } from './connection-sort';
 import { createEmbeddedSSHForm, loadRecentConnections, type SSHConnectionConfig } from './ssh';
-import type { JumpServerConfig } from './jumpserver-api';
 
 /** Bilingual text for strings that are not in the i18n table or carry a count. */
 const L = (zh: string, en: string): string => (settings?.language === 'zh' ? zh : en);
@@ -71,7 +70,7 @@ let editing = false;
  */
 let shown: string | null = null;
 
-const MORE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></svg>';
+const MORE_ICON = icon('more', 14);
 
 interface Mounted {
   root: HTMLElement;
@@ -103,7 +102,7 @@ function iconButton(svg: string, label: string, onClick: (el: HTMLButtonElement)
   b.innerHTML = svg;
   b.title = label;
   b.setAttribute('aria-label', label);
-  b.setAttribute('aria-haspopup', 'menu');
+  if (svg === MORE_ICON) b.setAttribute('aria-haspopup', 'menu');
   b.onclick = () => onClick(b);
   return b;
 }
@@ -116,53 +115,66 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   const left = document.createElement('div');
   left.className = 'hcm-list-pane';
 
+  const brand = document.createElement('div');
+  brand.className = 'library-brand';
+  brand.innerHTML = `<img src="${appIconUrl}" width="24" height="24" alt="" draggable="false"><strong>MeTerm</strong>`;
+  left.append(brand);
+
   const toolbar = document.createElement('div');
   toolbar.className = 'hcm-toolbar';
   const searchWrap = document.createElement('div');
   searchWrap.className = 'home-side-search hcm-search';
-  searchWrap.innerHTML = `<span class="home-side-search-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span>`;
+  searchWrap.innerHTML = `<span class="home-side-search-icon">${icon('search')}</span>`;
   const searchInput = document.createElement('input');
   searchInput.className = 'home-side-search-input';
   searchInput.type = 'text';
   searchInput.id = 'hcm-search';
   searchInput.placeholder = L('筛选连接…', 'Filter connections…');
   searchInput.setAttribute('aria-label', searchInput.placeholder);
+  function clearFilter() {
+    searchInput.value = '';
+    searchInput.dispatchEvent(new Event('input'));
+    searchInput.focus();
+  }
   if (supportsConnectionWorkflow) {
-    searchInput.type = 'button';
-    searchInput.value = L('全局搜索…', 'Search all…');
-    searchInput.setAttribute('aria-label', t('globalSearch'));
-    searchInput.onclick = () => document.dispatchEvent(new Event('open-global-search'));
-    searchInput.addEventListener('filter-connections', event => {
-      const query = (event as CustomEvent<string>).detail;
-      searchInput.dataset.filter = query;
-      if (library) { category = 'all'; groupFilter = ''; picked = []; anchor = null; }
-      searchInput.value = query || L('全局搜索…', 'Search all…');
-      clear.hidden = !query;
-      renderList();
-    });
-    const clear = document.createElement('button');
-    clear.type = 'button';
-    clear.hidden = true;
+    searchInput.placeholder = L('名称、地址或分组', 'Name, host or group');
+    searchInput.setAttribute('aria-label', searchInput.placeholder);
+    searchInput.title = searchInput.placeholder + (isMacPlatform ? ' · ⌘F' : ' · Ctrl+F');
+    searchInput.autocomplete = 'off';
+    searchInput.spellcheck = false;
+    const clear = iconButton(icon('x', 13), L('清除筛选', 'Clear filter'), clearFilter);
     clear.className = 'hcm-clear';
-    clear.textContent = '×';
-    clear.title = L('清除筛选', 'Clear filter');
-    clear.onclick = () => searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
+    clear.hidden = true;
     searchWrap.append(searchInput, clear);
+    searchInput.addEventListener('input', () => {
+      clear.hidden = !searchInput.value;
+      picked = [];
+      anchor = null;
+      renderList();
+      list.scrollTop = 0;
+      if (browsing()) startContent.scrollTop = 0;
+    });
+    searchInput.addEventListener('filter-connections', event => {
+      category = 'all';
+      groupFilter = '';
+      searchInput.value = (event as CustomEvent<string>).detail;
+      searchInput.dispatchEvent(new Event('input'));
+    });
+    brand.append(iconButton(icon('search'), t('globalSearch') + ' · ' +
+      shortcutLabel('search', settings?.shortcuts, isMacPlatform),
+      () => document.dispatchEvent(new Event('open-global-search'))));
   } else searchWrap.appendChild(searchInput);
-  if (supportsConnectionWorkflow) searchInput.title = t('globalSearch') + ' · ' + shortcutLabel('search', settings?.shortcuts, isMacPlatform);
-  // New connection / new group live behind one "+" so the list starts higher.
+  const newGroup = () => showGroupModal('', '', (name, color) => {
+    createGroup(name);
+    if (color) setGroupColor(name, color);
+    announce();
+  });
   const addBtn = iconButton(icon('plus'), L('新建', 'New'), (el) => {
     showActionMenu(el, [
       { label: L('新建 SSH 连接', 'New SSH connection'), onPick: () => { void open(null, { draft: {} }); } },
       {
         label: L('新建分组', 'New group'),
-        onPick: () => {
-          showGroupModal('', '', (name, color) => {
-            createGroup(name);
-            if (color) setGroupColor(name, color);
-            announce();
-          });
-        },
+        onPick: newGroup,
       },
     ]);
   });
@@ -171,8 +183,12 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   const sortBtn = iconButton(icon('sort'), t('connectionSort'), (el) => {
     showGroupSortMenu(el, [...loadGroupOrder(), UNGROUPED_GROUP], announce);
   });
+  addBtn.setAttribute('aria-haspopup', 'menu');
+  sortBtn.setAttribute('aria-haspopup', 'menu');
   sortBtn.classList.add('hcm-sort-btn');
-  toolbar.append(searchWrap, sortBtn, addBtn);
+  brand.append(sortBtn);
+  if (!supportsConnectionWorkflow || !refreshOverview) brand.append(addBtn);
+  toolbar.append(searchWrap);
   left.appendChild(toolbar);
 
   // The way back to the start content once a connection is selected. Drawn as
@@ -203,16 +219,12 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   createOverlayScrollbar({ viewport: list, container: list });
   left.appendChild(list);
 
-  const workspaceBtn = document.createElement('button');
-  workspaceBtn.type = 'button';
-  workspaceBtn.className = 'hcm-workspace';
-  workspaceBtn.hidden = true;
   const batchBtn = document.createElement('button');
   batchBtn.type = 'button';
-  batchBtn.className = 'hcm-workspace hcm-batch';
+  batchBtn.className = 'hcm-batch';
   batchBtn.hidden = true;
   batchBtn.textContent = L('批量操作…', 'Batch commands…');
-  if (supportsConnectionWorkflow) left.append(workspaceBtn, batchBtn);
+  if (supportsConnectionWorkflow) left.append(batchBtn);
 
   // ── Right pane: whatever is selected ──
   const right = document.createElement('div');
@@ -238,39 +250,24 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     handleConnectionClick(item, undefined, forceNew);
   };
 
-  const selectedHosts = () => {
-    const byKey = new Map(items().map(item => [item.key, item]));
-    return picked.flatMap(key => {
-      const item = byKey.get(key);
-      if (item?.type !== 'ssh') return [];
-      const { name, host, port, username } = item.raw as SSHConnectionConfig;
-      return [{ name, host, port, username }];
-    });
-  };
-  const updateWorkspaceButton = () => {
-    batchBtn.hidden = workspaceBtn.hidden = !supportsConnectionWorkflow || picked.length < 2;
-    if (workspaceBtn.hidden) return;
-    workspaceBtn.disabled = picked.length > 64 || selectedHosts().length !== picked.length;
-    batchBtn.hidden = workspaceBtn.disabled;
-    workspaceBtn.textContent = workspaceBtn.disabled ? t('wsSshOnly') : t('wsFromHosts') + ' · ' + picked.length;
-  };
-  batchBtn.onclick = async () => {
+  const selectedBatch = () => {
+    if (!supportsConnectionWorkflow || picked.length < 2 || picked.length > 64) return null;
     const byKey = new Map(items().map(item => [item.key, item]));
     const selected = picked.map(key => byKey.get(key));
-    if (selected.length < 2 || selected.some(item => item?.type !== 'ssh')) return;
-    (await import('./batch-commands')).openBatchCommands(selected as ConnectionItem[]);
+    return selected.every(item => item?.type === 'ssh') ? selected as ConnectionItem[] : null;
   };
-  workspaceBtn.onclick = async () => {
-    const hosts = selectedHosts();
-    if (hosts.length < 2 || hosts.length !== picked.length) return;
-    (await import('./workspaces')).openHostWorkspace(hosts);
+  const updateBatchButton = () => { batchBtn.hidden = !selectedBatch(); };
+  batchBtn.onclick = async () => {
+    const selected = selectedBatch();
+    if (!selected) return;
+    (await import('./batch-commands')).openBatchCommands(selected);
   };
 
   /** Keep the clicked DOM node mounted so native double-click still fires. */
   const select = (keys: string[], nextAnchor: string | null): void => {
     picked = keys;
     anchor = nextAnchor;
-    updateWorkspaceButton();
+    updateBatchButton();
     if (!supportsConnectionWorkflow) { renderList(); return; }
     for (const row of list.querySelectorAll<HTMLElement>('.home-side-row[data-key]')) {
       const selected = keys.includes(row.dataset.key!);
@@ -283,6 +280,8 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     }
   };
 
+  let libraryScrollTop = 0;
+
   /**
    * Change what the right pane shows (a connection, its form, a new-connection
    * form, or the start content with `null`), asking first if a form has unsaved
@@ -294,12 +293,28 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     const same = key === shown && nextDraft === draft && nextEditing === editing;
     if (same && (key !== null || picked.length === 0)) return;
     if (!same && !(await confirmDiscard())) return;
+    // The overview owns the scroll offset. Moving the list into the
+    // sidebar collapses its content, so capture the offset before render.
+    if (browsing() && (key || nextDraft)) libraryScrollTop = startContent.scrollTop;
     shown = key;
     draft = nextDraft;
     editing = nextEditing;
     picked = key ? [key] : [];
     anchor = key;
     render();
+  };
+
+  const backToLibrary = async (): Promise<void> => {
+    const previous = shown;
+    await open(null);
+    if (!browsing()) return; // Includes a cancelled discard prompt.
+    startContent.scrollTop = libraryScrollTop;
+    list.focus({ preventScroll: true });
+    if (!previous) return;
+    const row = list.querySelector<HTMLElement>(`.home-side-row[data-key="${CSS.escape(previous)}"]`);
+    if (!row) return;
+    select([previous], previous);
+    row.scrollIntoView({ block: 'nearest' });
   };
 
   /** Switch the selected SSH connection between its view and its form. */
@@ -326,28 +341,41 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   function choose(next: typeof category, group = '') {
     category = next;
     groupFilter = group;
+    startContent.scrollTop = 0;
     picked = [];
     anchor = null;
     renderList();
   }
   function renderFilters() {
+    const restore = filters.contains(document.activeElement);
     filters.replaceChildren();
     const add = (name: string, value: typeof category, group = '') => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = name;
+      btn.innerHTML = icon(value === 'pins' ? 'star' : value === 'recent' ? 'recent' : 'folder');
+      const label = document.createElement('span');
+      label.textContent = name;
+      btn.append(label);
       btn.className = 'library-filter';
       btn.setAttribute('aria-pressed', String(category === value && group === groupFilter));
       btn.onclick = () => choose(value, group);
       filters.append(btn);
       return btn;
     };
-    add(L('☆　收藏', '☆  Favorites'), 'pins');
-    add(L('◷　最近访问', '◷  Recent'), 'recent');
+    add(L('收藏', 'Favorites'), 'pins');
+    add(L('最近访问', 'Recent'), 'recent');
     const label = document.createElement('small');
     label.textContent = L('分组', 'Groups');
+    label.append(iconButton(icon('plus'), L('新建分组', 'New group'), newGroup));
     filters.append(label);
-    const groups = new Set([...loadGroupOrder(), ...Object.values(loadGroupMap()).map(visibleGroupName)]);
+    const colors = loadGroupColors();
+    const assignments = loadGroupMap();
+    const groups = new Set([...loadGroupOrder(), ...Object.values(assignments).map(visibleGroupName)]);
+    const sizes = new Map<string, number>();
+    for (const connection of items()) {
+      const group = visibleGroupName(assignments[connection.key]) || UNGROUPED_GROUP;
+      sizes.set(group, (sizes.get(group) ?? 0) + 1);
+    }
     if (category === 'group' && !groups.has(groupFilter) && groupFilter !== UNGROUPED_GROUP) category = 'all';
     groups.add(UNGROUPED_GROUP);
     for (const g of groups) {
@@ -355,6 +383,14 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       const btn = add(g === UNGROUPED_GROUP ? t('homeGroupUngrouped') : g, 'group', g);
       btn.classList.add('home-side-group');
       btn.dataset.group = g;
+      const color = colors[g];
+      if (g !== UNGROUPED_GROUP && /^#[0-9a-f]{6}$/i.test(color)) {
+        btn.style.setProperty('--folder-color', color);
+      }
+      const count = document.createElement('span');
+      count.className = 'library-count';
+      count.textContent = String(sizes.get(g) ?? 0);
+      btn.append(count);
       btn.oncontextmenu = e => {
         e.preventDefault();
         if (g === UNGROUPED_GROUP) showGroupSortMenu(btn, g, announce);
@@ -362,6 +398,8 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       };
     }
     homeNav.classList.toggle('active', category === 'all');
+    homeNav.setAttribute('aria-current', category === 'all' ? 'page' : 'false');
+    if (restore) (filters.querySelector<HTMLElement>('[aria-pressed=true]') ?? homeNav).focus({ preventScroll: true });
   }
 
   const renderList = (): void => {
@@ -371,12 +409,12 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
       if (table) {
         renderFilters();
         if (list.parentElement !== startContent) startContent.appendChild(list);
-      } else if (list.parentElement !== left) left.insertBefore(list, workspaceBtn);
+      } else if (list.parentElement !== left) left.insertBefore(list, batchBtn);
     }
     const pins = table && category === 'pins' ? loadPinned() : null;
     const recent = table && category === 'recent' ? new Set(loadRecentConnections().map(c => sshKey(c.name))) : null;
     const scrollTop = list.scrollTop;
-    renderSidebarList(list, table ? null : groupHeader, supportsConnectionWorkflow ? searchInput.dataset.filter ?? '' : searchInput.value.trim(), {
+    renderSidebarList(list, table ? null : groupHeader, searchInput.value.trim(), {
       library: table ? {
         matches: (item, group) => category === 'group' ? groupFilter === group
           : pins ? pins.has(item.key) : recent ? recent.has(item.key) : true,
@@ -415,10 +453,22 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
         cell.textContent = text;
         columns.append(cell);
       }
-      list.prepend(columns);
+      const title = startContent.querySelector('h1');
+      if (title) title.textContent = filters.querySelector('[aria-pressed=true] span')?.textContent
+        || L('全部连接', 'All connections');
+      if (visible.size) list.prepend(columns);
+      const empty = list.querySelector('.home-side-empty');
+      if (empty && searchInput.value.trim()) {
+        empty.append(button(L('清除筛选', 'Clear filter'), clearFilter));
+      } else if (empty) {
+        if (category === 'pins') empty.lastChild!.textContent = L('点击连接旁的星标即可收藏', 'Use the star beside a connection to add it here');
+        if (category === 'recent') empty.lastChild!.textContent = L('连接过的服务器会显示在这里', 'Servers you connect to will appear here');
+        if (category === 'group' && groupFilter !== UNGROUPED_GROUP) empty.lastChild!.textContent =
+          L('从全部连接拖到左侧分组即可添加', 'Drag a connection from All connections onto this group');
+      }
     }
     list.scrollTop = scrollTop;
-    updateWorkspaceButton();
+    updateBatchButton();
   };
 
   // ── Right pane renderers ──
@@ -432,7 +482,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     if (kind) {
       const tile = document.createElement('div');
       tile.className = `hcm-detail-icon hcm-detail-icon-${kind}`;
-      tile.innerHTML = icon(kind === 'jumpserver' ? 'jumpserver' : 'ssh');
+      tile.innerHTML = icon('ssh');
       el.appendChild(tile);
     }
     const text = document.createElement('div');
@@ -581,35 +631,6 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     requestAnimationFrame(() => embedded.el.querySelector<HTMLInputElement>('input')?.focus());
   };
 
-  const showJumpServer = (item: ConnectionItem): void => {
-    const config = item.raw as JumpServerConfig;
-    body.appendChild(header(item.name, `${config.username}@${config.sshHost}:${config.sshPort}`, [
-      button(t('sshConnectBtn'), () => connect(item), 'primary'),
-      button(t('homeEditConnection'), () => editConnection(item, announce)),
-      iconButton(MORE_ICON, L('更多', 'More'), (el) => {
-        showActionMenu(el, [{ label: t('sshDeleteConnection'), danger: true, onPick: () => deleteKeys([item.key]) }]);
-      }),
-    ], 'jumpserver'));
-    const facts = factList();
-    facts.add('API', config.baseUrl);
-    facts.add(L('用户', 'User'), config.username);
-    facts.add(L('认证', 'Auth'), config.authMethod === 'token' ? 'Token' : L('密码', 'Password'));
-    facts.add(L('分组', 'Group'), visibleGroupName(loadGroupMap()[item.key]) ?? t('homeGroupUngrouped'));
-    body.appendChild(facts.el);
-
-    const history = getJSAssetHistoryByFrequency(config.name).slice(0, 8);
-    if (history.length > 0) {
-      const title = document.createElement('div');
-      title.className = 'hcm-section-title';
-      title.textContent = L('常用资产（单击连接）', 'Frequent assets (click to connect)');
-      body.appendChild(title);
-      const box = document.createElement('div');
-      box.className = 'hcm-assets';
-      for (const entry of history) box.appendChild(createAssetHistoryRow(entry, config));
-      body.appendChild(box);
-    }
-  };
-
   const renderDetail = (): void => {
     if (library && browsing() !== root.classList.contains('library-open')) renderList();
     const key = draft ? `draft:${draft.prefill?.name ?? ''}` : `${editing ? 'edit:' : ''}${shown ?? ''}`;
@@ -626,8 +647,11 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     right.scrollTop = 0;
 
     const atHome = !draft && !item;
-    homeNav.classList.toggle('active', atHome);
-    homeNav.setAttribute('aria-current', atHome ? 'page' : 'false');
+    // In the library renderFilters owns the selection, including after Back.
+    if (!library || !atHome) {
+      homeNav.classList.toggle('active', atHome);
+      homeNav.setAttribute('aria-current', atHome ? 'page' : 'false');
+    }
     if (atHome) {
       right.appendChild(startContent);
       // The start lists render by id, so they can only be refreshed while attached.
@@ -644,11 +668,18 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     back.type = 'button';
     back.className = 'hcm-back';
     back.innerHTML = `${icon('chevronLeft')}<span>${escapeHtml(L('返回', 'Back'))}</span>`;
-    back.onclick = () => { void open(null); };
+    back.onclick = () => { void backToLibrary(); };
+    if (library) {
+      back.onkeydown = e => {
+        if (e.key !== 'ArrowLeft' || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void backToLibrary();
+      };
+    }
     body.appendChild(back);
     if (draft) showNewSsh(draft.prefill);
     else if (item?.type === 'ssh') showSsh(item);
-    else if (item?.type === 'jumpserver') showJumpServer(item);
   };
 
   const render = (): void => {
@@ -664,14 +695,29 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   if (!supportsConnectionWorkflow) searchInput.addEventListener('input', renderList);
   searchInput.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (supportsConnectionWorkflow) {
-      if (e.key === 'Escape') searchInput.dispatchEvent(new CustomEvent('filter-connections', { detail: '' }));
-      return;
+    if (e.key === 'Escape' && searchInput.value) {
+      e.preventDefault();
+      e.stopPropagation();
+      clearFilter();
     }
-    if (e.key === 'Escape') { searchInput.value = ''; renderList(); }
-    if (e.key === 'ArrowDown') { e.preventDefault(); list.focus(); moveCursor(1); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      list.focus();
+      moveCursor(e.key === 'ArrowDown' ? 1 : -1);
+    }
+    if (e.key === 'Enter' && searchInput.value.trim() && browsing() && !e.repeat) {
+      const key = visibleRowKeys()[0];
+      const item = key && itemFor(key);
+      if (item) { e.preventDefault(); connect(item, e.shiftKey); }
+    }
   });
-  homeNav.onclick = () => { if (browsing()) choose('all'); else void open(null); };
+  homeNav.onclick = async () => {
+    if (browsing()) choose('all');
+    else {
+      await open(null);
+      if (browsing()) choose('all');
+    }
+  };
 
   /** Arrow keys walk the visible rows; Enter connects the selected one. */
   const visibleRowKeys = (): string[] =>
@@ -686,10 +732,23 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   };
   list.addEventListener('keydown', (e) => {
     if (e.isComposing || e.target !== list) return;
+    if (e.key === 'Escape' && searchInput.value && !picked.length) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       moveCursor(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Enter' && picked.length === 1) {
+    } else if (e.key === 'ArrowRight' && browsing() && picked.length === 1
+      && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      const key = picked[0];
+      if (!visibleRowKeys().includes(key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void open(key).then(() => body.querySelector<HTMLElement>('.hcm-back')?.focus());
+    } else if (e.key === 'Enter' && !e.repeat && picked.length === 1) {
       const item = itemFor(picked[0]);
       if (item && visibleRowKeys().includes(item.key)) { e.preventDefault(); connect(item, e.shiftKey); }
     } else if (e.key === 'Escape' && picked.length > 0) {

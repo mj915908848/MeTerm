@@ -55,11 +55,27 @@ class El {
   removeChild(el: El): void { this.children = this.children.filter((c) => c !== el); el.parent = null; }
   replaceChildren(...els: El[]): void { for (const c of [...this.children]) this.removeChild(c); this.append(...els); }
   setAttribute(key: string, value: string): void { this.attrs[key] = value; }
-  querySelector(): El | null { return null; }
+  contains(el?: El): boolean { return !!el && (el === this || this.children.some(c => c.contains(el))); }
+  insertBefore(el: El, before: El): void {
+    el.parent?.removeChild(el);
+    this.children.splice(this.children.indexOf(before), 0, el);
+    el.parent = this;
+  }
+  prepend(el: El): void { this.children.unshift(el); el.parent = this; }
+  get parentElement() { return this.parent; }
+  querySelector(selector: string): El | null {
+    if (selector === '.hsr-name' && this.classList.contains('hcm-home')) return new El();
+    if (selector.startsWith('.home-side-row[data-key=')) {
+      return this.children.find(c => selector === `.home-side-row[data-key="${c.dataset.key}"]`) ?? null;
+    }
+    return null;
+  }
+  scrollIntoView(): void {}
   querySelectorAll(): El[] { return []; }
   addEventListener(type: string, fn: Listener): void { (this.listeners[type] ??= []).push(fn); }
   removeEventListener(): void {}
-  focus(): void {}
+  focused = false;
+  focus(): void { this.focused = true; }
 }
 
 function findAll(root: El, name: string): El[] {
@@ -77,11 +93,10 @@ const ITEMS = [
   { type: 'ssh', key: 'ssh:db-01', name: 'db-01', detail: 'dba@10.0.3.30:22', raw: { ...SSH_A, name: 'db-01' } },
 ];
 
-function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
+function boot(options: { confirm?: boolean; desktop?: boolean; library?: boolean } = {}) {
   const h = {
     renderCalls: [] as any[],
     connected: [] as string[],
-    workspaces: [] as any[],
     forms: [] as { prefill: any; dirty: boolean; onSaved: (c: any) => void }[],
     deleted: [] as string[][],
     moved: [] as { keys: string[]; group: string | null }[],
@@ -91,7 +106,6 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
     root: null as unknown as El,
   };
   const mocks: Record<string, any> = {
-    './workspaces': { openHostWorkspace: (hosts: any) => h.workspaces.push(hosts) },
     './i18n': { t: (key: string) => key },
     './shortcuts': shortcuts,
     './app-state': { supportsConnectionWorkflow: options.desktop, settings: { language: 'zh' } },
@@ -99,7 +113,6 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
     './home-side': { renderSidebarList: (_l: El, _h: El, query: string, deps: any) => { h.renderCalls.push({ query, deps }); } },
     './home-dashboard-left': {
       collectAllConnections: () => ITEMS,
-      createAssetHistoryRow: () => new El(),
       renderStartLists: () => {},
       setStartEditDelegate: () => {},
       editConnection: () => {},
@@ -113,13 +126,14 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
     './connection-groups': {
       assignConnectionsToGroup: (keys: string[], group: string | null) => { h.moved.push({ keys: [...keys], group }); },
       createGroup: () => {},
-      getJSAssetHistoryByFrequency: () => [],
+      loadGroupColors: () => ({}),
       loadGroupMap: () => ({}),
       loadGroupOrder: () => ['prod'],
       setGroupColor: () => {},
       sshKey: (name: string) => `ssh:${name}`,
       visibleGroupName: (s: string | undefined) => s ?? null,
     },
+    '../src-tauri/icons/icon.svg': { default: 'icon.svg' },
     './icons': { icon: (name: string) => `<svg data-icon="${name}"></svg>` },
     './group-sort-menu': { showGroupSortMenu: () => {} },
     './connection-sort': { UNGROUPED_GROUP: '__ungrouped__' },
@@ -154,7 +168,7 @@ function boot(options: { confirm?: boolean; desktop?: boolean } = {}) {
       return mocks[s];
     },
   });
-  h.root = exports.createConnectionManager(h.start);
+  h.root = exports.createConnectionManager(h.start, options.library ? () => {} : undefined);
   return { h, mod: exports };
 }
 
@@ -298,17 +312,43 @@ test('desktop selection opens host details without connecting or discarding an a
   assert.equal(h.forms[0].prefill, SSH_A);
 });
 
-test('desktop multi-selection previews SSH hosts without connecting or passing credentials', async () => {
+test('desktop multi-selection offers batch commands without connecting', async () => {
   const { h } = boot({ desktop: true });
-  const btn = findAll(h.root, 'hcm-workspace')[0];
+  const btn = findAll(h.root, 'hcm-batch')[0];
   deps(h).onRowClick(ITEMS[0], plain, visible);
   assert.equal(btn.hidden, true);
   deps(h).onRowClick(ITEMS[1], { toggle: true, range: false }, visible);
   assert.equal(btn.hidden, false);
-  await btn.onclick!();
-  assert.deepEqual(JSON.parse(JSON.stringify(h.workspaces)), [
-    ITEMS.map(({ raw: { name, host, port, username } }) => ({ name, host, port, username })),
-  ]);
   assert.deepEqual(h.connected, []);
-  assert.equal(findAll(boot().h.root, 'hcm-workspace').length, 0);
+  assert.equal(findAll(boot().h.root, 'hcm-batch').length, 0);
+});
+
+test('desktop Back restores the overview scroll position and keyboard selection without connecting', async () => {
+  const { h } = boot({ desktop: true, library: true });
+  const list = findAll(h.root, 'hcm-list')[0];
+  const row = new El();
+  row.dataset.key = ITEMS[1].key;
+  list.append(row);
+  h.start.scrollTop = 860;
+  deps(h).library.details(ITEMS[1]);
+  await flush();
+  h.start.scrollTop = 0;
+  findAll(detail(h), 'hcm-back')[0].onclick!();
+  await flush();
+  assert.equal(h.start.scrollTop, 860);
+  assert.equal(list.focused, true);
+  assert.equal(deps(h).getSelectedKey(), ITEMS[1].key);
+  assert.deepEqual(h.connected, []);
+});
+
+test('declining Back in a dirty SSH form leaves the editor in place', async () => {
+  const { h } = boot({ desktop: true, library: true, confirm: false });
+  deps(h).onEdit(ITEMS[0]);
+  await flush();
+  h.forms[0].dirty = true;
+  findAll(detail(h), 'hcm-back')[0].onclick!();
+  await flush();
+  assert.equal(h.confirms, 1);
+  assert.equal(findAll(detail(h), 'ssh-form-embedded').length, 1);
+  assert.equal(findAll(h.root, 'hcm-list')[0].focused, false);
 });

@@ -1,3 +1,4 @@
+import * as symbols from '../src/icons.ts';
 /**
  * The latency capsule next to `● user@host` describes *that* connection, so
  * when the readout is not on screen there is nothing to measure — and nothing
@@ -174,6 +175,7 @@ function boot(): Harness {
     clearInterval: () => {},
     console,
     require: (specifier: string) => {
+      if (specifier === './icons') return symbols;
       if (specifier === './i18n') return { t: (key: string) => key, tf: (key: string, vars: Record<string, unknown>) => `${key} ${JSON.stringify(vars)}` };
       throw new Error(`unexpected import ${specifier}`);
     },
@@ -356,10 +358,9 @@ test('left capsules keep a fixed order whatever comes first', () => {
   h.statusBar.setAIActive(true, 'tab-1');
   h.statusBar.setSessionCount(3);
   h.firePong('ssh-1', 20);       // latency after sessions
-  h.statusBar.setPane(1, 2);     // pane last
   const left = h.container.children.find((c: El) => c.className.includes('status-left'))!;
   const names = left.children.map((c: El) => c.className.split(' ').find((n) => n.startsWith('capsule-')));
-  assert.deepEqual(names, ['capsule-connection', 'capsule-pane', 'capsule-latency', 'capsule-sessions']);
+  assert.deepEqual(names, ['capsule-connection', 'capsule-latency', 'capsule-sessions']);
 });
 
 test('with a terminal on screen the latency is sampled continuously', () => {

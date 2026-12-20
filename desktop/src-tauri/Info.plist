@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>MeTerm 需要访问本地网络，以便手机端发现并安全连接这台电脑。</string>
+    <string>MeTerm 需要访问本地网络以连接局域网内的 SSH 服务器，并支持手机端发现这台电脑。</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_meterm._tcp</string>

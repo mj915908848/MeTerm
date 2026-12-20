@@ -2,6 +2,13 @@ use crate::is_lifecycle_utility_window_label;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
+// Tao adds this inset to the native button height. Match the 42 pt tab strip
+// and the primary window's trafficLightPosition in tauri.conf.json.
+#[cfg(target_os = "macos")]
+pub(crate) fn tabbed_window_buttons() -> tauri::LogicalPosition<f64> {
+    tauri::LogicalPosition::new(14.0, 23.0)
+}
+
 #[derive(Serialize)]
 pub struct WindowGeometry {
     pub label: String,
@@ -49,12 +56,11 @@ pub fn create_window_at_position(app: AppHandle, x: f64, y: f64) -> Result<Strin
 
     #[cfg(target_os = "macos")]
     {
-        use tauri::LogicalPosition;
         builder = builder
             .hidden_title(true)
             .accept_first_mouse(true)
             .title_bar_style(TitleBarStyle::Overlay)
-            .traffic_light_position(LogicalPosition::new(14.0, 18.0));
+            .traffic_light_position(tabbed_window_buttons());
     }
 
     #[cfg(target_os = "windows")]
@@ -225,7 +231,6 @@ fn validate_utility_window_request(
 ) -> Result<(), String> {
     let allowed_url = match label {
         "about" => url == "?window=about",
-        "jumpserver-browser" => url == "?window=jumpserver-browser",
         "editor" => url == "?window=editor",
         "settings" => {
             url == "?window=settings"
@@ -299,11 +304,16 @@ pub fn create_transparent_window(
     #[cfg(target_os = "macos")]
     {
         use tauri::{LogicalPosition, TitleBarStyle};
+        let buttons = if label == "editor" {
+            tabbed_window_buttons()
+        } else {
+            LogicalPosition::new(14.0, 18.0)
+        };
         builder = builder
             .decorations(true)
             .hidden_title(true)
             .title_bar_style(TitleBarStyle::Overlay)
-            .traffic_light_position(LogicalPosition::new(14.0, 18.0));
+            .traffic_light_position(buttons);
     }
 
     #[cfg(target_os = "windows")]
@@ -529,7 +539,6 @@ mod tests {
     fn utility_windows_only_accept_known_bundled_pages() {
         for (label, url) in [
             ("about", "?window=about"),
-            ("jumpserver-browser", "?window=jumpserver-browser"),
             ("editor", "?window=editor"),
             ("settings", "?window=settings"),
             ("settings", "?window=settings&tab=sharing_2"),

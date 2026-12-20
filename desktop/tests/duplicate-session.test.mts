@@ -10,8 +10,7 @@ function setup() {
   const calls: unknown[] = [];
   const state = {
     metermReady: true, port: 42, authToken: 'dev', settings: {},
-    sshConfigMap: new Map([['ssh', { host: 'web' }], ['jump', { host: 'asset' }]]),
-    jumpServerConfigMap: new Map([['jump', { config: 'gateway', asset: 'web', account: 'ops' }]]),
+    sshConfigMap: new Map([['ssh', { host: 'web' }]]),
   };
   const deps: Record<string, unknown> = {
     './app-state': state,
@@ -20,7 +19,6 @@ function setup() {
       addTab: () => calls.push('local'),
     } },
     './context-menu': { getDefaultShellPath: () => '' },
-    './jumpserver-handler': { connectToAsset: (...args: string[]) => calls.push(args) },
   };
   const mod: any = {};
   const doc = { dispatchEvent: (event: CustomEvent) => calls.push([event.type, event.detail]) };
@@ -28,11 +26,10 @@ function setup() {
   return { clone: mod.duplicateSession, calls };
 }
 
-test('duplicate uses the SSH workflow and prioritizes the original JumpServer account over SSH metadata', async () => {
+test('duplicate uses the SSH workflow', async () => {
   const { clone, calls } = setup();
   await clone('ssh');
-  await clone('jump');
-  assert.deepEqual(calls, [['ssh-clone-session', { host: 'web' }], ['gateway', 'web', 'ops']]);
+  assert.deepEqual(calls, [['ssh-clone-session', { host: 'web' }]]);
 });
 
 test('closed and pending tabs never create a local terminal, local tabs still can', async () => {

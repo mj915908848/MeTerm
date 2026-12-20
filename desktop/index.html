@@ -5,12 +5,16 @@
     <script>
       // Set background color immediately to prevent white flash in new windows
       (function() {
-        var bg = '#121214';
+        var bg = '#141416';
         try {
           var s = JSON.parse(localStorage.getItem('meterm-settings') || '{}');
-          var cs = s.colorScheme || 'darker';
+          var cs = s.colorScheme || 'auto';
+          try {
+            var field = JSON.parse(localStorage.getItem('meterm-settings-field-v1:colorScheme') || 'null');
+            if (field) cs = field.value || 'auto';
+          } catch(e) {}
           var dark = cs === 'dark' || cs === 'darker' || cs === 'navy' || (cs === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          bg = cs === 'darker' ? '#121214' : cs === 'navy' ? '#1a1a2e' : dark ? '#2d2d2d' : '#f5f5f5';
+          bg = cs === 'darker' ? '#141416' : cs === 'navy' ? '#0f1c39' : dark ? '#1e1e20' : '#ffffff';
         } catch(e) {}
         // Linux CSD needs transparent html for rounded corners — skip inline bg
         var isLinux = !navigator.userAgent.match(/windows|macintosh|mac os/i);
