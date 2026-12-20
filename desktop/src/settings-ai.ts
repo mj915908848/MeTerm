@@ -1,3 +1,4 @@
+import { setBusy, uiButton, uiInput } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { registerSelect } from './settings-catalog';
 import { openRunStats } from './ai-run-stats-dialog';
@@ -53,9 +54,7 @@ export function createAIPage(
 
 function statsSettingsRow(): HTMLElement {
   const zh = getLanguage() === 'zh';
-  const view = document.createElement('button');
-  view.className = 'ai-host-notes-link';
-  view.type = 'button';
+  const view = uiButton('ai-host-notes-link');
   view.textContent = zh ? '查看统计' : 'View statistics';
   view.onclick = openRunStats;
   return settingRow(zh ? '运行统计' : 'Run statistics', view,
@@ -65,9 +64,7 @@ function statsSettingsRow(): HTMLElement {
 
 function skillSettingsRow(): HTMLElement {
   const zh = getLanguage() === 'zh';
-  const manage = document.createElement('button');
-  manage.className = 'ai-host-notes-link';
-  manage.type = 'button';
+  const manage = uiButton('ai-host-notes-link');
   manage.textContent = zh ? '管理技能' : 'Manage skills';
   manage.onclick = () => openSkills();
   return settingRow(zh ? '自定义任务模板' : 'Custom task templates', manage,
@@ -97,8 +94,7 @@ function switchRow(id: string, text: string, checked: boolean, onChange: (on: bo
   const span = document.createElement('span');
   span.className = 'settings-switch-text';
   span.append(...label.childNodes);
-  const input = document.createElement('input');
-  input.type = 'checkbox';
+  const input = uiInput('checkbox');
   input.id = id;
   input.checked = checked;
   input.onchange = () => onChange(input.checked);
@@ -111,9 +107,7 @@ function mkSliderRow(
   label: string, id: string, min: number, max: number, step: number, value: number,
   fmt: (v: number) => string, onChange: (v: number) => void, hint?: string,
 ): HTMLDivElement {
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  slider.className = 'settings-slider';
+  const slider = uiInput('range', 'settings-slider');
   slider.id = id;
   slider.min = String(min);
   slider.max = String(max);
@@ -179,9 +173,7 @@ function createProviderList(
     state.className = 'settings-row-hint';
     state.textContent = summaryText(entry);
     text.append(name, state);
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'settings-select settings-test-btn';
+    const toggle = uiButton('settings-select settings-test-btn');
     toggle.textContent = isOpen ? t('aiProviderDone') : t('aiProviderEdit');
     toggle.onclick = () => {
       if (isOpen) expanded.delete(entry.id); else expanded.add(entry.id);
@@ -189,9 +181,7 @@ function createProviderList(
     };
     summary.append(dot, text);
     if (isOpen && providers.length > 1) {
-      const deleteBtn = document.createElement('button');
-      deleteBtn.type = 'button';
-      deleteBtn.className = 'ai-provider-delete-btn';
+      const deleteBtn = uiButton('ai-provider-delete-btn');
       deleteBtn.innerHTML = CLOSE_ICON;
       deleteBtn.title = t('aiDeleteProvider');
       deleteBtn.onclick = () => {
@@ -220,9 +210,7 @@ function createProviderList(
     const nameRow = document.createElement('div');
     nameRow.className = 'ai-provider-row ai-row-inline';
     nameRow.innerHTML = `<label>${t('aiProviderLabel')}</label>`;
-    const labelInput = document.createElement('input');
-    labelInput.type = 'text';
-    labelInput.className = 'settings-input';
+    const labelInput = uiInput('text', 'settings-input');
     labelInput.value = entry.label;
     stopKeyPropagation(labelInput);
     labelInput.onchange = () => {
@@ -251,9 +239,7 @@ function createProviderList(
       update({ aiProviders: [...providers] });
       render();
     };
-    const urlInput = document.createElement('input');
-    urlInput.type = 'text';
-    urlInput.className = 'settings-input';
+    const urlInput = uiInput('text', 'settings-input');
     urlInput.style.flex = '1';
     urlInput.value = entry.baseUrl;
     urlInput.placeholder = 'https://api.openai.com';
@@ -273,9 +259,7 @@ function createProviderList(
     const keyGroup = document.createElement('div');
     keyGroup.className = 'settings-input-group';
     keyGroup.style.flex = '1';
-    const keyInput = document.createElement('input');
-    keyInput.type = 'password';
-    keyInput.className = 'settings-input';
+    const keyInput = uiInput('password', 'settings-input');
     keyInput.style.flex = '1';
     keyInput.value = '';
     keyInput.placeholder = entry.hasApiKey
@@ -287,16 +271,14 @@ function createProviderList(
       entry.clearApiKey = false;
       commit();
     };
-    const keyToggle = document.createElement('button');
-    keyToggle.className = 'settings-toggle-btn';
+    const keyToggle = uiButton('settings-toggle-btn');
     keyToggle.title = 'Show/Hide';
     keyToggle.innerHTML = EYE_ICON;
     keyToggle.onclick = () => { keyInput.type = keyInput.type === 'password' ? 'text' : 'password'; };
     keyGroup.appendChild(keyInput);
     keyGroup.appendChild(keyToggle);
     if (entry.hasApiKey) {
-      const clearKeyBtn = document.createElement('button');
-      clearKeyBtn.className = 'settings-toggle-btn';
+      const clearKeyBtn = uiButton('settings-toggle-btn');
       clearKeyBtn.innerHTML = uiIcon('x', 13);
       clearKeyBtn.title = current.language === 'zh' ? '删除已保存的 API Key' : 'Delete saved API Key';
       clearKeyBtn.onclick = () => {
@@ -309,8 +291,7 @@ function createProviderList(
       };
       keyGroup.appendChild(clearKeyBtn);
     }
-    const fetchBtn = document.createElement('button');
-    fetchBtn.className = 'settings-select settings-test-btn';
+    const fetchBtn = uiButton('settings-select settings-test-btn');
     fetchBtn.textContent = t('aiFetchModels');
     const fetchStatus = document.createElement('span');
     fetchStatus.className = 'settings-test-result';
@@ -322,7 +303,7 @@ function createProviderList(
       entry.apiKey = keyInput.value.trim();
       entry.clearApiKey = false;
       entry.baseUrl = urlInput.value.trim();
-      fetchBtn.disabled = true;
+      setBusy(fetchBtn, true);
       fetchStatus.textContent = t('aiFetching');
       fetchStatus.className = 'settings-test-result';
       try {
@@ -341,7 +322,7 @@ function createProviderList(
         fetchStatus.textContent = `${t('aiFetchFailed')}: ${(e as Error).message}`;
         fetchStatus.className = 'settings-test-result test-failed';
       }
-      fetchBtn.disabled = false;
+      setBusy(fetchBtn, false);
     };
     keyFetchRow.appendChild(keyGroup);
     keyFetchRow.appendChild(fetchBtn);
@@ -375,8 +356,7 @@ function createProviderList(
       for (const model of entry.models) {
         const label = document.createElement('label');
         label.className = 'ai-model-checkbox';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
+        const cb = uiInput('checkbox');
         cb.checked = entry.enabledModels.includes(model);
         cb.onchange = () => {
           if (cb.checked) {
@@ -408,8 +388,7 @@ function createProviderList(
     buttons.className = 'settings-preset-buttons';
     const presets = [...PROVIDER_PRESETS, { id: 'custom', label: t('aiCustomProvider'), type: 'openai' as ProviderType, baseUrl: '', model: '' }];
     for (const preset of presets) {
-      const btn = document.createElement('button');
-      btn.className = 'settings-preset-btn';
+      const btn = uiButton('settings-preset-btn');
       btn.textContent = `+ ${preset.label}`;
       btn.addEventListener('click', () => {
         const newEntry: AIProviderEntry = {
@@ -530,9 +509,7 @@ function createWebSearchRows(
   const enableRow = switchRow('searxng-enable', t('aiSearxngEnable'), current.searxngEnabled,
     (on) => update({ searxngEnabled: on }), t('aiSearxngEnableHint'));
 
-  const searxUrlInput = document.createElement('input');
-  searxUrlInput.type = 'text';
-  searxUrlInput.className = 'settings-input';
+  const searxUrlInput = uiInput('text', 'settings-input');
   searxUrlInput.value = current.searxngUrl;
   searxUrlInput.placeholder = t('aiSearxngUrlPlaceholder');
   stopKeyPropagation(searxUrlInput);
@@ -548,9 +525,7 @@ function createWebSearchRows(
   const searxAuthGroup = document.createElement('div');
   searxAuthGroup.className = 'settings-input-group';
   searxAuthGroup.style.minWidth = '0';
-  const searxUserInput = document.createElement('input');
-  searxUserInput.type = 'text';
-  searxUserInput.className = 'settings-input';
+  const searxUserInput = uiInput('text', 'settings-input');
   searxUserInput.style.flex = '1';
   searxUserInput.style.minWidth = '0';
   searxUserInput.value = current.searxngUsername;
@@ -558,9 +533,7 @@ function createWebSearchRows(
   searxUserInput.autocomplete = 'off';
   stopKeyPropagation(searxUserInput);
   searxUserInput.addEventListener('change', () => update({ searxngUsername: searxUserInput.value.trim() }));
-  const searxPassInput = document.createElement('input');
-  searxPassInput.type = 'password';
-  searxPassInput.className = 'settings-input';
+  const searxPassInput = uiInput('password', 'settings-input');
   searxPassInput.style.flex = '1';
   searxPassInput.style.minWidth = '0';
   searxPassInput.value = '';
@@ -573,8 +546,7 @@ function createWebSearchRows(
     searxngPassword: searxPassInput.value,
     searxngClearPassword: false,
   }));
-  const searxPassToggle = document.createElement('button');
-  searxPassToggle.className = 'settings-toggle-btn';
+  const searxPassToggle = uiButton('settings-toggle-btn');
   searxPassToggle.title = 'Show/Hide';
   searxPassToggle.innerHTML = EYE_ICON;
   searxPassToggle.onclick = () => { searxPassInput.type = searxPassInput.type === 'password' ? 'text' : 'password'; };
@@ -582,8 +554,7 @@ function createWebSearchRows(
   searxAuthGroup.appendChild(searxPassInput);
   searxAuthGroup.appendChild(searxPassToggle);
   if (current.searxngHasPassword) {
-    const clearSearxPassword = document.createElement('button');
-    clearSearxPassword.className = 'settings-toggle-btn';
+    const clearSearxPassword = uiButton('settings-toggle-btn');
     clearSearxPassword.innerHTML = uiIcon('x', 13);
     clearSearxPassword.title = current.language === 'zh' ? '删除已保存的密码' : 'Delete saved password';
     clearSearxPassword.onclick = () => {
@@ -599,8 +570,7 @@ function createWebSearchRows(
   const authRow = settingRow(t('aiSearxngAuth'), searxAuthGroup);
 
   // Test: result on the left, button on the right
-  const searxTestBtn = document.createElement('button');
-  searxTestBtn.className = 'settings-select settings-test-btn';
+  const searxTestBtn = uiButton('settings-select settings-test-btn');
   searxTestBtn.style.justifySelf = 'end';
   searxTestBtn.textContent = t('aiSearxngTest');
   const testRow = document.createElement('div');
@@ -615,7 +585,7 @@ function createWebSearchRows(
   searxTestBtn.addEventListener('click', async () => {
     const url = searxUrlInput.value.trim().replace(/\/+$/, '');
     if (!url) return;
-    searxTestBtn.disabled = true;
+    setBusy(searxTestBtn, true);
     setStatus(t('aiTesting'));
     try {
       const user = searxUserInput.value.trim();
@@ -631,7 +601,7 @@ function createWebSearchRows(
       });
       if (!resp.ok) {
         setStatus(`${t('aiSearxngTestFail')} (HTTP ${resp.status})`, 'test-failed');
-        searxTestBtn.disabled = false;
+        setBusy(searxTestBtn, false);
         return;
       }
       let data: Record<string, unknown>;
@@ -643,7 +613,7 @@ function createWebSearchRows(
         setStatus(isHtml
           ? `${t('aiSearxngTestFail')}: JSON API not enabled in SearXNG settings.yml (search.formats)`
           : `${t('aiSearxngTestFail')}: invalid JSON response`, 'test-failed');
-        searxTestBtn.disabled = false;
+        setBusy(searxTestBtn, false);
         return;
       }
       if (data.results !== undefined) {
@@ -654,7 +624,7 @@ function createWebSearchRows(
     } catch (e) {
       setStatus(`${t('aiSearxngTestFail')}: ${e instanceof Error ? e.message : String(e)}`, 'test-failed');
     }
-    searxTestBtn.disabled = false;
+    setBusy(searxTestBtn, false);
   });
 
   return [enableRow, urlRow, authRow, testRow];
@@ -706,9 +676,7 @@ function createAdvancedRows(
   ];
   for (const row of rows) row.classList.add('ai-advanced-row');
 
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'ai-advanced-toggle';
+  const toggle = uiButton('ai-advanced-toggle');
   toggle.innerHTML = `<span class="ai-advanced-chevron" aria-hidden="true"></span><span></span><small class="settings-row-hint"></small>`;
   toggle.children[1].textContent = t('aiGroupAdvanced');
   toggle.children[2].textContent = t('aiAdvancedSummary');

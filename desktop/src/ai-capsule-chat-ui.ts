@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { getLanguage,t } from './i18n';
 import { scrollChatToEnd } from './ai-chat-scroll';
@@ -112,9 +113,7 @@ export function buildUserMessageActions(): HTMLDivElement {
   const row = document.createElement('div');
   row.className = 'ai-msg-actions';
   for (const [action, key] of [['copy', 'aiCtxCopy'], ['edit', 'aiMsgEdit'], ['resend', 'aiCtxResend']] as const) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ai-msg-action';
+    const btn = uiButton('ai-msg-action');
     btn.dataset.aiAction = action;
     btn.textContent = t(key);
     row.appendChild(btn);
@@ -244,7 +243,7 @@ function writeStreamText(content: Element, text: string, sessionId: string): voi
     return;
   }
   node.classList.remove('ai-stream-plain');
-  node.innerHTML = renderMarkdown(text, sessionId, () => {}, { streaming: true });
+  node.innerHTML = renderMarkdown(text, sessionId, { streaming: true });
 }
 
 export function collapseActiveThinking(instance: AICapsuleInstance): void {
@@ -327,7 +326,6 @@ export function finalizeMessage(
   instance: AICapsuleInstance,
   fullText: string,
   deps: {
-    addHistory: (inst: AICapsuleInstance, cmd: string, source: 'manual' | 'ai') => void;
     bindCommandButtons: (inst: AICapsuleInstance, container: Element) => void;
     saveConversation: (inst: AICapsuleInstance) => void;
   },
@@ -359,8 +357,7 @@ export function finalizeMessage(
       content.querySelector('.ai-cursor')?.remove();
       if (fullText) {
         const mdWrapper = document.createElement('div');
-        const addHistoryCb = (cmd: string) => deps.addHistory(instance, cmd, 'ai');
-        mdWrapper.innerHTML = renderMarkdown(fullText, instance.sessionId, addHistoryCb, { retry: true });
+        mdWrapper.innerHTML = renderMarkdown(fullText, instance.sessionId, { retry: true });
         while (mdWrapper.firstChild) content.appendChild(mdWrapper.firstChild);
         deps.bindCommandButtons(instance, content);
       }
@@ -406,7 +403,6 @@ export function finalizeThinking(
   instance: AICapsuleInstance,
   text: string,
   deps: {
-    addHistory: (inst: AICapsuleInstance, cmd: string, source: 'manual' | 'ai') => void;
     bindCommandButtons: (inst: AICapsuleInstance, container: Element) => void;
   },
 ): void {
@@ -426,8 +422,7 @@ export function finalizeThinking(
       content.querySelector('.ai-cursor')?.remove();
       if (text) {
         const mdWrapper = document.createElement('div');
-        const addHistoryCb = (cmd: string) => deps.addHistory(instance, cmd, 'ai');
-        mdWrapper.innerHTML = renderMarkdown(text, instance.sessionId, addHistoryCb);
+        mdWrapper.innerHTML = renderMarkdown(text, instance.sessionId);
         while (mdWrapper.firstChild) content.appendChild(mdWrapper.firstChild);
         deps.bindCommandButtons(instance, content);
       }
@@ -440,8 +435,7 @@ export function finalizeThinking(
       if (content) {
         content.querySelector('.ai-cursor')?.remove();
         const mdWrapper = document.createElement('div');
-        const addHistoryCb = (cmd: string) => deps.addHistory(instance, cmd, 'ai');
-        mdWrapper.innerHTML = renderMarkdown(text, instance.sessionId, addHistoryCb);
+        mdWrapper.innerHTML = renderMarkdown(text, instance.sessionId);
         while (mdWrapper.firstChild) content.appendChild(mdWrapper.firstChild);
         deps.bindCommandButtons(instance, content);
       }
@@ -524,7 +518,6 @@ function recordLocalPlanUpdate(instance: AICapsuleInstance, result: string): voi
 export function buildAgentCallbacks(
   instance: AICapsuleInstance,
   deps: {
-    addHistory: (inst: AICapsuleInstance, cmd: string, source: 'manual' | 'ai') => void;
     bindCommandButtons: (inst: AICapsuleInstance, container: Element) => void;
     saveConversation: (inst: AICapsuleInstance) => void;
     appendToolCallCard: (inst: AICapsuleInstance, toolName: string, args: Record<string, unknown>) => void;
@@ -539,12 +532,10 @@ export function buildAgentCallbacks(
 ): AgentCallbacks {
   const conversationId = instance.currentConversationId;
   const finalizeDeps = {
-    addHistory: deps.addHistory,
     bindCommandButtons: deps.bindCommandButtons,
     saveConversation: deps.saveConversation,
   };
   const thinkingDeps = {
-    addHistory: deps.addHistory,
     bindCommandButtons: deps.bindCommandButtons,
   };
 

@@ -1,3 +1,4 @@
+import { uiMenu, menuButton, menuDivider } from './ui-controls';
 /**
  * editor-context-menu.ts — draws the editor window's right-click menu.
  *
@@ -43,9 +44,8 @@ export function showEditorContextMenu(
 
   if (entries.length === 0) return;
 
-  const menu = document.createElement('div');
+  const menu = uiMenu('custom-context-menu editor-context-menu');
   menu.id = 'editor-context-menu';
-  menu.className = 'custom-context-menu editor-context-menu';
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;
 
@@ -63,13 +63,11 @@ export function showEditorContextMenu(
 
   for (const entry of entries) {
     if (entry.kind === 'divider') {
-      menu.appendChild(document.createElement('div')).className = 'custom-context-menu-divider';
+      menu.appendChild(menuDivider());
       continue;
     }
 
-    const item = document.createElement('button');
-    item.className = 'custom-context-menu-item editor-menu-item';
-    item.type = 'button';
+    const item = menuButton('custom-context-menu-item editor-menu-item');
     item.disabled = entry.disabled;
 
     // Fixed-width first column so labels line up whether or not a toggle is on.

@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { sendNotification, isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { escapeHtml } from './status-bar';
@@ -137,8 +138,7 @@ export function showToast(opts: { title: string; body: string; source?: string; 
   titleEl.className = 'toast-title';
   titleEl.textContent = escapeHtml(opts.title);
 
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'toast-close';
+  const closeBtn = uiButton('toast-close');
   closeBtn.innerHTML = '&times;';
   closeBtn.onclick = (e) => { e.stopPropagation(); dismissToast(toast); };
 

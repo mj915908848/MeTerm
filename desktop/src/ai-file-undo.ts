@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { invoke } from '@tauri-apps/api/core';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { getLanguage } from './i18n';
@@ -12,7 +13,7 @@ export type FileRecorder = (path: string, snapshot?: FileSnapshot | null) => voi
 const active = new WeakMap<Element, Map<HTMLElement, () => void>>();
 
 export function createFileRecorder(
-  state: TabState, host: ConversationHost, sessionId: string, pane: number,
+  state: TabState, host: ConversationHost, sessionId: string,
   ownsSession: () => boolean, isTargetCurrent: () => boolean,
 ): FileRecorder {
   const zh = getLanguage() === 'zh';
@@ -58,8 +59,7 @@ export function createFileRecorder(
           preview.append(heading, pre);
         }
       };
-      const undo = document.createElement('button');
-      undo.className = 'ai-host-notes-link';
+      const undo = uiButton('ai-host-notes-link');
       undo.textContent = zh ? '撤销这次修改' : 'Undo this change';
       row.append(preview, undo);
       const release = (message: string) => {

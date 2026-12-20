@@ -1,3 +1,4 @@
+import { uiButton, uiMenu, menuDivider, moveMenuFocus } from './ui-controls';
 import { t, type Translations } from './i18n';
 import {
   CONNECTION_SORT_DIRECTIONS, CONNECTION_SORT_KEYS, getGroupSort, setGroupSort,
@@ -31,9 +32,7 @@ export function showGroupSortMenu(
   closeActive?.();
   if (toggleOff) return;
   const scopes = typeof groups === 'string' ? [groups] : groups.slice();
-  const menu = document.createElement('div');
-  menu.className = 'home-card-menu connection-sort-menu';
-  menu.setAttribute('role', 'menu');
+  const menu = uiMenu('home-card-menu connection-sort-menu');
   menu.setAttribute('aria-label', t('connectionSort'));
   anchorEl?.setAttribute('aria-expanded', 'true');
   activeAnchor = anchorEl;
@@ -52,14 +51,11 @@ export function showGroupSortMenu(
     if (!menu.contains(event.target as Node) && !anchorEl?.contains(event.target as Node)) close();
   };
   const onKey = (event: KeyboardEvent) => {
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (event.key === 'Escape') { event.preventDefault(); close(); focusAnchor(); }
     else if (event.key === 'Tab') { close(); focusAnchor(); }
     else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
-        : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
-      buttons[next].focus();
+      moveMenuFocus(buttons, event.key);
     }
   };
   const shared = <V>(read: (scope: string) => V): V | null => {
@@ -77,8 +73,7 @@ export function showGroupSortMenu(
     }
   };
   const addItem = (label: string, checked: () => boolean, pick: (scope: string) => void) => {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = uiButton();
     button.tabIndex = -1;
     button.className = 'home-card-menu-item';
     button.setAttribute('role', 'menuitemradio');
@@ -95,9 +90,7 @@ export function showGroupSortMenu(
     addItem(t(keyLabels[key]), () => currentKey() === key,
       scope => setGroupSort(scope, `${key}-${sortModeDirection(getGroupSort(scope))}`));
   }
-  const divider = document.createElement('div');
-  divider.className = 'custom-context-menu-divider';
-  divider.setAttribute('role', 'separator');
+  const divider = menuDivider();
   menu.appendChild(divider);
   for (const direction of CONNECTION_SORT_DIRECTIONS) {
     addItem(t(directionLabels[direction]), () => currentDirection() === direction,

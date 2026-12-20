@@ -1,0 +1,115 @@
+/* Shared webview controls. Feature styles own placement and available width. */
+:root {
+  --control-radius: 7px;
+  --control-icon: 16px;
+  --control-motion: 120ms ease;
+}
+
+:is(button,a,summary,[role=button]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:is(.ssh-btn,.group-modal-btn,.drawer-modal-btn,.settings-test-btn,.settings-btn,
+    .ai-danger-btn,.master-approval-btn,.batch-dialog footer button,.editor-diff-dialog button) {
+  box-sizing: border-box;
+  height: var(--ctl-lg);
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--control-radius);
+  font: 500 13px/1.25 var(--ui-font-stack);
+  white-space: nowrap;
+  color: var(--text-primary);
+  background: var(--fill);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color var(--control-motion), color var(--control-motion);
+}
+:is(.ssh-btn,.group-modal-btn,.drawer-modal-btn,.settings-test-btn,.settings-btn,
+    .ai-danger-btn,.master-approval-btn,.batch-dialog footer button,.editor-diff-dialog button):where(:enabled:hover) {
+  background: var(--fill-hover);
+}
+html[data-theme] :is(.ssh-btn-sm,.settings-btn-small) {
+  height: var(--ctl-md);
+  padding-inline: 10px;
+  font-size: 12px;
+}
+html[data-theme] :is(.ssh-btn-primary,.group-modal-btn-primary,.drawer-modal-btn.confirm,.batch-primary,
+         .master-approval-btn.approve,.snippet-editor-save):not(.danger,.ssh-btn-connect-save) {
+  background: var(--action);
+  color: var(--on-accent);
+}
+html[data-theme] :is(.ssh-btn-danger,.drawer-modal-btn.danger,.ai-danger-btn-run) {
+  color: var(--error-text);
+  background: color-mix(in srgb, var(--error-text) 12%, transparent);
+}
+html[data-theme] :is(.ssh-btn-primary,.group-modal-btn-primary,.drawer-modal-btn.confirm,.batch-primary,
+         .master-approval-btn.approve,.snippet-editor-save,.ssh-btn-danger,.ai-danger-btn-run):enabled:hover {
+  filter: brightness(.93);
+}
+button:disabled {
+  cursor: default;
+  opacity: .52;
+}
+button[aria-busy=true] { cursor: progress; opacity: .82; }
+button:enabled:active:where(.ssh-btn,.group-modal-btn,.drawer-modal-btn,.settings-test-btn,.toolbar-action-btn,.ai-bar-btn) {
+  filter: brightness(.87);
+}
+
+html[data-theme] :is(.ssh-modal,.group-modal,.batch-dialog,.ai-skills,.qs-panel,
+    .editor-diff-dialog,.si-snapshot,.drawer-modal,.ai-danger-dialog,.master-approval-dialog) {
+  border: 1px solid var(--border-primary);
+  border-radius: 14px;
+  background-color: var(--surface);
+  box-shadow: var(--floating-shadow);
+  font-family: var(--ui-font-stack);
+}
+
+:is(.settings-panel-window,.ssh-form,.ssh-modal,.group-modal,.drawer-modal,.ai-skills,.batch-dialog)
+:is(.settings-select:not(.swatches,button),.settings-input,.settings-search,.ssh-input,select,
+    .group-modal-input,.drawer-modal-input,textarea):not([aria-invalid=true]) {
+  border: 1px solid var(--border-primary);
+  border-radius: var(--control-radius);
+  background-color: rgb(var(--bg-input));
+  color: var(--text-primary);
+}
+:is(.settings-panel-window,.ssh-form,.ssh-modal,.group-modal,.drawer-modal,.ai-skills,.batch-dialog)
+:is(input:not([type=range],[type=checkbox]),select,textarea,.custom-select-wrap):focus-within:not([aria-invalid=true]) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-bg);
+}
+
+html[data-theme] :is(.context-menu,.custom-context-menu,.home-card-menu,.toast-notification,.file-link-context-menu,.custom-select-dropdown) {
+  background-color: rgb(var(--bg-context-menu));
+  border: 1px solid var(--border-primary);
+  border-radius: 11px;
+  box-shadow: var(--floating-shadow);
+}
+:is(.context-menu-item,.custom-context-menu-item,.home-card-menu-item,.file-link-context-menu-item,.custom-select-option) {
+  box-sizing: border-box;
+  min-height: 28px;
+  border: none;
+  border-radius: var(--control-radius);
+  padding: 4px 10px;
+  font: 13px/1.4 var(--ui-font-stack);
+  color: var(--text-primary);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.context-menu,.custom-context-menu,.home-card-menu { padding: 4px; }
+.context-menu-item,.home-card-menu-item,.file-link-context-menu-item { display: block; width: 100%; }
+.custom-context-menu-item { white-space: nowrap; }
+:is(.context-menu-item,.custom-context-menu-item,.home-card-menu-item,.file-link-context-menu-item,.custom-select-option) svg { width: var(--control-icon); height: var(--control-icon); flex: none; }
+:is(.context-menu-item,.custom-context-menu-item,.home-card-menu-item,.file-link-context-menu-item,.custom-select-option):is(:hover,:focus-visible):not(:disabled,.danger,[aria-disabled=true]) {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.custom-context-menu-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 3px 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --control-motion: 0s; }
+}

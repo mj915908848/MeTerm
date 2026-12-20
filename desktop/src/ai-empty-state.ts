@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon, type IconName } from './icons';
 // ─── AI Empty State ─────────────────────────────────────────
 // Contextual welcome block rendered in the chat messages container
@@ -589,9 +590,7 @@ function buildQuickPromptsRow(
   const row = document.createElement('div');
   row.className = 'ai-empty-prompts';
   for (const p of prompts) {
-    const btn = document.createElement('button');
-    btn.className = 'ai-empty-prompt-btn';
-    btn.type = 'button';
+    const btn = uiButton('ai-empty-prompt-btn');
     btn.title = p.prompt;
     btn.innerHTML = `<span class="ai-empty-prompt-ico" aria-hidden="true">${icon(p.icon)}</span><span class="ai-empty-prompt-label">${escapeHtml(p.label)}</span>`;
     btn.addEventListener('click', () => onSend(p.prompt));

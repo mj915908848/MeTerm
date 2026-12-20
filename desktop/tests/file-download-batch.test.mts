@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ test('folders and unsafe local path components are excluded', () => {
   assert.equal(planDownloads(items, true).skipped, 8);
 });
 
-const js = ts.transpile(readFileSync(new URL('../src/file-transfer-control.ts', import.meta.url), 'utf8'), {
+const js = ts.transpile(withControls(readFileSync(new URL('../src/file-transfer-control.ts', import.meta.url), 'utf8')), {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
 });
 
@@ -134,7 +135,7 @@ test('upload queue observes the same live limit and leaves running files alone',
 
 test('both views share controls and retry only live failed files from this session', async () => {
   const source = readFileSync(new URL('../src/file-queue-panel.ts', import.meta.url), 'utf8');
-  const compiled = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const compiled = ts.transpile(withControls(source), { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   class Element {
     children: any[] = [];
     add() {} setAttribute() {}

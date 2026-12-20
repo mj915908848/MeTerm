@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { escapeHtml } from './status-bar';
 import { loadSettings, updateSettings } from './themes';
 import { t } from './i18n';
@@ -17,8 +18,7 @@ export function createTrustSwitcher(
   const wrapper = document.createElement('div');
   wrapper.className = 'ai-bar-trust-switcher';
 
-  const btn = document.createElement('button');
-  btn.className = 'ai-bar-btn ai-bar-btn-trust';
+  const btn = uiButton('ai-bar-btn ai-bar-btn-trust');
 
   const dropdown = document.createElement('div');
   dropdown.className = 'ai-trust-dropdown';

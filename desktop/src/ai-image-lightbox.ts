@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── AI Capsule: Image Lightbox ────────────────────────────
 // A tiny modal that shows a single image at large size with a
@@ -39,9 +40,7 @@ export function openImageLightbox(src: string, alt = ''): void {
   img.alt = alt;
   img.draggable = false;
 
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'ai-img-lightbox-close';
-  closeBtn.type = 'button';
+  const closeBtn = uiButton('ai-img-lightbox-close');
   closeBtn.title = t('aiImageLightboxClose');
   closeBtn.innerHTML = `
     ${uiIcon('x', 18)}`;

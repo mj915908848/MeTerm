@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import {
   loadSettings,
@@ -41,9 +42,7 @@ function createCustomTitleBar(): HTMLElement {
   titleBar.appendChild(dragRegion);
 
   // Close button
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'settings-titlebar-close';
-  closeBtn.type = 'button';
+  const closeBtn = uiButton('settings-titlebar-close');
   closeBtn.innerHTML = uiIcon('x', 10);
   closeBtn.onclick = () => { void getCurrentWindow().close(); };
   titleBar.appendChild(closeBtn);

@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 /**
  * The connection manager's list, as the grouping feature needs it.
  *
@@ -117,7 +118,7 @@ function render(opts: RenderOptions): {
   };
 
   const code = ts.transpileModule(
-    readFileSync(new URL('../src/home-side.ts', import.meta.url), 'utf8'),
+    withControls(readFileSync(new URL('../src/home-side.ts', import.meta.url), 'utf8')),
     
     // Transpile at the project's target (tsconfig: ES2021). At the ES5 default TS
   // downlevels iterator spreads into a `.length`-based loop, which silently
@@ -271,12 +272,12 @@ test('a selected row is marked, and the mark survives a re-render', () => {
 });
 
 /**
- * The 6th argument of `showConnectionContextMenu` is the batch the "move to
+ * The 5th argument of `showConnectionContextMenu` is the batch the "move to
  * group" entries act on. These three cases are the whole rule, and the middle
  * one is the one worth writing down: a right-click on a row *outside* the
  * selection means "this row", so a stale selection must not move instead.
  */
-const moveKeysOf = (r: { contextMenus: any[][] }): readonly string[] | undefined => r.contextMenus[0][5];
+const moveKeysOf = (r: { contextMenus: any[][] }): readonly string[] | undefined => r.contextMenus[0][4];
 
 test('right-clicking a row inside the selection offers the whole batch', () => {
   const r = render({

@@ -1,3 +1,4 @@
+import { uiInput } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * file-sidebar.ts — Left sidebar file manager (tree view)
@@ -536,8 +537,7 @@ class SidebarManagerClass {
       const currentPath = instance.currentRootPath;
 
       // Replace breadcrumb with input
-      const input = document.createElement('input');
-      input.className = 'sidebar-path-input';
+      const input = uiInput('text', 'sidebar-path-input');
       input.value = currentPath;
       bc.innerHTML = '';
       bc.appendChild(input);

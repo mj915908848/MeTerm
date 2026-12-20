@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { DIAGNOSIS } from './ai-diagnosis';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { getLanguage } from './i18n';
@@ -28,8 +29,7 @@ export function showResume(instance: AICapsuleInstance, send: (text: string) => 
     ? `工具调用 ${run.count} 次，${run.unverified} 次需核实。请先检查实际状态，避免重复执行。`
     : `${run.count} tool calls, ${run.unverified} to verify. Check the actual state before repeating any action.`);
   const status = document.createElement('span');
-  const button = document.createElement('button');
-  button.className = 'ai-host-notes-link';
+  const button = uiButton('ai-host-notes-link');
   button.textContent = zh ? '继续任务' : 'Resume task';
   const id = instance.currentConversationId;
   const current = () => card.isConnected && instance.currentConversationId === id

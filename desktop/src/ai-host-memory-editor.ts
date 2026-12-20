@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { getLanguage, t } from './i18n';
 import { categories, type Category, type Change } from './ai-host-memory';
 import { HOST_NOTES_MAX_CHARS, memorySnapshot, updateMemory } from './ai-host-notes';
@@ -42,12 +43,7 @@ export function createMemoryEditor(key: string, opts: {
   count.className = 'ai-host-notes-count';
 
   function button(label: string, click: () => void) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'ai-host-notes-link';
-    b.textContent = label;
-    b.onclick = click;
-    return b;
+    return uiButton('ai-host-notes-link', label, click);
   }
 
   let snapshot = memorySnapshot(key);

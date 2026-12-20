@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { t } from './i18n';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import type { TldrPage } from './tldr-help';
@@ -109,8 +110,7 @@ export function showTldrPopup(
   createOverlayScrollbar({ viewport: scrollWrap, container: popup, horizontal: true });
 
   // Close button
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'tldr-popup-close';
+  const closeBtn = uiButton('tldr-popup-close');
   closeBtn.innerHTML = '&times;';
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation(); // Don't propagate to document click handlers

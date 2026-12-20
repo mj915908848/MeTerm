@@ -278,35 +278,6 @@ html.vibrancy-active .custom-context-menu {
   -webkit-backdrop-filter: blur(20px);
 }
 
-.custom-context-menu-item {
-  height: 24px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-button);
-  text-align: left;
-  padding: 0 8px;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.custom-context-menu-item:hover:not(:disabled) {
-  background: var(--accent-bg);
-}
-
-.custom-context-menu-item:disabled {
-  color: var(--text-disabled);
-  cursor: default;
-}
-
-.custom-context-menu-divider {
-  height: 1px;
-  background: rgba(var(--bg-button), 0.3);
-  margin: 3px 4px;
-}
-
-
 .shell-default-badge {
   margin-left: 8px;
   font-size: 10px;
@@ -561,25 +532,6 @@ html.vibrancy-active .home-card-menu {
   background: rgba(var(--bg-context-menu), 0.72);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-}
-
-.home-card-menu-item {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 6px 12px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--text-primary);
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  text-align: left;
-}
-
-.home-card-menu-item:hover {
-  background: rgba(var(--bg-button-hover), var(--app-window-opacity));
 }
 
 .home-card-menu-item.danger {
@@ -1101,33 +1053,6 @@ html.vibrancy-active .group-modal-overlay {
   gap: 8px;
   justify-content: flex-end;
 }
-.group-modal-btn {
-  height: 32px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  font-size: 13px;
-  font-family: inherit;
-  cursor: pointer;
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.2);
-  transition: background 0.15s, box-shadow 0.15s;
-}
-.group-modal-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.3);
-}
-.group-modal-btn-primary {
-  background: rgba(var(--accent-rgb, 106, 164, 255), 0.28);
-  color: var(--accent);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.15);
-}
-.group-modal-btn-primary:hover {
-  background: rgba(var(--accent-rgb, 106, 164, 255), 0.38);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25);
-}
-
 /* ── Context menu color submenu ── */
 .home-card-menu-colors {
   display: flex;
@@ -1869,10 +1794,6 @@ html.vibrancy-active .conn-sidebar.conn-sidebar--flyout {
 [data-theme="light"] .home-search-overlay-count { background: rgba(0, 0, 0, 0.05); }
 html[data-theme="light"] .home-btn { background: rgba(0, 0, 0, 0.04); box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.6); }
 html[data-theme="light"] .home-btn:hover { background: rgba(0, 0, 0, 0.07); }
-html[data-theme="light"] .group-modal-btn { background: rgba(0, 0, 0, 0.04); }
-html[data-theme="light"] .group-modal-btn:hover { background: rgba(0, 0, 0, 0.07); }
-
-/* The sort-mode menu (group-sort-menu.ts). */
 .connection-sort-menu .home-card-menu-item:focus-visible {
   outline: 2px solid var(--text-secondary);
   outline-offset: -2px;

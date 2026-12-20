@@ -16,7 +16,6 @@ import { getHostNotesEntry, agentNotes, targetNotesKey, LOCAL_HOST_KEY } from '.
 import { COMMAND_BLOCK_MAX_LINES, excerptCommandOutput, excerptForPane } from './ai-context-budget';
 import { lastCommandBlock } from './terminal-command-block';
 import { getLanguage } from './i18n';
-import { TabManager } from './tabs';
 
 // ─── Terminal Context ───────────────────────────────────────────
 
@@ -134,54 +133,18 @@ export function gatherContext(
     reads?: ReadonlyMap<string, string>;
   },
 ): TerminalContext {
-  const located = TabManager.locateSession(sessionId);
-  const targetPaneNumber = opts?.targetPaneNumber ?? null;
-
-  // Fallback path: the session isn't in any tab (shouldn't happen
-  // in normal flow). Build a degenerate single-pane context so
-  // callers don't crash.
-  if (!located) {
-    const info = DrawerManager.getServerInfo(sessionId);
-    const isSSH = !!info;
-    const serverInfo = info ? `${info.username}@${info.host}:${info.port}` : '';
-    const mt = TerminalRegistry.get(sessionId);
-    const cwd = mt?.shellState.cwd ?? '';
-    const output = paneOutput(sessionId, 1, maxLines, opts?.diagnosis, opts?.reads);
-    const singlePane: PaneSnapshot = {
-      paneNumber: 1,
-      sessionId,
-      isSSH,
-      serverInfo,
-      cwd,
-      ...envFacts(sessionId, isSSH),
-      ...output,
-      isTarget: true,
-      isFocused: true,
-    };
-    return {
-      recentOutput: output.recentOutput,
-      serverInfo,
-      isSSH,
-      cwd,
-      panes: [singlePane],
-      targetPaneNumber: 1,
-      focusedPaneNumber: 1,
-    };
-  }
-
-  const focusedPaneNumber = 1;
-  const effectiveTarget = targetPaneNumber ?? focusedPaneNumber;
-  const ownPane = snapshotPane(sessionId, maxLines, effectiveTarget, opts?.diagnosis, opts?.reads);
-  const panes = [ownPane];
+  // A tab owns one terminal. Keep the snapshot shape for saved Agent runs.
+  const target = opts?.targetPaneNumber ?? 1;
+  const ownPane = snapshotPane(sessionId, maxLines, target, opts?.diagnosis, opts?.reads);
 
   return {
     recentOutput: ownPane.recentOutput,
     serverInfo: ownPane.serverInfo,
     isSSH: ownPane.isSSH,
     cwd: ownPane.cwd,
-    panes,
-    targetPaneNumber: effectiveTarget,
-    focusedPaneNumber,
+    panes: [ownPane],
+    targetPaneNumber: target,
+    focusedPaneNumber: 1,
   };
 }
 
@@ -225,7 +188,8 @@ function renderTopologySection(ctx: TerminalContext, contextLines: number): stri
     if (p.isTarget) tags.push('DEFAULT TARGET');
     if (p.isFocused && !p.isTarget) tags.push('user focus');
     const tag = tags.length > 0 ? ` [${tags.join(', ')}]` : '';
-    lines.push(`  • ${paneNumberLabel(p.paneNumber)} (pane: ${p.paneNumber})${tag} — ${renderPaneEnv(p)}`);
+    if (ctx.panes.length === 1) lines.push(`  ${renderPaneEnv(p)}`);
+    else lines.push(`  • ${paneNumberLabel(p.paneNumber)} (pane: ${p.paneNumber})${tag} — ${renderPaneEnv(p)}`);
     const share = Math.floor(remainingChars / (ctx.panes.length - i));
     if (p.lastCommand) {
       const { command, exitCode, byAgent, output } = p.lastCommand;

@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -75,7 +76,7 @@ test('retry never replays a success, an unknown exit, a timeout or an interactiv
 
 function batchDialog(extra: string[] = []) {
   const source = readFileSync(new URL('../src/batch-commands.ts', import.meta.url), 'utf8');
-  const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const js = ts.transpile(withControls(source), { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const nodes: any[] = [];
   const document = { body: { append() {} }, querySelector: () => null, createElement(tag: string) {
     const el = { tag, value: '', dataset: {}, append() {}, focus() {}, setAttribute() {}, addEventListener() {},

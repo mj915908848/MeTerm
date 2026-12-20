@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 /**
  * The row menu's "move to group" entries — what each one acts on.
  *
@@ -137,7 +138,7 @@ function openMenu(opts: MenuOptions): string[] {
   };
 
   const exports: any = {};
-  vm.runInNewContext(ts.transpileModule(SRC('src/home-dashboard-left.ts'), { compilerOptions: ES2021 }).outputText, {
+  vm.runInNewContext(ts.transpileModule(withControls(SRC('src/home-dashboard-left.ts')), { compilerOptions: ES2021 }).outputText, {
     exports,
     document: {
       createElement: () => new El(),
@@ -161,7 +162,6 @@ function openMenu(opts: MenuOptions): string[] {
   exports.showConnectionContextMenu(
     { clientX: 12, clientY: 12 },
     item,
-    opts.currentGroup,
     () => {},
     () => {},
     opts.moveKeys,

@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── AI Capsule: Chat Panel Operations ──────────────────────
 // Create / open / minimize / close the chat panel, plus conversation
@@ -43,7 +44,6 @@ export interface ChatOpsHost {
   bindChatContextMenu(instance: AICapsuleInstance, container: Element): void;
   buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): HTMLDivElement;
   bindCommandButtons(instance: AICapsuleInstance, container: Element): void;
-  addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai'): void;
   saveConversation(instance: AICapsuleInstance, snapshot?: { id: string; messages: ConvEntry[]; hostBinding?: ChatConversation['hostBinding'] }): Promise<void>;
   deleteConversation(id: string): Promise<void>;
   /** Same confirmation (and "don't ask for 5 minutes" window) as deleting from the history list. */
@@ -205,8 +205,7 @@ export function createChatPanel(
   };
 
   // New chat button — save current conversation to history, then start fresh
-  const newChatBtn = document.createElement('button');
-  newChatBtn.className = 'ai-chat-header-btn ai-chat-new';
+  const newChatBtn = uiButton('ai-chat-header-btn ai-chat-new');
   newChatBtn.innerHTML = SVG_NEW_CHAT;
   newChatBtn.title = t('aiNewChat');
   newChatBtn.setAttribute('aria-label', t('aiNewChat'));
@@ -236,8 +235,7 @@ export function createChatPanel(
     maybeRenderEmptyState(inst, host);
   });
 
-  const clearBtn = document.createElement('button');
-  clearBtn.className = 'ai-chat-header-btn ai-chat-clear';
+  const clearBtn = uiButton('ai-chat-header-btn ai-chat-clear');
   clearBtn.innerHTML = SVG_CLEAR_CHAT;
   clearBtn.title = t('aiClearChat');
   clearBtn.setAttribute('aria-label', t('aiClearChat'));
@@ -269,30 +267,26 @@ export function createChatPanel(
   });
 
   // Layout toggle button
-  const layoutBtn = document.createElement('button');
-  layoutBtn.className = 'ai-chat-header-btn ai-chat-layout-toggle';
+  const layoutBtn = uiButton('ai-chat-header-btn ai-chat-layout-toggle');
   layoutBtn.innerHTML = instance.layoutMode === 'bottom' ? SVG_LAYOUT_SIDE : SVG_LAYOUT_BOTTOM;
   layoutBtn.title = instance.layoutMode === 'bottom' ? t('aiLayoutSide') : t('aiLayoutBottom');
   layoutBtn.addEventListener('click', () => toggleLayout(currentInstance(), layoutBtn, host));
 
   // Minimize button
-  const minimizeBtn = document.createElement('button');
-  minimizeBtn.className = 'ai-chat-header-btn ai-chat-minimize';
+  const minimizeBtn = uiButton('ai-chat-header-btn ai-chat-minimize');
   minimizeBtn.innerHTML = SVG_MINIMIZE;
   minimizeBtn.title = t('aiCollapse');
   minimizeBtn.addEventListener('click', () => minimizeChat(currentInstance(), host));
 
   // Close button
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'ai-chat-header-btn ai-chat-close';
+  const closeBtn = uiButton('ai-chat-header-btn ai-chat-close');
   closeBtn.innerHTML = SVG_CLOSE;
   closeBtn.title = t('aiChatClose');
   closeBtn.addEventListener('click', () => closeChatAndSave(currentInstance(), host));
 
   header.appendChild(title);
   if (supportsSkills) {
-    const skills = document.createElement('button');
-    skills.className = 'ai-chat-header-btn';
+    const skills = uiButton('ai-chat-header-btn');
     skills.title = getLanguage() === 'zh' ? 'Agent 技能' : 'Agent Skills';
     skills.setAttribute('aria-label', skills.title);
     skills.innerHTML = uiIcon('blocks', 14);
@@ -721,7 +715,6 @@ export function restoreConversation(
   const msgContainer = instance.chatPanel.querySelector('.ai-chat-messages');
   if (msgContainer) {
     msgContainer.innerHTML = '';
-    const addHistory = (cmd: string) => host.addHistory(instance, cmd, 'ai');
 
     for (const msg of instance.messages) {
       if (msg.type === 'user') {
@@ -784,7 +777,7 @@ export function restoreConversation(
           el.className = 'ai-msg ai-msg-assistant';
           const c = document.createElement('div');
           c.className = 'ai-msg-content';
-          c.innerHTML = renderMarkdown(msg.content, instance.sessionId, addHistory);
+          c.innerHTML = renderMarkdown(msg.content, instance.sessionId);
           el.appendChild(c);
           msgContainer.appendChild(el);
         }
@@ -797,7 +790,7 @@ export function restoreConversation(
         el.className = 'ai-msg ai-msg-assistant';
         const c = document.createElement('div');
         c.className = 'ai-msg-content';
-        c.innerHTML = renderMarkdown(msg.content, instance.sessionId, addHistory, { retry: true });
+        c.innerHTML = renderMarkdown(msg.content, instance.sessionId, { retry: true });
         el.appendChild(c);
         msgContainer.appendChild(el);
 

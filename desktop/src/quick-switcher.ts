@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 import { shortcutLabel } from './shortcuts';
 /** One search surface for the home page, toolbar and keyboard shortcut.
  * Keep the original connection-only behavior on unsupported platforms. */
@@ -196,8 +197,7 @@ export function openQuickSwitcher(): void {
   const searchIcon = document.createElement('span');
   searchIcon.className = 'qs-search-icon';
   searchIcon.innerHTML = SEARCH_SVG;
-  const input = document.createElement('input');
-  input.className = 'qs-input';
+  const input = uiInput('text', 'qs-input');
   input.type = 'text';
   input.placeholder = supportsConnectionWorkflow
     ? t('globalSearch')
@@ -269,7 +269,7 @@ export function openQuickSwitcher(): void {
     if (row.kind === 'command') {
       void runCommand(row);
     } else if (row.kind === 'conn') {
-      handleConnectionClick(row.item, undefined, forceNew);
+      handleConnectionClick(row.item, forceNew);
     } else if (row.id === 'new-ssh') {
       runNewConnectionAction('ssh');
     } else {
@@ -330,9 +330,7 @@ export function openQuickSwitcher(): void {
             + `<span class="qs-name">${escapeHtml(row.item.name)}</span>`
             + `<span class="qs-detail">${escapeHtml(row.item.detail)}</span>`
             + `<span class="qs-tag">${isPinned(row.item.key) ? '★ ' : ''}${escapeHtml(row.tag)}</span>`;
-          const editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'qs-edit';
+          const editBtn = uiButton('qs-edit');
           editBtn.tabIndex = -1;
           editBtn.title = t('homeEditConnection');
           editBtn.setAttribute('aria-label', t('homeEditConnection'));

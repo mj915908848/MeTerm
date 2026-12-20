@@ -1,3 +1,4 @@
+import { menuButton } from './ui-controls';
 import { message } from '@tauri-apps/plugin-dialog';
 import type { SSHConnectionConfig } from './ssh';
 import { loadSettings } from './themes';
@@ -16,15 +17,13 @@ export function appendSshConnectionMenuItems(
   editLabel: string,
   onEdit: () => void,
 ): void {
-  const editItem = document.createElement('button');
-  editItem.className = 'home-card-menu-item';
+  const editItem = menuButton('home-card-menu-item');
   editItem.textContent = editLabel;
   editItem.onclick = onEdit;
   menu.appendChild(editItem);
 
   if (!config.serverConnectionId) return;
-  const recoveryItem = document.createElement('button');
-  recoveryItem.className = 'home-card-menu-item';
+  const recoveryItem = menuButton('home-card-menu-item');
   recoveryItem.textContent = l(
     '从隔离的旧正式库导入此凭据（开发）',
     'Import this quarantined legacy credential (Dev)',

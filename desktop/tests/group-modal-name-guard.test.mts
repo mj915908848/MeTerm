@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 /**
  * The group dialog has to refuse a reserved name *visibly*.
  *
@@ -41,6 +42,7 @@ Object.defineProperty(globalThis, 'localStorage', { value: stubStorage, configur
 
 /** Minimal element: enough for the modal's tree, and it records its own removal. */
 class El {
+  setAttribute() {}
   children: El[] = [];
   textContent = '';
   placeholder = '';
@@ -128,7 +130,7 @@ function openModal(currentName: string, currentColor = ''): {
   };
 
   const exports: any = {};
-  vm.runInNewContext(ts.transpileModule(SRC('src/home-dashboard-left.ts'), { compilerOptions: ES2021 }).outputText, {
+  vm.runInNewContext(ts.transpileModule(withControls(SRC('src/home-dashboard-left.ts')), { compilerOptions: ES2021 }).outputText, {
     exports,
     document: { createElement: () => new El(), body },
     // The focus/select deferral at the end of the modal; run nothing so the test

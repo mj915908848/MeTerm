@@ -164,7 +164,7 @@ async function loadNerdSymbols(): Promise<void> {
   }
 }
 
-export async function loadFont(key: string, nerd: boolean, weight?: number): Promise<void> {
+export async function loadFont(key: string, nerd: boolean): Promise<void> {
   if (nerd) await loadNerdSymbols();
   const def = FONT_REGISTRY.find((f) => f.key === key);
   if (!def || def.isSystem) return;

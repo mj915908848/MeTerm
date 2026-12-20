@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { EXPERIENCE_LIMIT, safeLesson, suggestionsEnabled, type ExperienceDraft } from './ai-experience';
 import { changeFacts } from './ai-host-memory';
 import { memorySnapshot, updateMemory } from './ai-host-notes';
@@ -31,9 +32,8 @@ export function experienceCard(draft: ExperienceDraft, isCurrent: () => boolean)
     : 'Check the facts and remove secrets. Saved lessons are shared with the model on this host.';
   const actions = document.createElement('div');
   actions.className = 'ai-memory-actions';
-  const save = document.createElement('button');
-  const discard = document.createElement('button');
-  save.type = discard.type = 'button';
+  const save = uiButton();
+  const discard = uiButton();
   save.className = discard.className = 'ai-host-notes-link';
   save.textContent = zh ? '保存到主机备忘' : 'Save to host notes';
   discard.textContent = zh ? '忽略' : 'Dismiss';

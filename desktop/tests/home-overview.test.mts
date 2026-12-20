@@ -1,9 +1,10 @@
+import { withControls } from './ui-fixture.mts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-const js = ts.transpile(readFileSync(new URL('../src/home-overview.ts', import.meta.url), 'utf8'),
+const js = ts.transpile(withControls(readFileSync(new URL('../src/home-overview.ts', import.meta.url), 'utf8')),
   { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
 
 class NodeStub {

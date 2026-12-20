@@ -1,16 +1,9 @@
+import { actionButton as button } from './ui-controls';
 import { t, tf, translatedLabels } from './i18n';
 import { defaultPreference, type AppSettings } from './themes';
 import { matchesSetting, preferenceFor, searchTerms, type Preference } from './settings-catalog';
 import type { SettingsSelect } from './custom-select';
 import type { SettingsPage } from './settings-layout';
-
-function button(label: string, action: () => void): HTMLButtonElement {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.textContent = label;
-  btn.onclick = action;
-  return btn;
-}
 
 function format(key: Preference, value: string | number | boolean, select?: SettingsSelect): string {
   if (select) {

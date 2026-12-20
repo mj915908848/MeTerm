@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 import { getLanguage, t } from './i18n';
 import {
   fields, loadPreferences, savePreferences, PREFERENCES_KEY, PREFERENCE_LIMIT,
@@ -27,8 +28,7 @@ export function createPersonalPreferences(): HTMLElement {
   };
   const root = document.createElement('div');
   root.className = 'ai-personal';
-  const toggle = document.createElement('input');
-  toggle.type = 'checkbox';
+  const toggle = uiInput('checkbox');
   const heading = document.createElement('label');
   heading.className = 'settings-switch-row';
   const title = document.createElement('span');
@@ -62,9 +62,7 @@ export function createPersonalPreferences(): HTMLElement {
   const status = document.createElement('span');
   status.setAttribute('role', 'status');
   const button = (text: string) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'ai-host-notes-link';
+    const b = uiButton('ai-host-notes-link');
     b.textContent = text;
     actions.append(b);
     return b;

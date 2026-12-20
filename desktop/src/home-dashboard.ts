@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 /** Home view with the connection manager, session actions, favorites and recent hosts. */
 import { getVersion } from '@tauri-apps/api/app';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -50,7 +51,7 @@ export function createDashboardHomeView(): HTMLDivElement {
 
   const searchRow = document.createElement('div');
   searchRow.className = 'home-dash-search-row';
-  const searchInput = document.createElement('input');
+  const searchInput = uiInput();
   if (!supportsConnectionWorkflow) {
     const searchWrap = document.createElement('div');
     searchWrap.className = 'home-dash-search-wrap';
@@ -80,9 +81,7 @@ export function createDashboardHomeView(): HTMLDivElement {
     searchRow.append(title);
   }
   for (const action of NEW_ACTIONS) {
-    const btn = document.createElement('button');
-    btn.className = `home-dash-quick-btn home-dash-quick-${action.cls}`;
-    btn.type = 'button';
+    const btn = uiButton(`home-dash-quick-btn home-dash-quick-${action.cls}`);
     btn.dataset.kind = action.kind;
     btn.title = t(action.labelKey);
     btn.innerHTML = `<span class="home-dash-quick-icon">${icon(action.kind === 'ssh' ? 'plus' : action.iconName)}</span>`

@@ -14,7 +14,6 @@ isDangerousCommand,
 isExtremelyDangerous,
 resolvePaneTarget,
 type PaneInfo,
-type ToolContext,
 } from './ai-tools-core';
 import { executeAgentCommand,withSessionPtyLock } from './ai-tools-shell';
 import {
@@ -245,7 +244,7 @@ function consumeActivePreWait(sessionId: string): { cardId: string } | null {
  * result messages, or an error string. When the pane equals the
  * default target, the prefix is omitted (cleaner results).
  */
-function paneHeaderFor(ctx: ToolContext, pane: PaneInfo): string {
+function paneHeaderFor(pane: PaneInfo): string {
   if (pane.isDefaultTarget) return '';
   return `[pane: ${pane.paneNumber}]\n`;
 }
@@ -419,12 +418,12 @@ export function createRunCommandTool(): ToolHandler {
       const mt = TerminalRegistry.get(pane.sessionId);
       const connected = (mt?.transport && mt.transport.connected) || (mt?.ws && mt.ws.readyState === WebSocket.OPEN);
       if (!connected) {
-        return `${paneHeaderFor(ctx, pane)}Error: terminal connection lost`;
+        return `${paneHeaderFor(pane)}Error: terminal connection lost`;
       }
 
       // Stopped before the command was sent: do not send it.
       if (ctx.abortSignal?.aborted) {
-        return `${paneHeaderFor(ctx, pane)}[status: aborted]\n${buildNextStepHint('aborted')}`;
+        return `${paneHeaderFor(pane)}[status: aborted]\n${buildNextStepHint('aborted')}`;
       }
 
       const {
@@ -464,7 +463,7 @@ export function createRunCommandTool(): ToolHandler {
       // short because the system prompt already explains semantics.
       const hint = buildNextStepHint(status);
       const body = output || '(no output captured)';
-      const panePrefix = paneHeaderFor(ctx, pane);
+      const panePrefix = paneHeaderFor(pane);
 
       // For high-confidence password prompts, light up the wait card
       // RIGHT NOW (before the LLM has a chance to respond). The LLM's
@@ -561,7 +560,7 @@ export function createReadTerminalTool(): ToolHandler {
       const pane = resolved.pane;
       const maxLines = (args.lines as number) || TOKEN_BUDGET.defaultTerminalLines;
       const buffer = TerminalRegistry.serializeBuffer(pane.sessionId);
-      const prefix = paneHeaderFor(ctx, pane);
+      const prefix = paneHeaderFor(pane);
       if (!buffer) return `${prefix}(Terminal buffer is empty)`;
 
       const stripped = stripAnsi(buffer);
@@ -625,11 +624,11 @@ export function createTypeTextTool(): ToolHandler {
       const mt = TerminalRegistry.get(pane.sessionId);
       const connected = (mt?.transport && mt.transport.connected) || (mt?.ws && mt.ws.readyState === WebSocket.OPEN);
       if (!connected) {
-        return `${paneHeaderFor(ctx, pane)}Error: terminal connection lost`;
+        return `${paneHeaderFor(pane)}Error: terminal connection lost`;
       }
 
       const refusal = checkPasswordGate(pane.sessionId);
-      if (refusal) return `${paneHeaderFor(ctx, pane)}${refusal}`;
+      if (refusal) return `${paneHeaderFor(pane)}${refusal}`;
 
       // Acquire the per-session PTY lock so we never interleave bytes
       // with another in-flight tool (run_command waiting for completion,
@@ -642,7 +641,7 @@ export function createTypeTextTool(): ToolHandler {
         // Without this we'd snapshot the BEFORE state.
         await sleep(80);
         const stateLine = formatTerminalStateLine(pane.sessionId, wasAlt);
-        return `${paneHeaderFor(ctx, pane)}Typed: ${JSON.stringify(text)} → ${utf8ByteLen(text)} bytes\n${stateLine}`;
+        return `${paneHeaderFor(pane)}Typed: ${JSON.stringify(text)} → ${utf8ByteLen(text)} bytes\n${stateLine}`;
       });
     },
   };
@@ -704,11 +703,11 @@ export function createPressKeysTool(): ToolHandler {
       const mt = TerminalRegistry.get(pane.sessionId);
       const connected = (mt?.transport && mt.transport.connected) || (mt?.ws && mt.ws.readyState === WebSocket.OPEN);
       if (!connected) {
-        return `${paneHeaderFor(ctx, pane)}Error: terminal connection lost`;
+        return `${paneHeaderFor(pane)}Error: terminal connection lost`;
       }
 
       const refusal = checkPasswordGate(pane.sessionId);
-      if (refusal) return `${paneHeaderFor(ctx, pane)}${refusal}`;
+      if (refusal) return `${paneHeaderFor(pane)}${refusal}`;
 
       // Resolve every token. Unknown ones become an error so the
       // LLM knows to switch to type_text for literal characters.
@@ -729,7 +728,7 @@ export function createPressKeysTool(): ToolHandler {
           labels.push(token);
           continue;
         }
-        return `${paneHeaderFor(ctx, pane)}Error: unknown key token "${token}". Known keys: Enter/Tab/Esc/Space/Backspace/Delete/Up/Down/Left/Right/Home/End/PageUp/PageDown/F1-F12 with optional Ctrl-/Alt-/Shift- modifiers. For literal characters use type_text() instead.`;
+        return `${paneHeaderFor(pane)}Error: unknown key token "${token}". Known keys: Enter/Tab/Esc/Space/Backspace/Delete/Up/Down/Left/Right/Home/End/PageUp/PageDown/F1-F12 with optional Ctrl-/Alt-/Shift- modifiers. For literal characters use type_text() instead.`;
       }
 
       // Acquire the per-session PTY lock — see the type_text wrapper
@@ -746,7 +745,7 @@ export function createPressKeysTool(): ToolHandler {
         const byteLen = utf8ByteLen(bytes);
         const ctrlCount = Array.from(bytes).filter(c => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f).length;
         const stateLine = formatTerminalStateLine(pane.sessionId, wasAlt);
-        return `${paneHeaderFor(ctx, pane)}Pressed: [${labels.join(' ')}] → ${byteLen} bytes (${ctrlCount} control)\n${stateLine}`;
+        return `${paneHeaderFor(pane)}Pressed: [${labels.join(' ')}] → ${byteLen} bytes (${ctrlCount} control)\n${stateLine}`;
       });
     },
   };
@@ -800,7 +799,7 @@ export function createWatchTerminalTool(): ToolHandler {
       const paneResolved = resolvePaneTarget(ctx, args.pane);
       if (!paneResolved.ok) return `Error: ${paneResolved.error}`;
       const pane = paneResolved.pane;
-      const panePrefix = paneHeaderFor(ctx, pane);
+      const panePrefix = paneHeaderFor(pane);
 
       const mt = TerminalRegistry.get(pane.sessionId);
       const connected = (mt?.transport && mt.transport.connected) || (mt?.ws && mt.ws.readyState === WebSocket.OPEN);
@@ -1364,7 +1363,7 @@ export function createReadScreenTool(): ToolHandler {
         return { text: `Error: ${paneResolved.error}`, images: [] };
       }
       const pane = paneResolved.pane;
-      const panePrefix = paneHeaderFor(ctx, pane);
+      const panePrefix = paneHeaderFor(pane);
       const shot = await captureTerminalScreen(pane.sessionId);
       if (!shot) {
         return {

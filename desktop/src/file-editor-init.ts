@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 /**
  * file-editor-init.ts — Synchronous editor window shell setup.
  * Creates tab bar with drag layer (matching main window toolbar pattern).
@@ -59,9 +60,7 @@ export function initEditorWindowShell(): void {
 
   // Windows/Linux: app icon (left side, before tabs)
   if (needsCustomControls) {
-    const appIconBtn = document.createElement('button');
-    appIconBtn.className = 'toolbar-app-icon-btn';
-    appIconBtn.type = 'button';
+    const appIconBtn = uiButton('toolbar-app-icon-btn');
     appIconBtn.innerHTML = `<img class="toolbar-app-icon-img" src="${appIconUrl}" alt="MeTerm" />`;
     tabBar.appendChild(appIconBtn);
   }
@@ -77,16 +76,12 @@ export function initEditorWindowShell(): void {
     const controlsArea = document.createElement('div');
     controlsArea.className = 'editor-win-controls';
 
-    const minBtn = document.createElement('button');
-    minBtn.className = 'win-control-btn win-minimize-btn';
-    minBtn.type = 'button';
+    const minBtn = uiButton('win-control-btn win-minimize-btn');
     minBtn.innerHTML = WIN_ICON_MINIMIZE;
     minBtn.onclick = () => { void getCurrentWindow().minimize(); };
     controlsArea.appendChild(minBtn);
 
-    const maxBtn = document.createElement('button');
-    maxBtn.className = 'win-control-btn win-maximize-btn';
-    maxBtn.type = 'button';
+    const maxBtn = uiButton('win-control-btn win-maximize-btn');
     maxBtn.innerHTML = WIN_ICON_MAXIMIZE;
     maxBtn.onclick = async () => {
       const isMax = await getCurrentWindow().isMaximized();
@@ -95,9 +90,7 @@ export function initEditorWindowShell(): void {
     };
     controlsArea.appendChild(maxBtn);
 
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'win-control-btn win-close-btn';
-    closeBtn.type = 'button';
+    const closeBtn = uiButton('win-control-btn win-close-btn');
     closeBtn.innerHTML = WIN_ICON_CLOSE;
     closeBtn.onclick = () => { void getCurrentWindow().close(); };
     controlsArea.appendChild(closeBtn);

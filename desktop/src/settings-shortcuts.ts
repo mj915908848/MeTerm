@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { isMacPlatform as mac } from './app-state';
 import { getLanguage } from './i18n';
 import { actionIds, actions, bindings, chord, conflict, defaults, formatBinding, type Action } from './shortcuts';
@@ -12,9 +13,7 @@ export function shortcutsPage(current: AppSettings, update: (patch: Partial<AppS
   let map = bindings(current.shortcuts, mac);
   const draw: Array<() => void> = [];
   const button = (text: string) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'settings-btn settings-btn-small';
+    const btn = uiButton('settings-btn settings-btn-small');
     btn.textContent = text;
     return btn;
   };

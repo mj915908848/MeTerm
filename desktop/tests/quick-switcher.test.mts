@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 /**
  * The connection quick switcher (⌘⇧P), opened and driven end to end.
  *
@@ -120,7 +121,7 @@ function boot(opts: { desktop?: boolean; pinned?: string[]; recent?: string[] } 
       collectAllConnections: () => items,
       filterConnections: (list: any[], q: string) => list.filter((i) => i.name.includes(q) || i.detail.includes(q)),
       escapeHtml: (s: string) => s,
-      handleConnectionClick: (item: any, _: unknown, forceNew = false) => { h.forceNew = forceNew; h.clicked.push(item); },
+      handleConnectionClick: (item: any, forceNew = false) => { h.forceNew = forceNew; h.clicked.push(item); },
       editConnection: (item: any) => {
         assert.equal(h.mod.isQuickSwitcherOpen(), false, 'the switcher closes before the dialog opens');
         h.edited.push(item);
@@ -152,7 +153,7 @@ function boot(opts: { desktop?: boolean; pinned?: string[]; recent?: string[] } 
     './view-manager': { showHomeView: () => { h.homeShown++; } },
     './tab-renderer': { renderTabs: () => {} },
   };
-  const code = ts.transpileModule(read('src/quick-switcher.ts'), {
+  const code = ts.transpileModule(withControls(read('src/quick-switcher.ts')), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 },
   }).outputText;
   const exports: any = {};

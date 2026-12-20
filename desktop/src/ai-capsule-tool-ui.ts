@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { toolOutcome } from './ai-tool-outcome';
 import { pendingTool } from './ai-task-resume';
@@ -162,9 +163,7 @@ export function appendToolCardGrouped(container: Element, card: HTMLElement): vo
   if (!group) {
     group = document.createElement('div');
     group.className = supportsAgentStats ? 'ai-tool-group compact collapsed' : 'ai-tool-group';
-    const header = document.createElement('button');
-    header.type = 'button';
-    header.className = 'ai-tool-group-header';
+    const header = uiButton('ai-tool-group-header');
     header.innerHTML = `<span class="ai-tool-group-chevron">${CHEVRON_SVG}</span><span class="ai-tool-group-label"></span>`;
     if (supportsAgentStats) {
       const indicator = document.createElement('span');
@@ -598,8 +597,7 @@ function renderWaitForUserInputCard(
   const btnRow = document.createElement('div');
   btnRow.className = 'ai-wait-card-buttons';
 
-  const cancelBtn = document.createElement('button');
-  cancelBtn.className = 'ai-confirm-btn ai-confirm-reject';
+  const cancelBtn = uiButton('ai-confirm-btn ai-confirm-reject');
   cancelBtn.innerHTML = `${rejectIcon(12)} <span>${escapeHtml(waitCancelBtnLabel())}</span>`;
   cancelBtn.addEventListener('click', () => {
     // We don't know the cardId from this closure — broadcast a
@@ -921,16 +919,13 @@ export function showConfirmCard(
     const buttons = document.createElement('div');
     buttons.className = 'ai-confirm-buttons';
 
-    const approveBtn = document.createElement('button');
-    approveBtn.className = 'ai-confirm-btn ai-confirm-approve';
+    const approveBtn = uiButton('ai-confirm-btn ai-confirm-approve');
     approveBtn.innerHTML = `${approveIcon(12)} <span>${escapeHtml(t('aiPermissionActionAllow'))}</span>`;
 
-    const rejectBtn = document.createElement('button');
-    rejectBtn.className = 'ai-confirm-btn ai-confirm-reject';
+    const rejectBtn = uiButton('ai-confirm-btn ai-confirm-reject');
     rejectBtn.innerHTML = `${rejectIcon(12)} <span>${escapeHtml(t('aiConfirmReject'))}</span>`;
 
-    const editBtn = document.createElement('button');
-    editBtn.className = 'ai-confirm-btn ai-confirm-edit';
+    const editBtn = uiButton('ai-confirm-btn ai-confirm-edit');
     editBtn.innerHTML = `${editIcon(12)} <span>${escapeHtml(t('aiConfirmEdit'))}</span>`;
 
     buttons.appendChild(approveBtn);
@@ -1021,8 +1016,7 @@ export function showConfirmCard(
       editInput.value = cmd;
       editInput.rows = Math.min(8, Math.max(1, cmd.split('\n').length));
       editInput.spellcheck = false;
-      const confirmEditBtn = document.createElement('button');
-      confirmEditBtn.className = 'ai-confirm-btn ai-confirm-approve';
+      const confirmEditBtn = uiButton('ai-confirm-btn ai-confirm-approve');
       confirmEditBtn.innerHTML = `${approveIcon(12)} <span>${escapeHtml(t('aiRunCommand'))}</span>`;
       editorDiv.appendChild(editInput);
       editorDiv.appendChild(confirmEditBtn);

@@ -1,3 +1,4 @@
+import { uiMenu, menuButton, menuDivider } from './ui-controls';
 /**
  * context-menu.ts — Context menus (tab, shell, terminal, form field)
  *
@@ -72,9 +73,8 @@ export function showTabContextMenu(event: MouseEvent, tab: Tab, tabIndex: number
   const existing = document.getElementById('custom-context-menu');
   if (existing) existing.remove();
 
-  const menu = document.createElement('div');
+  const menu = uiMenu('custom-context-menu');
   menu.id = 'custom-context-menu';
-  menu.className = 'custom-context-menu';
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;
 
@@ -159,9 +159,8 @@ export function showShellContextMenu(event: MouseEvent, anchor?: HTMLElement): v
   const existing = document.getElementById('shell-context-menu');
   if (existing) { existing.remove(); return; }
 
-  const menu = document.createElement('div');
+  const menu = uiMenu('custom-context-menu');
   menu.id = 'shell-context-menu';
-  menu.className = 'custom-context-menu';
 
   // Position near anchor or mouse
   if (anchor) {
@@ -222,9 +221,7 @@ export function showShellContextMenu(event: MouseEvent, anchor?: HTMLElement): v
     const otherShells = shells.filter((s) => !isDefault(s));
 
     const addShellItem = (shell: ShellInfo, showBadge: boolean) => {
-      const item = document.createElement('button');
-      item.className = 'custom-context-menu-item';
-      item.type = 'button';
+      const item = menuButton('custom-context-menu-item');
       item.textContent = shell.name;
       if (showBadge) {
         const badge = document.createElement('span');
@@ -241,8 +238,7 @@ export function showShellContextMenu(event: MouseEvent, anchor?: HTMLElement): v
 
     for (const shell of defaultShells) addShellItem(shell, true);
     if (defaultShells.length > 0 && otherShells.length > 0) {
-      const sep = document.createElement('div');
-      sep.className = 'custom-context-menu-divider';
+      const sep = menuDivider();
       menu.appendChild(sep);
     }
     for (const shell of otherShells) addShellItem(shell, false);
@@ -347,9 +343,8 @@ export function showEditableContextMenu(event: MouseEvent, field: EditableField)
   // moves focus away from it.
   const range = fieldSelection(field);
 
-  const menu = document.createElement('div');
+  const menu = uiMenu('custom-context-menu');
   menu.id = 'custom-context-menu';
-  menu.className = 'custom-context-menu';
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;
 
@@ -366,9 +361,7 @@ export function showEditableContextMenu(event: MouseEvent, field: EditableField)
   };
 
   for (const entry of items) {
-    const item = document.createElement('button');
-    item.className = 'custom-context-menu-item';
-    item.type = 'button';
+    const item = menuButton('custom-context-menu-item');
     item.textContent = t(entry.labelKey);
     item.disabled = entry.disabled;
     item.onclick = () => {
@@ -469,9 +462,8 @@ export function showCustomContextMenu(event: MouseEvent): void {
     existing.remove();
   }
 
-  const menu = document.createElement('div');
+  const menu = uiMenu('custom-context-menu');
   menu.id = 'custom-context-menu';
-  menu.className = 'custom-context-menu';
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;
 

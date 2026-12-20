@@ -1,3 +1,4 @@
+import { uiButton, labelDialog } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * overlays.ts — Full-screen overlay UIs (reconnect, kicked, viewer, reclaim, master approval).
@@ -131,9 +132,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
   msgEl.appendChild(state);
   msgEl.appendChild(address);
 
-  const btn = document.createElement('button');
-  btn.className = 'ssh-reconnect-btn';
-  btn.type = 'button';
+  const btn = uiButton('ssh-reconnect-btn');
   btn.innerHTML = uiIcon('refreshCw', 14) +
     `<span>${t('reconnect') || 'Reconnect'}</span>`;
 
@@ -157,9 +156,7 @@ export function showReconnectOverlay(sessionId: string, tabId: string): void {
     && sshConfigMap.get(sessionId) === config
     && !!TabManager.findTabBySessionId(sessionId);
   if (mt && ordinarySSH) {
-    const wait = document.createElement('button');
-    wait.type = 'button';
-    wait.className = 'ssh-reconnect-btn ssh-online-retry';
+    const wait = uiButton('ssh-reconnect-btn ssh-online-retry');
     overlay.insertBefore(wait, errorEl);
     const watcher = watchOnlineRetry(window, document, (offline, armed) => {
       if (!reconnecting) state.textContent = t(armed ? 'sshWaitingOnline' : 'disconnected');
@@ -236,9 +233,7 @@ export function showKickedOverlay(sessionId: string, msg?: string): void {
   msgEl.className = 'kicked-overlay-msg';
   msgEl.textContent = msg || t('kickedOverlayMsg');
 
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'kicked-overlay-close-btn';
-  closeBtn.type = 'button';
+  const closeBtn = uiButton('kicked-overlay-close-btn');
   closeBtn.textContent = t('closeTab');
   closeBtn.onclick = async () => {
     const tab = TabManager.findTabBySessionId(sessionId);
@@ -278,6 +273,7 @@ function createMasterApprovalOverlayEl(sessionId: string, requesterId: string): 
 
   const dialog = document.createElement('div');
   dialog.className = 'master-approval-dialog';
+  labelDialog(dialog, t('masterRequestTitle') || 'Control Request', true);
 
   const shortId = requesterId.length > 12 ? requesterId.slice(0, 8) + '...' : requesterId;
   dialog.innerHTML = `
@@ -292,13 +288,11 @@ function createMasterApprovalOverlayEl(sessionId: string, requesterId: string): 
   const buttons = document.createElement('div');
   buttons.className = 'master-approval-buttons';
 
-  const denyBtn = document.createElement('button');
-  denyBtn.className = 'master-approval-btn deny';
+  const denyBtn = uiButton('master-approval-btn deny');
   denyBtn.textContent = t('masterRequestDeny') || 'Deny';
   denyBtn.onclick = () => respondMasterRequest(sessionId, false);
 
-  const approveBtn = document.createElement('button');
-  approveBtn.className = 'master-approval-btn approve';
+  const approveBtn = uiButton('master-approval-btn approve');
   approveBtn.textContent = t('masterRequestApprove') || 'Approve';
   approveBtn.onclick = () => respondMasterRequest(sessionId, true);
 

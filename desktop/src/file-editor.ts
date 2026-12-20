@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * file-editor.ts — Tabbed editor window content.
@@ -539,8 +540,7 @@ function renderTabs(): void {
   for (const [id, tab] of tabs) {
     const isActive = id === activeTabId;
     const label = `${tab.isDirty ? '● ' : ''}${tab.host}:${tab.filePath}`;
-    const btn = document.createElement('button');
-    btn.className = `title-tab${isActive ? ' active' : ''}`;
+    const btn = uiButton(`title-tab${isActive ? ' active' : ''}`);
     btn.title = `${tab.host}:${tab.filePath}`;
     // Lets a right-click on the tab find out which tab it landed on.
     btn.dataset.tabId = id;
@@ -650,8 +650,7 @@ function updateStatusBar(): void {
     statusBarEl.appendChild(spacer);
 
     // Font size button
-    const fontBtn = document.createElement('button');
-    fontBtn.className = 'editor-font-btn';
+    const fontBtn = uiButton('editor-font-btn');
     fontBtn.textContent = `${getEditorFontSize()}px`;
     fontBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -660,7 +659,7 @@ function updateStatusBar(): void {
     statusBarEl.appendChild(fontBtn);
 
     // Format button
-    const formatBtn = document.createElement('button');
+    const formatBtn = uiButton();
     formatBtn.id = 'editor-format-btn';
     formatBtn.className = 'editor-format-btn';
     formatBtn.textContent = t('editorFormat');
@@ -669,8 +668,7 @@ function updateStatusBar(): void {
     statusBarEl.appendChild(formatBtn);
 
     // Language selector
-    const langBtn = document.createElement('button');
-    langBtn.className = 'editor-lang-btn';
+    const langBtn = uiButton('editor-lang-btn');
     langBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const currentTab = activeTabId ? tabs.get(activeTabId) : null;
@@ -679,7 +677,7 @@ function updateStatusBar(): void {
     statusBarEl.appendChild(langBtn);
 
     // Word wrap toggle button
-    const wrapBtn = document.createElement('button');
+    const wrapBtn = uiButton();
     wrapBtn.id = 'editor-wrap-btn';
     wrapBtn.className = 'editor-wrap-btn';
     wrapBtn.title = t('editorWordWrap');
@@ -690,7 +688,7 @@ function updateStatusBar(): void {
     statusBarEl.appendChild(wrapBtn);
 
     // MD Preview toggle button
-    const previewBtn = document.createElement('button');
+    const previewBtn = uiButton();
     previewBtn.id = 'editor-preview-btn';
     previewBtn.className = 'editor-preview-btn';
     previewBtn.title = t('editorMdPreview');
@@ -701,7 +699,7 @@ function updateStatusBar(): void {
     statusBarEl.appendChild(previewBtn);
 
     if (supportsEditorChanges) {
-      const diff = document.createElement('button');
+      const diff = uiButton();
       diff.id = 'editor-diff-btn';
       diff.className = 'editor-format-btn';
       diff.textContent = t('editorDiff');
@@ -715,7 +713,7 @@ function updateStatusBar(): void {
     }
 
     // Save button
-    const saveBtn = document.createElement('button');
+    const saveBtn = uiButton();
     saveBtn.id = 'editor-save-btn';
     saveBtn.className = 'editor-save-btn';
     saveBtn.addEventListener('click', () => {
@@ -795,7 +793,7 @@ function showFontSizePicker(anchor: HTMLElement): void {
 
   const currentSize = getEditorFontSize();
 
-  const minusBtn = document.createElement('button');
+  const minusBtn = uiButton();
   minusBtn.textContent = '−';
   minusBtn.className = 'font-picker-btn';
   minusBtn.onclick = (e) => { e.stopPropagation(); setEditorFontSize(getEditorFontSize() - 1); sizeLabel.textContent = `${getEditorFontSize()}px`; };
@@ -804,7 +802,7 @@ function showFontSizePicker(anchor: HTMLElement): void {
   sizeLabel.className = 'font-picker-label';
   sizeLabel.textContent = `${currentSize}px`;
 
-  const plusBtn = document.createElement('button');
+  const plusBtn = uiButton();
   plusBtn.textContent = '+';
   plusBtn.className = 'font-picker-btn';
   plusBtn.onclick = (e) => { e.stopPropagation(); setEditorFontSize(getEditorFontSize() + 1); sizeLabel.textContent = `${getEditorFontSize()}px`; };

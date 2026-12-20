@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon } from './icons';
 import { classifyError } from './ai-agent-errors';
 import { getLanguage, t } from './i18n';
@@ -34,9 +35,7 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
   actions.className = 'ssh-failure-actions';
   const current = () => root.isConnected && failures.get(tab) === failure && isVisibleTab(tab.id);
   function action(label: string, click: () => void, primary = false) {
-    const button = document.createElement('button');
-    button.className = 'ssh-btn ' + (primary ? 'ssh-btn-primary' : 'ssh-btn-secondary');
-    button.type = 'button';
+    const button = uiButton('ssh-btn ' + (primary ? 'ssh-btn-primary' : 'ssh-btn-secondary'));
     button.innerHTML = icon(primary ? 'refreshCw' : 'pencil', 14);
     const text = document.createElement('span');
     text.textContent = label;
@@ -117,9 +116,7 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
   preview.textContent = tr('仅发送以下内容给当前模型', 'Only this text will be sent to the selected model');
   const evidence = document.createElement('pre');
   evidence.textContent = prompt;
-  const send = document.createElement('button');
-  send.type = 'button';
-  send.className = 'ssh-btn ssh-btn-secondary';
+  const send = uiButton('ssh-btn ssh-btn-secondary');
   send.textContent = tr('确认发送', 'Send');
   const answer = document.createElement('pre');
   answer.setAttribute('role', 'status');

@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -25,7 +26,7 @@ class El {
 
 function load(name: string, deps: Record<string, any>, document = { createElement: () => new El() } as any, storage?: unknown) {
   const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8');
-  const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const js = ts.transpile(withControls(source), { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const mod: any = {};
   new Function('exports', 'require', 'document', 'MutationObserver', 'localStorage', js)(
     mod, (id: string) => id === './icons' ? symbols : deps[id] ?? {}, document, class { observe() {} disconnect() {} }, storage,
@@ -199,7 +200,7 @@ test('normal activation switches, Shift forces a new connection and old lists re
   let live = true;
   mod.setSessionLookup(() => live ? [{ focus: () => opened.push('switch') }] : [], () => undefined);
   mod.handleConnectionClick(item);
-  mod.handleConnectionClick(item, undefined, true);
+  mod.handleConnectionClick(item, true);
   live = false;
   mod.handleConnectionClick(item);
   assert.deepEqual(opened, ['switch', 'new', 'new']);

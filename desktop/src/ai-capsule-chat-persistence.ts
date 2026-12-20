@@ -1,3 +1,4 @@
+import { uiButton, uiInput, labelDialog } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { writeTextFile, readTextFile, mkdir, exists, readDir, remove, rename, BaseDirectory } from '@tauri-apps/plugin-fs';
 import { t, getLanguage } from './i18n';
@@ -282,11 +283,11 @@ function confirmDanger(options: DangerConfirm): Promise<{ ok: boolean; checked: 
     overlay.className = 'ai-danger-overlay';
     const dialog = document.createElement('div');
     dialog.className = 'ai-danger-dialog';
-    dialog.setAttribute('role', 'alertdialog');
 
     const title = document.createElement('div');
     title.className = 'ai-danger-title';
     title.textContent = options.title;
+    labelDialog(dialog, title.textContent, true);
     const msg = document.createElement('div');
     msg.className = 'ai-danger-msg';
     msg.textContent = options.message;
@@ -296,9 +297,7 @@ function confirmDanger(options: DangerConfirm): Promise<{ ok: boolean; checked: 
     if (options.checkbox) {
       const checkboxRow = document.createElement('label');
       checkboxRow.className = 'ai-delete-checkbox-row';
-      checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.className = 'ai-delete-checkbox';
+      checkbox = uiInput('checkbox', 'ai-delete-checkbox');
       const checkLabel = document.createElement('span');
       checkLabel.textContent = options.checkbox;
       checkboxRow.append(checkbox, checkLabel);
@@ -307,11 +306,9 @@ function confirmDanger(options: DangerConfirm): Promise<{ ok: boolean; checked: 
 
     const actions = document.createElement('div');
     actions.className = 'ai-danger-actions';
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'ai-danger-btn ai-danger-btn-cancel';
+    const cancelBtn = uiButton('ai-danger-btn ai-danger-btn-cancel');
     cancelBtn.textContent = t('aiChatDeleteConfirmCancel');
-    const okBtn = document.createElement('button');
-    okBtn.className = 'ai-danger-btn ai-danger-btn-run';
+    const okBtn = uiButton('ai-danger-btn ai-danger-btn-run');
     okBtn.textContent = options.ok;
     actions.append(cancelBtn, okBtn);
     dialog.append(actions);
@@ -376,7 +373,7 @@ function ensureHistoryChrome(
   target.innerHTML = '';
   const controls = document.createElement('div'); controls.className = 'ai-history-scope';
   const scopeButtons = HISTORY_SCOPES.map(() => {
-    const button = document.createElement('button'); button.type = 'button';
+    const button = uiButton();
     controls.append(button);
     return button;
   });
@@ -384,7 +381,7 @@ function ensureHistoryChrome(
   // so it must not grow a second search entry inside the panel.
   let search: HTMLInputElement | null = null;
   if (withSearchField) {
-    search = document.createElement('input'); search.type = 'search';
+    search = uiInput('search');
     search.placeholder = t('aiChatHistorySearchPlaceholder');
     search.setAttribute('aria-label', search.placeholder);
     controls.append(search);
@@ -565,9 +562,7 @@ function renderHistoryRows(
     rowMeta.title = new Date(conv.updatedAt).toLocaleString(dateLocale());
     info.appendChild(rowMeta);
 
-    const delBtn = document.createElement('button');
-    delBtn.className = 'ai-chat-hist-delete';
-    delBtn.type = 'button';
+    const delBtn = uiButton('ai-chat-hist-delete');
     delBtn.innerHTML = TRASH_ICON;
     delBtn.title = t('aiChatDeleteConfirmOk');
     delBtn.setAttribute('aria-label', `${t('aiChatDeleteConfirmOk')}: ${conv.title}`);

@@ -1,3 +1,4 @@
+import { uiButton, uiInput, labelDialog, uiMenu, menuButton, menuDivider } from './ui-controls';
 /**
  * Home Dashboard — shared connection pieces: collecting and filtering saved
  * connections, the start content's favourites and recent lists, connecting, the row and group
@@ -113,9 +114,7 @@ const EDIT_SVG = icon('pencil', 13);
 const REMOVE_SVG = icon('x', 10);
 
 function smallIconButton(cls: string, svg: string, label: string, onClick: () => void): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = cls;
+  const b = uiButton(cls);
   b.title = label;
   b.setAttribute('aria-label', label);
   b.innerHTML = svg;
@@ -176,7 +175,7 @@ function renderFavorites(query: string, connections: ConnectionItem[]): void {
     showSessionState(card, item);
     card.appendChild(smallIconButton('home-start-edit', EDIT_SVG, t('homeEditConnection'), () => editFromStart(item)));
     // Click connects straight away, like the recent rows below.
-    card.onclick = e => handleConnectionClick(item, card, e?.shiftKey);
+    card.onclick = e => handleConnectionClick(item, e?.shiftKey);
     grid.appendChild(card);
   }
   section.appendChild(grid);
@@ -238,7 +237,7 @@ function renderRecentList(query: string, connections = collectAllConnections()):
     row.appendChild(actions);
 
     // Click connects straight away, exactly like a connection-list row.
-    row.onclick = e => handleConnectionClick(item, row, e?.shiftKey);
+    row.onclick = e => handleConnectionClick(item, e?.shiftKey);
     list.appendChild(row);
   }
 
@@ -251,14 +250,9 @@ export function showActionMenu(
   entries: { label: string; onPick: () => void; danger?: boolean }[],
 ): void {
   removeContextMenu();
-  const menu = document.createElement('div');
-  menu.className = 'home-card-menu';
-  menu.setAttribute('role', 'menu');
+  const menu = uiMenu('home-card-menu');
   for (const entry of entries) {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = `home-card-menu-item${entry.danger ? ' danger' : ''}`;
-    item.setAttribute('role', 'menuitem');
+    const item = menuButton(`home-card-menu-item${entry.danger ? ' danger' : ''}`);
     item.textContent = entry.label;
     item.onclick = () => { menu.remove(); entry.onPick(); };
     menu.appendChild(item);
@@ -274,7 +268,7 @@ export function showActionMenu(
 
 // ─── Connection click handler ───
 
-export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement, forceNew = false): void {
+export function handleConnectionClick(item: ConnectionItem, forceNew = false): void {
   if (item.type === 'ssh') {
     if (!forceNew) {
       const existing = sessionsFor(item.raw as SSHConnectionConfig)[0];
@@ -287,7 +281,7 @@ export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement
       try {
         // handler is async (returns Promise<void>) — catch rejections
         Promise.resolve(handler(item.raw as SSHConnectionConfig))
-          .catch((err) => console.error('[SSH connect error]'));
+          .catch(() => console.error('[SSH connect error]'));
       } catch (err) {
         console.error('[SSH connect error]');
       }
@@ -306,16 +300,14 @@ export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement
  */
 export function showGroupContextMenu(event: MouseEvent, groupName: string, refreshView: () => void): void {
   removeContextMenu();
-  const menu = document.createElement('div');
-  menu.className = 'home-card-menu';
+  const menu = uiMenu('home-card-menu');
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;
 
   const collapsedSet = loadGroupCollapsed();
   const isCollapsed = collapsedSet.has(groupName);
 
-  const collapseItem = document.createElement('button');
-  collapseItem.className = 'home-card-menu-item';
+  const collapseItem = menuButton('home-card-menu-item');
   collapseItem.textContent = isCollapsed ? t('homeGroupExpand') : t('homeGroupCollapse');
   collapseItem.onclick = () => {
     menu.remove();
@@ -324,8 +316,7 @@ export function showGroupContextMenu(event: MouseEvent, groupName: string, refre
   };
   menu.appendChild(collapseItem);
 
-  const renameItem = document.createElement('button');
-  renameItem.className = 'home-card-menu-item';
+  const renameItem = menuButton('home-card-menu-item');
   renameItem.textContent = t('homeGroupRename');
   renameItem.onclick = () => {
     menu.remove();
@@ -338,8 +329,7 @@ export function showGroupContextMenu(event: MouseEvent, groupName: string, refre
   };
   menu.appendChild(renameItem);
 
-  const sortItem = document.createElement('button');
-  sortItem.className = 'home-card-menu-item';
+  const sortItem = menuButton('home-card-menu-item');
   sortItem.textContent = `${t('connectionSort')}…`;
   sortItem.onclick = () => {
     menu.remove();
@@ -347,8 +337,7 @@ export function showGroupContextMenu(event: MouseEvent, groupName: string, refre
   };
   menu.appendChild(sortItem);
 
-  const divColor = document.createElement('div');
-  divColor.className = 'custom-context-menu-divider';
+  const divColor = menuDivider();
   menu.appendChild(divColor);
 
   const colorRow = document.createElement('div');
@@ -381,12 +370,10 @@ export function showGroupContextMenu(event: MouseEvent, groupName: string, refre
   }
   menu.appendChild(colorRow);
 
-  const div2 = document.createElement('div');
-  div2.className = 'custom-context-menu-divider';
+  const div2 = menuDivider();
   menu.appendChild(div2);
 
-  const dupItem = document.createElement('button');
-  dupItem.className = 'home-card-menu-item';
+  const dupItem = menuButton('home-card-menu-item');
   dupItem.textContent = t('homeGroupDuplicate');
   dupItem.onclick = () => {
     menu.remove();
@@ -395,8 +382,7 @@ export function showGroupContextMenu(event: MouseEvent, groupName: string, refre
   };
   menu.appendChild(dupItem);
 
-  const deleteItem = document.createElement('button');
-  deleteItem.className = 'home-card-menu-item danger';
+  const deleteItem = menuButton('home-card-menu-item danger');
   deleteItem.textContent = t('homeGroupDelete');
   deleteItem.onclick = async () => {
     menu.remove();
@@ -429,7 +415,6 @@ export function editConnection(item: ConnectionItem, refreshView: () => void = (
 export function showConnectionContextMenu(
   event: MouseEvent,
   item: ConnectionItem,
-  currentGroup: string | null,
   refreshView: () => void,
   onEdit?: () => void,
   /**
@@ -440,8 +425,7 @@ export function showConnectionContextMenu(
   moveKeys?: readonly string[],
 ): void {
   removeContextMenu();
-  const menu = document.createElement('div');
-  menu.className = 'home-card-menu';
+  const menu = uiMenu('home-card-menu');
   menu.style.left = `${event.clientX}px`;
   menu.style.top = `${event.clientY}px`;
 
@@ -452,13 +436,11 @@ export function showConnectionContextMenu(
   // "Connect" first: on the home page a click only selects, so the menu is the
   // other quick way in besides a double-click.
   if (!batch) {
-    const connectItem = document.createElement('button');
-    connectItem.className = 'home-card-menu-item';
+    const connectItem = menuButton('home-card-menu-item');
     connectItem.textContent = t('sshConnectBtn');
     connectItem.onclick = () => { menu.remove(); handleConnectionClick(item); };
     menu.appendChild(connectItem);
-    const divider = document.createElement('div');
-    divider.className = 'custom-context-menu-divider';
+    const divider = menuDivider();
     menu.appendChild(divider);
   }
 
@@ -467,8 +449,7 @@ export function showConnectionContextMenu(
   if (batch) {
     // No edit entry.
   } else if (onEdit) {
-    const editItem = document.createElement('button');
-    editItem.className = 'home-card-menu-item';
+    const editItem = menuButton('home-card-menu-item');
     editItem.textContent = t('homeEditConnection');
     editItem.onclick = () => { menu.remove(); onEdit(); };
     menu.appendChild(editItem);
@@ -478,8 +459,7 @@ export function showConnectionContextMenu(
       editConnection(item, refreshView);
     });
   } else {
-    const editItem = document.createElement('button');
-    editItem.className = 'home-card-menu-item';
+    const editItem = menuButton('home-card-menu-item');
     editItem.textContent = t('homeEditConnection');
     editItem.onclick = () => { menu.remove(); editConnection(item, refreshView); };
     menu.appendChild(editItem);
@@ -507,8 +487,7 @@ export function showConnectionContextMenu(
   ];
   if (destinations.length > 0) {
     if (!batch) {
-      const divider = document.createElement('div');
-      divider.className = 'custom-context-menu-divider';
+      const divider = menuDivider();
       menu.appendChild(divider);
     }
 
@@ -522,14 +501,9 @@ export function showConnectionContextMenu(
     arrow.innerHTML = icon('chevronRight');
     moveItem.appendChild(arrow);
 
-    const submenu = document.createElement('div');
-    submenu.className = 'home-card-menu home-card-submenu';
-    submenu.setAttribute('role', 'menu');
+    const submenu = uiMenu('home-card-menu home-card-submenu');
     for (const [label, group] of destinations) {
-      const target = document.createElement('button');
-      target.type = 'button';
-      target.className = 'home-card-menu-item';
-      target.setAttribute('role', 'menuitem');
+      const target = menuButton('home-card-menu-item');
       target.textContent = label;
       target.onclick = () => {
         menu.remove();
@@ -548,13 +522,11 @@ export function showConnectionContextMenu(
   }
 
   if (menu.childElementCount > 0) {
-    const divider2 = document.createElement('div');
-    divider2.className = 'custom-context-menu-divider';
+    const divider2 = menuDivider();
     menu.appendChild(divider2);
   }
 
-  const deleteItem = document.createElement('button');
-  deleteItem.className = 'home-card-menu-item danger';
+  const deleteItem = menuButton('home-card-menu-item danger');
   deleteItem.textContent = `${t('sshDeleteConnection')}${suffix}`;
   deleteItem.onclick = () => {
     menu.remove();
@@ -562,7 +534,7 @@ export function showConnectionContextMenu(
       void handleDeleteConnections(moving, refreshView);
       return;
     }
-    void handleDeleteConnection(item, refreshView).catch((error) => {
+    void handleDeleteConnection(item, refreshView).catch(() => {
       console.error('[connections] Unable to delete credential');
     });
   };
@@ -687,13 +659,13 @@ export function showGroupModal(
   const header = document.createElement('div');
   header.className = 'group-modal-header';
   header.textContent = currentName ? t('homeGroupRename') : t('homeGroupNew');
+  labelDialog(modal, header.textContent);
   modal.appendChild(header);
 
   const body = document.createElement('div');
   body.className = 'group-modal-body';
 
-  const nameInput = document.createElement('input');
-  nameInput.className = 'group-modal-input';
+  const nameInput = uiInput('text', 'group-modal-input');
   nameInput.type = 'text';
   nameInput.placeholder = t('homeGroupNewName');
   nameInput.value = currentName;
@@ -740,14 +712,12 @@ export function showGroupModal(
   const actions = document.createElement('div');
   actions.className = 'group-modal-actions';
 
-  const cancelBtn = document.createElement('button');
-  cancelBtn.className = 'group-modal-btn';
+  const cancelBtn = uiButton('group-modal-btn');
   cancelBtn.textContent = t('sshUnsavedCancel');
   cancelBtn.onclick = () => overlay.remove();
   actions.appendChild(cancelBtn);
 
-  const confirmBtn = document.createElement('button');
-  confirmBtn.className = 'group-modal-btn group-modal-btn-primary';
+  const confirmBtn = uiButton('group-modal-btn group-modal-btn-primary');
   confirmBtn.textContent = currentName ? t('homeGroupRename') : t('homeGroupNew');
   confirmBtn.onclick = () => {
     const name = nameInput.value.trim();

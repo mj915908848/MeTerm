@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -33,7 +34,7 @@ function editorHarness() {
   const fn = source.statements.find((node): node is ts.FunctionDeclaration =>
     ts.isFunctionDeclaration(node) && node.name?.text === 'createPermissionRulesEditor');
   assert.ok(fn);
-  const code = ts.transpileModule(fn.getText(source).replace(/^export\s+/, ''), {
+  const code = ts.transpileModule(withControls(fn.getText(source).replace(/^export\s+/, '')), {
     compilerOptions: { target: ts.ScriptTarget.ES2021, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const create = new Function('uiIcon', 'document', 't', 'createSettingsSelect', 'DEFAULT_PERMISSION_RULES', 'validatePermissionRule',

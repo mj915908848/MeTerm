@@ -1,3 +1,4 @@
+import * as controls from '../src/ui-controls.ts';
 import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -20,6 +21,7 @@ function loadModule(file: string, dependencies: Record<string, any>) {
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 } }).outputText;
   const module = { exports: {} as any };
   new Function('require', 'exports', 'module', js)((name: string) => {
+    if (name === './ui-controls') return controls;
     if (name === './icons') return symbols;
     assert.ok(name in dependencies, `unexpected dependency ${name}`); return dependencies[name];
   }, module.exports, module);
@@ -59,7 +61,7 @@ test('side history preview stays inline, preserves active task and returns to th
     './i18n': { t: (key: string) => key },
     './ai-conversation-host': { hostsMatch, sshConversationHost },
     '@tauri-apps/plugin-clipboard-manager': {}, '@tauri-apps/plugin-dialog': {},
-    './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': { renderMarkdown: (_: string, __: string, ___: any, options: any) => { renderedReadonly = options.allowRun === false; return 'answer'; } },
+    './ai-system-notice': { buildSystemNotice: () => document.createElement('div') }, './ai-capsule-markdown': { renderMarkdown: (_: string, __: string, options: any) => { renderedReadonly = options.allowRun === false; return 'answer'; } },
   });
   const panel = new Node(); panel.className = 'ai-side-chat-history-view';
   const originalList = new Node(); panel.append(originalList);
@@ -255,8 +257,8 @@ test('legacy and malformed bindings are unbound; deserialization excludes creden
 test('readonly markdown keeps copy but cannot produce executable command buttons', () => {
   const renderer = markdown();
   const text = '```bash\nrm example\n```';
-  const normal = renderer.renderMarkdown(text, 'session', () => {});
-  const readonly = renderer.renderMarkdown(text, '', () => {}, { allowRun: false });
+  const normal = renderer.renderMarkdown(text, 'session');
+  const readonly = renderer.renderMarkdown(text, '', { allowRun: false });
   assert.match(normal, /ai-cmd-run/);
   assert.doesNotMatch(readonly, /ai-cmd-run|data-session=/);
   assert.match(readonly, /ai-cmd-copy/); assert.match(readonly, /ai-response-copy/);

@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { AICapsuleManager } from './ai-capsule';
 import { createMemoryEditor } from './ai-host-memory-editor';
@@ -117,9 +118,7 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
   }
   const key = notesKey(id);
   if (key) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'toolbar-action-btn';
+    const btn = uiButton('toolbar-action-btn');
     btn.title = t('aiHostNotesBtnTitle');
     btn.innerHTML = uiIcon('notebookPen', 16);
     buttons.notes = btn;

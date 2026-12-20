@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { supportsCommandTracking } from './app-state';
 import { matchesStatus, resultLabel, type CommandResult } from './command-tracker';
@@ -190,8 +191,7 @@ export function renderHistoryPanel(
       }
     }
 
-    const copyBtn = document.createElement('button');
-    copyBtn.className = 'ai-history-copy';
+    const copyBtn = uiButton('ai-history-copy');
     copyBtn.title = t('aiCopyCommand');
     copyBtn.innerHTML = uiIcon('copy', 12);
     copyBtn.addEventListener('click', (e) => {
@@ -205,8 +205,7 @@ export function renderHistoryPanel(
       }, 1200);
     });
 
-    const delBtn = document.createElement('button');
-    delBtn.className = 'ai-history-delete';
+    const delBtn = uiButton('ai-history-delete');
     delBtn.title = t('aiChatDeleteConfirmOk');
     delBtn.innerHTML = uiIcon('trash2', 12);
     delBtn.addEventListener('click', (e) => {
@@ -217,7 +216,7 @@ export function renderHistoryPanel(
     // Help button (only if tldr is enabled)
     let helpBtn: HTMLButtonElement | null = null;
     if (settings.tldrEnabled) {
-      helpBtn = document.createElement('button');
+      helpBtn = uiButton();
       helpBtn.className = 'ai-history-help';
       helpBtn.title = t('tldrHelp');
       helpBtn.innerHTML = uiIcon('circleHelp', 12);

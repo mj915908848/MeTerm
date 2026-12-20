@@ -1,3 +1,4 @@
+import { uiButton, uiIconButton, uiMenu, menuButton, menuDivider } from './ui-controls';
 import { renderHostNavigator } from './terminal-hosts';
 import { shortcutLabel } from './shortcuts';
 /**
@@ -99,16 +100,11 @@ export function showWindowsToolbarMenu(anchor: HTMLElement): void {
     existing.remove();
   }
 
-  const menu = document.createElement('div');
+  const menu = uiMenu('custom-context-menu app-toolbar-menu');
   menu.id = 'app-toolbar-menu';
-  menu.className = 'custom-context-menu app-toolbar-menu';
 
   const addItem = (label: string, onClick: () => void | Promise<void>, disabled = false): void => {
-    const item = document.createElement('button');
-    item.className = 'custom-context-menu-item';
-    item.type = 'button';
-    item.textContent = label;
-    item.disabled = disabled;
+    const item = menuButton('custom-context-menu-item', label, disabled);
     item.onclick = () => {
       cleanup();
       void onClick();
@@ -117,7 +113,7 @@ export function showWindowsToolbarMenu(anchor: HTMLElement): void {
   };
 
   const addDivider = (): void => {
-    menu.appendChild(document.createElement('div')).className = 'custom-context-menu-divider';
+    menu.appendChild(menuDivider());
   };
 
   addItem(t('appMenuNewWindow'), async () => {
@@ -246,9 +242,7 @@ export function renderToolbarActions(): void {
   // On Windows/Linux: show app icon as the leftmost element in the toolbar.
   // Clicking it opens the app menu (same as the ≡ button).
   if (needsCustomControls) {
-    const appIconBtn = document.createElement('button');
-    appIconBtn.className = 'toolbar-app-icon-btn';
-    appIconBtn.type = 'button';
+    const appIconBtn = uiButton('toolbar-app-icon-btn');
     appIconBtn.title = t('appMenuTitle');
     appIconBtn.innerHTML = `<img class="toolbar-app-icon-img" src="${appIconUrl}" alt="App" />`;
     appIconBtn.onclick = (event) => {
@@ -261,11 +255,8 @@ export function renderToolbarActions(): void {
   // Back to the home view. Sits first in the row because it switches what the
   // window shows — the same job the gallery button does further along, and the
   // only way back to the connection manager while a terminal is open.
-  const homeViewBtn = document.createElement('button');
-  homeViewBtn.className = `toolbar-action-btn home-toggle-btn${isHomeView ? ' active' : ''}`;
-  homeViewBtn.type = 'button';
-  homeViewBtn.title = t('toolbarHome');
-  homeViewBtn.innerHTML = `<span class="tab-icon">${icon('home')}</span>`;
+  const homeViewBtn = uiIconButton(`toolbar-action-btn home-toggle-btn${isHomeView ? ' active' : ''}`,
+      `<span class="tab-icon">${icon('home')}</span>`, t('toolbarHome'));
   homeViewBtn.onclick = () => {
     showHomeView();
     renderTabs();
@@ -275,11 +266,8 @@ export function renderToolbarActions(): void {
   // Connection quick switcher — second in the row, directly after the home
   // button (asked for in v0.2.18): both are "take me somewhere else in the app"
   // entries, so they stay adjacent. Session-scoped tools follow.
-  const connBtn = document.createElement('button');
-  connBtn.className = `toolbar-action-btn conn-toggle-btn${isQuickSwitcherOpen() ? ' active' : ''}`;
-  connBtn.type = 'button';
-  connBtn.title = `${t('connectionsWindowTitle')} (${isMacPlatform ? '⌘⇧O' : 'Ctrl+Shift+O'})`;
-  connBtn.innerHTML = `<span class="tab-icon">${icon(supportsConnectionWorkflow ? 'search' : 'server')}</span>`;
+  const connBtn = uiIconButton(`toolbar-action-btn conn-toggle-btn${isQuickSwitcherOpen() ? ' active' : ''}`,
+      `<span class="tab-icon">${icon(supportsConnectionWorkflow ? 'search' : 'server')}</span>`, `${t('connectionsWindowTitle')} (${isMacPlatform ? '⌘⇧O' : 'Ctrl+Shift+O'})`);
   connBtn.onclick = () => { toggleQuickSwitcher(); };
   if (isMacPlatform || isWindowsPlatform) {
     connBtn.title = t('globalSearch') + ' (' + shortcutLabel('search', settings?.shortcuts, isMacPlatform) + ')';
@@ -296,11 +284,8 @@ export function renderToolbarActions(): void {
   if (supportsConnectionWorkflow) renderHostNavigator(toolbarLeftEl, hasActiveSession);
   const siSessionId = TabManager.getActiveSessionId() ?? null;
   if (hasActiveSession && hasRemoteServerInfo(siSessionId)) {
-    const siBtn = document.createElement('button');
-    siBtn.className = `toolbar-action-btn server-info-toggle-btn${ServerInfoPanel.isOpen() ? ' active' : ''}`;
-    siBtn.type = 'button';
-    siBtn.title = t('serverInfoToggle');
-    siBtn.innerHTML = `<span class="tab-icon">${icon('monitor')}</span>`;
+    const siBtn = uiIconButton(`toolbar-action-btn server-info-toggle-btn${ServerInfoPanel.isOpen() ? ' active' : ''}`,
+      `<span class="tab-icon">${icon('monitor')}</span>`, t('serverInfoToggle'));
     siBtn.onclick = () => { ServerInfoPanel.toggle(); };
     if (supportsConnectionWorkflow) tools.monitor = siBtn;
     else toolbarLeftEl.appendChild(siBtn);
@@ -311,11 +296,8 @@ export function renderToolbarActions(): void {
     const activeSessionId = TabManager.getActiveSessionId();
     const hasFm = activeSessionId && DrawerManager.has(activeSessionId);
     if (hasFm) {
-      const fmBtn = document.createElement('button');
-      fmBtn.className = `toolbar-action-btn ${isFileManagerOpen(activeSessionId) ? 'active' : ''}`;
-      fmBtn.type = 'button';
-      fmBtn.title = t('fileManager');
-      fmBtn.innerHTML = `<span class="tab-icon">${icon('folder')}</span>`;
+      const fmBtn = uiIconButton(`toolbar-action-btn ${isFileManagerOpen(activeSessionId) ? 'active' : ''}`,
+      `<span class="tab-icon">${icon('folder')}</span>`, t('fileManager'));
       fmBtn.onclick = () => {
         toggleFileManager(activeSessionId, supportsConnectionWorkflow ? 'rail' : 'external');
       };
@@ -325,11 +307,8 @@ export function renderToolbarActions(): void {
   }
 
   if (settings?.enableThumbnail !== false) {
-    const galleryBtn = document.createElement('button');
-    galleryBtn.className = `toolbar-action-btn ${isGalleryView ? 'active' : ''}`;
-    galleryBtn.type = 'button';
-    galleryBtn.title = t('sessionsGallery');
-    galleryBtn.innerHTML = `<span class="tab-icon">${icon('gallery')}</span>`;
+    const galleryBtn = uiIconButton(`toolbar-action-btn ${isGalleryView ? 'active' : ''}`,
+      `<span class="tab-icon">${icon('gallery')}</span>`, t('sessionsGallery'));
     galleryBtn.onclick = () => {
       showGalleryView();
       renderTabs();
@@ -337,24 +316,18 @@ export function renderToolbarActions(): void {
     toolbarLeftEl.appendChild(galleryBtn);
   }
 
-  const newBtn = document.createElement('button');
-  newBtn.className = 'toolbar-action-btn';
-  newBtn.type = 'button';
+  const newBtn = uiIconButton('toolbar-action-btn', `<span class="tab-icon">${icon('plus')}</span>`, t('sshNewConnection'));
   const duplicateId = supportsConnectionWorkflow && hasActiveSession && siSessionId
     && (sshConfigMap.has(siSessionId)) ? siSessionId : null;
-  newBtn.title = t('sshNewConnection');
-  newBtn.setAttribute('aria-label', newBtn.title);
   newBtn.setAttribute('aria-haspopup', 'menu');
   newBtn.setAttribute('aria-expanded', 'false');
-  newBtn.innerHTML = `<span class="tab-icon">${icon('plus')}</span>`;
   let closeMenu: (() => void) | undefined;
   newBtn.onclick = () => {
     if (newBtn.getAttribute('aria-expanded') === 'true') return closeMenu?.();
     document.getElementById('custom-context-menu')?.remove();
     const rect = newBtn.getBoundingClientRect();
-    const menu = document.createElement('div');
+    const menu = uiMenu('custom-context-menu');
     menu.id = 'custom-context-menu';
-    menu.className = 'custom-context-menu';
     menu.setAttribute('aria-label', newBtn.title);
     menu.style.left = rect.left + 'px';
     menu.style.top = rect.bottom + 4 + 'px';
@@ -382,10 +355,10 @@ export function renderToolbarActions(): void {
     const agentSessionId = TabManager.getActiveSessionId();
     if (agentSessionId) {
       const chatOpen = AICapsuleManager.isChatSidebarOpen(agentSessionId);
-      const agentBtn = document.createElement('button');
-      agentBtn.className = `toolbar-icon-btn ai-agent-btn${chatOpen ? ' active' : ''}`;
-      agentBtn.type = 'button';
+      const agentBtn = uiButton(`toolbar-icon-btn ai-agent-btn${chatOpen ? ' active' : ''}`);
       agentBtn.title = t('toolbarAiAgent');
+      agentBtn.setAttribute('aria-label', agentBtn.title);
+      agentBtn.setAttribute('aria-pressed', String(chatOpen));
       agentBtn.innerHTML = supportsConnectionWorkflow
         ? icon('ai')
         : '<span class="ai-agent-text">AI</span>';
@@ -403,21 +376,15 @@ export function renderToolbarActions(): void {
 
   // Always-on-top (pin) button: only show when there are terminal tabs
   if (TabManager.tabs.length > 0) {
-    const aotBtn = document.createElement('button');
-    aotBtn.className = `toolbar-icon-btn always-on-top-btn${isAlwaysOnTop ? ' active' : ''}`;
-    aotBtn.type = 'button';
-    aotBtn.title = isAlwaysOnTop ? t('toolbarUnpinFromTop') : t('toolbarAlwaysOnTop');
-    aotBtn.innerHTML = `<span class="tab-icon">${icon('pin')}</span>`;
+    const aotBtn = uiIconButton(`toolbar-icon-btn always-on-top-btn${isAlwaysOnTop ? ' active' : ''}`,
+      `<span class="tab-icon">${icon('pin')}</span>`, isAlwaysOnTop ? t('toolbarUnpinFromTop') : t('toolbarAlwaysOnTop'));
     aotBtn.onclick = () => { void toggleAlwaysOnTop(); };
     toolbarRightEl.appendChild(aotBtn);
   }
 
   if (supportsConnectionWorkflow) {
-    const gear = document.createElement('button');
-    gear.className = 'toolbar-action-btn settings-action';
-    gear.type = 'button';
-    gear.title = t('settings');
-    gear.innerHTML = `<span class="tab-icon">${icon('settings')}</span>`;
+    const gear = uiIconButton('toolbar-action-btn settings-action',
+      `<span class="tab-icon">${icon('settings')}</span>`, t('settings'));
     gear.onclick = () => openSettings();
     if (hasActiveSession) tools.settings = gear;
     else toolbarRightEl.appendChild(gear);
@@ -430,18 +397,14 @@ export function renderToolbarActions(): void {
     toolbarRightEl.appendChild(sep);
 
     // Minimize
-    const minBtn = document.createElement('button');
-    minBtn.className = 'win-control-btn win-minimize-btn';
-    minBtn.type = 'button';
+    const minBtn = uiButton('win-control-btn win-minimize-btn');
     minBtn.title = t('windowMinimize');
     minBtn.innerHTML = WIN_ICON_MINIMIZE;
     minBtn.onclick = () => { void getCurrentWindow().minimize(); };
     toolbarRightEl.appendChild(minBtn);
 
     // Maximize / Restore — icon is updated by the resize listener
-    const maxBtn = document.createElement('button');
-    maxBtn.className = 'win-control-btn win-maximize-btn';
-    maxBtn.type = 'button';
+    const maxBtn = uiButton('win-control-btn win-maximize-btn');
     maxBtn.innerHTML = WIN_ICON_MAXIMIZE;
     maxBtn.onclick = async () => {
       const isMax = await getCurrentWindow().isMaximized();
@@ -459,9 +422,7 @@ export function renderToolbarActions(): void {
     });
 
     // Close — goes through the existing confirmation-dialog flow
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'win-control-btn win-close-btn';
-    closeBtn.type = 'button';
+    const closeBtn = uiButton('win-control-btn win-close-btn');
     closeBtn.title = t('windowClose');
     closeBtn.innerHTML = WIN_ICON_CLOSE;
     closeBtn.onclick = () => { void getCurrentWindow().close(); };

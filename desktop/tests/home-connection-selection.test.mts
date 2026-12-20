@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 /**
  * The home page's connection manager: list on the left, selection on the right.
  *
@@ -152,7 +153,7 @@ function boot(options: { confirm?: boolean; desktop?: boolean; library?: boolean
     '@tauri-apps/plugin-dialog': { confirm: async () => { h.confirms++; return options.confirm ?? false; } },
   };
   const code = ts.transpileModule(
-    readFileSync(new URL('../src/home-connection-manager.ts', import.meta.url), 'utf8'),
+    withControls(readFileSync(new URL('../src/home-connection-manager.ts', import.meta.url), 'utf8')),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 } },
   ).outputText;
   const exports: any = {};

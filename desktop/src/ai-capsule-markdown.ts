@@ -21,7 +21,7 @@ function fenceLang(info: string): string {
   return info.trim().split(/\s+/)[0] ?? '';
 }
 
-export function renderMarkdown(text: string, sessionId: string, addHistoryFn: (cmd: string) => void, options: RenderMarkdownOptions = {}): string {
+export function renderMarkdown(text: string, sessionId: string, options: RenderMarkdownOptions = {}): string {
   const streaming = options.streaming === true;
   const segments: string[] = [];
   const codeBlockRegex = new RegExp(FENCE_RE.source, 'g');

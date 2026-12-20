@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import appIconUrl from '../src-tauri/icons/icon.svg';
 import { t } from './i18n';
 import { getVersion } from '@tauri-apps/api/app';
@@ -76,8 +77,7 @@ export function createAboutTab(): HTMLDivElement {
   tab.appendChild(infoList);
 
   // ── Check for updates button ──
-  const updateBtn = document.createElement('button');
-  updateBtn.className = 'about-update-btn';
+  const updateBtn = uiButton('about-update-btn');
   updateBtn.textContent = t('aboutCheckUpdate');
   updateBtn.addEventListener('click', () => {
     void checkUpdateNow();

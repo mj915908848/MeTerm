@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * dock-panel.ts — Shared pieces of the left dock.
@@ -44,9 +45,7 @@ export function createDockHeader(title: string, closeLabel: string, onClose: () 
   titleEl.textContent = title;
   header.appendChild(titleEl);
 
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'dock-close';
+  const closeBtn = uiButton('dock-close');
   closeBtn.title = closeLabel;
   closeBtn.setAttribute('aria-label', closeLabel);
   closeBtn.innerHTML = uiIcon('x', 10);

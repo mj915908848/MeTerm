@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * ai-capsule-layout.ts — AI chat panel layout mode management
@@ -198,8 +199,7 @@ export function createSideInputArea(
   const thinkingToggle = callbacks.createThinkingToggle();
 
   // Chat history button
-  const chatHistBtn = document.createElement('button');
-  chatHistBtn.className = 'ai-side-btn ai-side-btn-chat-history';
+  const chatHistBtn = uiButton('ai-side-btn ai-side-btn-chat-history');
   chatHistBtn.title = t('aiChatHistory');
   chatHistBtn.innerHTML = uiIcon('recent', 16);
   chatHistBtn.addEventListener('click', () => {
@@ -210,8 +210,7 @@ export function createSideInputArea(
   const hostNotesBtn = createHostNotesButton(() => callbacks.resolveCurrentInstance(instance).sessionId);
 
   // Layout toggle button (switch back to bottom mode)
-  const layoutBtn = document.createElement('button');
-  layoutBtn.className = 'ai-side-btn ai-side-btn-layout';
+  const layoutBtn = uiButton('ai-side-btn ai-side-btn-layout');
   layoutBtn.title = t('aiLayoutBottom');
   layoutBtn.innerHTML = SVG_LAYOUT_BOTTOM;
   layoutBtn.addEventListener('click', () => {
@@ -222,8 +221,7 @@ export function createSideInputArea(
   // button: left click opens a file picker (after first trying the
   // clipboard fallback for the system pasteboard); right click only
   // tries the clipboard.
-  const attachBtn = document.createElement('button');
-  attachBtn.className = 'ai-side-btn ai-side-btn-attach';
+  const attachBtn = uiButton('ai-side-btn ai-side-btn-attach');
   attachBtn.title = t('aiAttachBtnTitle');
   // Reuse the same SVG used by the bottom-mode AI bar so the visual
   // weight matches.  Imported lazily to avoid a circular dep at the
@@ -253,8 +251,7 @@ export function createSideInputArea(
   textarea.setAttribute('autocorrect', 'off');
   textarea.spellcheck = false;
 
-  const sendBtn = document.createElement('button');
-  sendBtn.className = 'ai-side-btn ai-side-btn-send';
+  const sendBtn = uiButton('ai-side-btn ai-side-btn-send');
   sendBtn.title = `${t('aiSendPrompt')} (Enter)`;
   sendBtn.innerHTML = LLM_SEND_SVG;
 
