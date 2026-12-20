@@ -49,8 +49,8 @@ async function refreshKeyHints(keyInput: HTMLInputElement, badge: HTMLElement): 
       badge.dataset.ready = '0';
       badge.style.display = 'none';
     }
-  } catch (e) {
-    console.warn('[ssh] refreshKeyHints failed:', e);
+  } catch {
+    console.warn('[ssh] refreshKeyHints failed');
   }
 }
 export interface SSHConnectionConfig {
@@ -251,6 +251,14 @@ export async function addConnection(config: SSHConnectionConfig, createOnly = fa
   // The native registry/vault is authoritative. Do not publish metadata that
   // looks saved until its credential transaction has completed.
   await syncUpsert(config, createOnly);
+  try {
+    publishSSHProfile(config);
+  } catch {
+    throw new Error('SSH profile write failed');
+  }
+}
+
+function publishSSHProfile(config: SSHConnectionConfig): void {
   const registryId = existingConnectionId(config.name);
   const connections = loadSavedConnections();
   const existing = connections.findIndex((c) => (
@@ -273,10 +281,10 @@ export async function addConnection(config: SSHConnectionConfig, createOnly = fa
 export async function removeConnection(name: string): Promise<void> {
   try {
     await syncDelete(name);
-  } catch (error) {
+  } catch {
     // The server-side soft delete is best effort: its own contract says a
     // failure only warns, so it must not abort the local removal below.
-    console.warn('[ssh] removeConnection: sync delete failed, removing locally anyway:', error);
+    console.warn('[ssh] removeConnection: sync delete failed, removing locally anyway');
   }
   const connections = loadSavedConnections().filter((c) => c.name !== name);
   localStorage.setItem(SSH_CONNECTIONS_KEY, JSON.stringify(connections));
@@ -402,16 +410,6 @@ export async function createSSHSession(config: SSHConnectionConfig, trustedFinge
     && !resolvedConfig.usesDesktopKeyLadder) {
     throw new Error(t('sshKeySourceRequired'));
   }
-  console.log('[ssh] createSSHSession:', {
-    host: resolvedConfig.host,
-    port: resolvedConfig.port,
-    username: resolvedConfig.username,
-    authMethod: resolvedConfig.authMethod,
-    hasPassword: !!resolvedConfig.password,
-    hasPassphrase: !!resolvedConfig.passphrase,
-    hasPrivateKey: !!resolvedConfig.privateKey,
-    hasProxyPassword: !!resolvedConfig.proxyPassword,
-  });
   const raw = await invoke<string>('create_ssh_session', {
     host: resolvedConfig.host,
     port: resolvedConfig.port,
@@ -451,6 +449,9 @@ export async function createSSHSession(config: SSHConnectionConfig, trustedFinge
   }
 
   const resp = parsed as SSHSessionCreateResponse;
+  if (typeof resp.id !== 'string' || !resp.id) {
+    throw new Error(typeof parsed.error === 'string' ? parsed.error : t('sshFailed'));
+  }
   lastAuthMethodUsed = resp.auth_method_used;
   return resp.id;
 }
@@ -516,11 +517,33 @@ export function showHostKeyConfirmDialog(
 }
 
 // Event types for SSH home page
-type SSHConnectHandler = (config: SSHConnectionConfig) => void;
+export interface SSHSaveOptions {
+  group: string;
+  onSaved?: (config: SSHConnectionConfig) => void;
+}
+
+export function finishSSHSave(config: SSHConnectionConfig, options: SSHSaveOptions): void {
+  if (options.group) setConnectionGroup(sshKey(config.name), options.group);
+  else removeConnectionGroup(sshKey(config.name));
+  document.dispatchEvent(new CustomEvent('ssh-connections-changed'));
+  options.onSaved?.(config);
+}
+
+// Native upsert commits registry and vault together. An unclassified error
+// cannot tell us which write failed. Never echo native error contents.
+export function sshSaveFailureKey(error: unknown) {
+  const text = String(error);
+  if (/cancelled|canceled|用户取消/i.test(text)) return 'sshSaveCancelled';
+  if (/credential|keychain|vault|identity confirmation|钥匙串/i.test(text)) return 'sshCredentialSaveFailed';
+  if (/SSH profile write failed|connection already exists|stale SSH connection|connection changed|quotaexceeded|securityerror/i.test(text)) return 'sshProfileSaveFailed';
+  return 'sshSaveUnconfirmed';
+}
+
+type SSHConnectHandler = (config: SSHConnectionConfig, options?: SSHSaveOptions) => void;
 let onConnectHandler: SSHConnectHandler | null = null;
 
-export function setSSHConnectHandler(handler: SSHConnectHandler): void {
-  onConnectHandler = handler;
+export function setSSHConnectHandler(handler: (config: SSHConnectionConfig, retryTab?: undefined, options?: SSHSaveOptions) => void): void {
+  onConnectHandler = (config, options) => handler(config, undefined, options);
 }
 
 export function getSSHConnectHandler(): SSHConnectHandler | null {
@@ -534,16 +557,6 @@ export async function testSSHConnection(config: SSHConnectionConfig, trustedFing
     && !resolvedConfig.usesDesktopKeyLadder) {
     return { ok: false, error: t('sshKeySourceRequired') };
   }
-  console.log('[ssh] testSSHConnection:', {
-    host: resolvedConfig.host,
-    port: resolvedConfig.port,
-    username: resolvedConfig.username,
-    authMethod: resolvedConfig.authMethod,
-    hasPassword: !!resolvedConfig.password,
-    hasPassphrase: !!resolvedConfig.passphrase,
-    hasPrivateKey: !!resolvedConfig.privateKey,
-    hasProxyPassword: !!resolvedConfig.proxyPassword,
-  });
   const raw = await invoke<string>('test_ssh_connection', {
     host: resolvedConfig.host,
     port: resolvedConfig.port,
@@ -560,7 +573,6 @@ export async function testSSHConnection(config: SSHConnectionConfig, trustedFing
     proxyUsername: resolvedConfig.proxyUsername || null,
     proxyPassword: resolvedConfig.proxyPassword || null,
   });
-  console.log('[ssh] test result raw:', raw);
   const parsed = JSON.parse(raw);
 
   // Check for host key verification errors
@@ -669,7 +681,7 @@ export function showAuthFailedDialog(config: SSHConnectionConfig): Promise<strin
  */
 function createConnectionForm(
   prefill?: SSHConnectionConfig,
-  onSubmit?: (config: SSHConnectionConfig) => void,
+  onSubmit?: SSHConnectHandler,
   onSaved?: (config: SSHConnectionConfig) => void,
   options: { embedded?: boolean } = {},
 ): HTMLDivElement {
@@ -870,8 +882,8 @@ function createConnectionForm(
       if (typeof selected === 'string' && selected) {
         keyInput.value = selected;
       }
-    } catch (e) {
-      console.warn('[ssh] key browse failed:', e);
+    } catch {
+      console.warn('[ssh] key browse failed');
     }
   });
 
@@ -1279,9 +1291,9 @@ function createConnectionForm(
     const current = () => form.isConnected && snapshot() === submitted;
     actions.forEach(btn => { btn.disabled = true; });
     try {
-      if (action !== 'save') {
+      if (action === 'test') {
         showStatus(t('sshTesting'), 'info');
-        if (action === 'test') testBtn.textContent = t('sshTesting');
+        testBtn.textContent = t('sshTesting');
         try {
           const result = await testConfig(config);
           if (!current()) return;
@@ -1295,29 +1307,37 @@ function createConnectionForm(
           if (current()) showStatus(`${t('sshTestFailed')}: ${String(err)}`, 'error');
           return;
         }
-        if (action === 'test') {
-          showStatus(t('sshTestSuccess'), 'success');
-          return;
-        }
-        clearStatus();
+        showStatus(t('sshTestSuccess'), 'success');
+        return;
       }
-      if (action === 'save' || action === 'connect-save') {
-        try {
-          await addConnection(config);
-          if (group) setConnectionGroup(sshKey(config.name), group);
-          else removeConnectionGroup(sshKey(config.name));
-        } catch (error) {
-          if (current()) showStatus(`${t('sshSaveFailed')}: ${String(error)}`, 'error');
-          return;
-        }
-        savedSnapshot = submitted;
-        const notify = current();
-        document.dispatchEvent(new CustomEvent('ssh-connections-changed'));
-        if (!notify) return;
-        if (supportsConnectionWorkflow) showStatus(t('sshSavedOk'), 'success');
-        onSaved?.(config);
+      if (action !== 'save') {
+        // The actual SSH login is the only authentication attempt. The handler
+        // persists the authenticated config once, even after password re-entry.
+        const saved = (authenticated: SSHConnectionConfig) => {
+          // A late completion must not replace a different inline editor or draft.
+          if (options.embedded && !current()) return;
+          savedSnapshot = submitted;
+          onSaved?.(authenticated);
+        };
+        (onSubmit ?? onConnectHandler)?.(config, action === 'connect-save' ? { group, onSaved: saved } : undefined);
+        return;
       }
-      if (action !== 'save') (onSubmit ?? onConnectHandler)?.(config);
+      try {
+        await addConnection(config);
+      } catch (error) {
+        if (current()) showStatus(t(sshSaveFailureKey(error)), 'error');
+        return;
+      }
+      try {
+        finishSSHSave(config, { group });
+      } catch {
+        if (current()) showStatus(t('sshProfileSaveFailed'), 'error');
+        return;
+      }
+      savedSnapshot = submitted;
+      if (!current()) return;
+      if (supportsConnectionWorkflow) showStatus(t('sshSavedOk'), 'success');
+      onSaved?.(config);
     } finally {
       actions.forEach(btn => { btn.disabled = false; });
       testBtn.textContent = t('sshTestConnection');
@@ -1352,8 +1372,8 @@ export function createEmbeddedSSHForm(
   prefill: SSHConnectionConfig | undefined,
   onSaved: (config: SSHConnectionConfig) => void,
 ): { el: HTMLDivElement; isDirty: () => boolean } {
-  const el = createConnectionForm(prefill, (config) => {
-    onConnectHandler?.(config);
+  const el = createConnectionForm(prefill, (config, options) => {
+    onConnectHandler?.(config, options);
   }, onSaved, { embedded: true });
   el.classList.add('ssh-form-embedded');
   return { el, isDirty: () => (el as any).__isDirty?.() ?? false };
@@ -1392,10 +1412,10 @@ export function showSSHModal(
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-label', title);
 
-  const formEl = createConnectionForm(prefill, (config) => {
+  const formEl = createConnectionForm(prefill, (config, options) => {
     const connect = connectHere ?? onConnectHandler;
     if (connect) {
-      connect(config);
+      connect(config, options);
       closeSSHModal();
     }
   }, onSaved);

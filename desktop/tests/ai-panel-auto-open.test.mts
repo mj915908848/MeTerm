@@ -135,16 +135,18 @@ function restoreGuardHarness() {
   const declaration = ast.statements.find(ts.isClassDeclaration)!;
   const pick = (name: string) => declaration.members.find(node => ts.isMethodDeclaration(node) && node.name.getText() === name)!.getText();
   const js = ts.transpileModule(`class Manager {
-    capsules=new Map(); delegated=[]; closed=[]; toasts=[];
+    capsules=new Map(); delegated=[]; closed=[]; focused=[]; owned=new Map();
+    async focusConversation(id){this.focused.push(id);return true}
     ${pick('restoreConversation')}
     ${pick('isConversationOpenInOtherTab')}
     closeChatHistory(inst){this.closed.push(inst)}
     getChatOpsHost(){return {}}
   }`, { compilerOptions: { target: ts.ScriptTarget.ES2021 } }).outputText;
   const toasts: any[] = []; const delegated: string[] = [];
-  const Manager = new Function('currentConversationHost', 'hostsMatch', 'showToast', 't', 'restoreConversationFn', js + ';return Manager;')(
+  const Manager = new Function('currentConversationHost', 'hostsMatch', 'showToast', 't', 'restoreConversationFn', 'claimConversation', 'loadConversationFn', js + ';return Manager;')(
     () => sshConversationHost('host', 22), hostsMatch, (toast: any) => toasts.push(toast), (key: string) => key,
-    (_inst: any, conv: any) => delegated.push(conv.id),
+    (inst: any, conv: any) => { delegated.push(conv.id); inst.currentConversationId=conv.id; },
+    async () => async () => {}, async (id: string) => bound(id),
   );
   const manager = new Manager();
   const inst = { sessionId: 'a', tabId: 'tab-a', currentConversationId: 'live' };
@@ -156,13 +158,13 @@ test('reopening the live conversation only closes history instead of loading the
   const h = restoreGuardHarness(); h.manager.restoreConversation(h.inst, bound('live'));
   assert.deepEqual(h.delegated, []); assert.deepEqual(h.manager.closed, [h.inst]);
 });
-test('a conversation open in another tab is not opened a second time', () => {
+test('a conversation open in another tab focuses it without reloading or stopping the current task', async () => {
   const h = restoreGuardHarness();
   h.manager.capsules.set('b', { sessionId: 'b', tabId: 'tab-b', currentConversationId: 'shared' });
   h.manager.capsules.set('a2', { sessionId: 'a2', tabId: 'tab-a', currentConversationId: 'same-tab-pane' });
-  h.manager.restoreConversation(h.inst, bound('shared'));
-  assert.deepEqual(h.delegated, []); assert.equal(h.toasts.length, 1);
-  h.manager.restoreConversation(h.inst, bound('free'));
+  await h.manager.restoreConversation(h.inst, bound('shared'));
+  assert.deepEqual(h.delegated, []); assert.deepEqual(h.manager.focused, ['shared']);
+  await h.manager.restoreConversation(h.inst, bound('free'));
   assert.deepEqual(h.delegated, ['free']);
 });
 test('cross-host conversations still go to the read-only preview path', () => {

@@ -11,8 +11,8 @@ test('each tab owns exactly one session and ignores stale callbacks', async () =
   const manager = api.TabManager;
   const released: string[] = [];
   manager.setSessionRelease(id => released.push(id));
-  const first = manager.addPendingTab('ssh', 'build');
-  const second = manager.addPendingTab('ssh', 'staging');
+  const first = manager.addPendingTab('build');
+  const second = manager.addPendingTab('staging');
   const previous = first.sessionId;
   first.sessionId = 'new-session';
   manager.updateStatus(first.id, previous, 'disconnected');

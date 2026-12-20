@@ -25,7 +25,7 @@ use super::ServerState;
 enum MaterializeSavedConfigError {
     CredentialUnavailable,
     Timeout,
-    Vault(String),
+    Vault,
 }
 
 const SAVED_CREDENTIAL_LOAD_TIMEOUT: Duration = Duration::from_secs(10);
@@ -142,7 +142,7 @@ fn materialize_saved_ssh_config(
             return Ok(None);
         };
         let secrets = super::secret_vault::try_load_secrets(id)
-            .map_err(MaterializeSavedConfigError::Vault)?;
+            .map_err(|_| MaterializeSavedConfigError::Vault)?;
         super::secret_vault::validate_bound_authority(&conn, &secrets)
             .map_err(|_| MaterializeSavedConfigError::CredentialUnavailable)?;
         validate_saved_credentials(&conn, &secrets)?;
@@ -169,15 +169,16 @@ where
     F: FnOnce() -> Result<T, MaterializeSavedConfigError> + Send + 'static,
 {
     let operation = async move {
-        let permit = gate.acquire_owned().await.map_err(|_| {
-            MaterializeSavedConfigError::Vault("credential loader unavailable".into())
-        })?;
+        let permit = gate
+            .acquire_owned()
+            .await
+            .map_err(|_| MaterializeSavedConfigError::Vault)?;
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             loader()
         })
         .await
-        .map_err(|_| MaterializeSavedConfigError::Vault("credential loader interrupted".into()))?
+        .map_err(|_| MaterializeSavedConfigError::Vault)?
     };
 
     match tokio::time::timeout(timeout, operation).await {
@@ -235,11 +236,8 @@ pub async fn create_ssh_session_from_saved(
                 Json(serde_json::json!({ "error": "credential_load_timeout" })),
             );
         }
-        Err(MaterializeSavedConfigError::Vault(error)) => {
-            eprintln!(
-                "[ssh-saved] load secrets failed for {:?}: {}",
-                body.id, error
-            );
+        Err(MaterializeSavedConfigError::Vault) => {
+            eprintln!("[ssh-saved] load secrets failed");
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(serde_json::json!({ "error": "credential_load_failed" })),
@@ -294,11 +292,8 @@ pub async fn test_ssh_session_from_saved(
                 })),
             );
         }
-        Err(MaterializeSavedConfigError::Vault(error)) => {
-            eprintln!(
-                "[ssh-saved] load secrets failed for {:?}: {}",
-                body.id, error
-            );
+        Err(MaterializeSavedConfigError::Vault) => {
+            eprintln!("[ssh-saved] load secrets failed");
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(serde_json::json!({
@@ -316,8 +311,8 @@ pub async fn test_ssh_session_from_saved(
             if let Some(challenge) = super::handlers::sanitized_host_key_challenge(&error) {
                 return (StatusCode::OK, Json(challenge));
             }
-            eprintln!("[ssh-saved] connection test failed: {}", error);
             let (status, code) = super::handlers::classify_ssh_connect_error(&error);
+            eprintln!("[ssh-saved] connection test failed: {code}");
             (
                 status,
                 Json(serde_json::json!({ "ok": false, "error": code })),

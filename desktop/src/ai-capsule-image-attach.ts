@@ -8,27 +8,27 @@
 // the next send_to_llm call.
 
 import { invoke } from '@tauri-apps/api/core';
-import type { AttachedImage, AICapsuleInstance } from './ai-capsule-types';
+import type { AttachedImage,AICapsuleInstance } from './ai-capsule-types';
 import { openImageLightbox } from './ai-image-lightbox';
 import {
-  ALLOWED_IMAGE_MIMES,
-  IMAGE_BUDGET_BYTES,
-  MAX_IMAGE_RAW_BYTES,
-  MAX_IMAGES,
-  MIN_LONGEST_EDGE,
-  base64DecodedBytes,
-  evaluateAdmission,
-  formatBytes,
-  planShrink,
-  sumEncodedBytes,
+ALLOWED_IMAGE_MIMES,
+IMAGE_BUDGET_BYTES,
+MAX_IMAGE_RAW_BYTES,
+MAX_IMAGES,
+MIN_LONGEST_EDGE,
+base64DecodedBytes,
+evaluateAdmission,
+formatBytes,
+planShrink,
+sumEncodedBytes,
 } from './ai-image-budget';
 import type { AdmissionReason } from './ai-image-budget';
 import { showToast } from './notify';
-import { t, tf } from './i18n';
+import { t,tf } from './i18n';
 import {
-  attachFileToInstance,
-  pickAttachmentFiles as pickAttachmentFilesImpl,
-  isImageFile,
+attachFileToInstance,
+pickAttachmentFiles as pickAttachmentFilesImpl,
+isImageFile,
 } from './ai-capsule-file-attach';
 
 // ── Instance registry for the document-level paste handler ──
@@ -46,17 +46,6 @@ import {
 
 const _instanceRoots: Array<{ root: HTMLElement; instance: AICapsuleInstance }> = [];
 let _globalPasteWired = false;
-
-/**
- * Optional fallback used when the paste / Cmd+V target isn't inside
- * any registered root (e.g. user has document.body focused but the
- * UI is in side mode and clearly intends to paste into the agent).
- * The capsule manager registers this on startup.
- */
-let _activeInstanceGetter: (() => AICapsuleInstance | null) | null = null;
-export function setActiveInstanceGetter(getter: () => AICapsuleInstance | null): void {
-  _activeInstanceGetter = getter;
-}
 
 function wireGlobalPasteOnce(): void {
   if (_globalPasteWired) return;

@@ -153,9 +153,10 @@ test('resuming asks again for commands and writes even under bypass and respects
     const toolCalls = ['run_command', 'write_file', 'edit_file'].map(name => ({
       id: name, function: { name, arguments: '{"path":"/example","command":"echo test","content":"text"}' },
     }));
-    await agent.check({ toolCalls }, {
+    const decisions = await agent.check({ toolCalls }, {
       onConfirmRequired: async (name: string) => { approvals.push(name); return false; },
     });
+    for (const { id } of toolCalls) assert.equal(decisions.get(id).kind, 'reject');
     assert.deepEqual(approvals, mode === 'plan' ? [] : ['run_command', 'write_file', 'edit_file']);
   }
 });

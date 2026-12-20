@@ -1,7 +1,6 @@
 import { icon as uiIcon } from './icons';
 import {
   loadSettings,
-  type AppSettings,
   getEffectiveTheme,
   updateSettings,
   flushSettingsSecrets,

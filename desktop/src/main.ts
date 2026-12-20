@@ -153,7 +153,7 @@ async function init(): Promise<void> {
   setCloseAllSessionsHandler(closeAllSessions);
   TabManager.setSessionRelease(releaseSession);
   setOverlayCallbacks({ activateTab, renderTabs, showHomeView, terminalPanelEl });
-  setViewManagerCallbacks({ renderTabs, renderToolbarActions });
+  setViewManagerCallbacks({ renderToolbarActions });
   setSessionActionsCallbacks({ renderTabs, renderToolbarActions });
   setTabRendererCallbacks({ showTabContextMenu });
   setToolbarCallbacks({ showShellContextMenu });
@@ -172,7 +172,7 @@ async function init(): Promise<void> {
     } catch (error) {
       // Startup only records a redacted pending/manual state. Credential reads
       // and writes require the explicit migration UI or normal user edits.
-      console.warn('[security] SSH credential migration requires explicit action:', error);
+      console.warn('[security] SSH credential migration requires explicit action');
     }
   }
 

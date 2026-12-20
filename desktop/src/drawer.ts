@@ -1,27 +1,26 @@
 import { icon as uiIcon } from './icons';
 import { FileManager } from './file-manager';
-import { type SysInfoResponse, type ProcessInfo, type ServerInfoResponse, type NetIfaceInfo } from './protocol';
+import { type SysInfoResponse,type ProcessInfo,type ServerInfoResponse,type NetIfaceInfo } from './protocol';
 import type { TerminalTransport } from './terminal-transport';
 import { loadSettings } from './themes';
-import { t } from './i18n';
 import { setupContextMenu } from './drawer-context-menu';
-import { showBookmarkPopup, addBookmark } from './file-bookmarks';
+import { showBookmarkPopup } from './file-bookmarks';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import {
-  type NetRatePoint,
-  handleServerInfoResponse,
-  unregisterSysInfoContainer,
+type NetRatePoint,
+handleServerInfoResponse,
+unregisterSysInfoContainer,
 } from './drawer-system-info';
 import {
-  setupResizeHandle,
-  saveDrawerLayout,
-  updateHeight,
+setupResizeHandle,
+saveDrawerLayout,
+updateHeight,
 } from './drawer-layout';
 import {
-  setupBreadcrumb,
-  setupKeyboardNav,
-  setupFileSearch,
-  showSpeedLimitPicker,
+setupBreadcrumb,
+setupKeyboardNav,
+setupFileSearch,
+showSpeedLimitPicker,
 } from './drawer-file-features';
 
 export type DrawerExecutorType = 'ssh' | 'local';

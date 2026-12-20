@@ -21,8 +21,8 @@ pub(super) async fn establish_connection(
         Ok(result) => result.inspect(|stream| {
             // Interactive keystrokes are tiny writes; Nagle would hold them
             // back behind delayed ACKs (OpenSSH sets TCP_NODELAY too).
-            if let Err(error) = stream.set_nodelay(true) {
-                eprintln!("[ssh] set_nodelay failed: {}", error);
+            if stream.set_nodelay(true).is_err() {
+                eprintln!("[ssh] set_nodelay failed");
             }
         }),
         Err(_) => Err(format!(

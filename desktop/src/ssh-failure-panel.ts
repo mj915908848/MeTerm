@@ -53,9 +53,9 @@ export function renderSSHFailure(tab: Tab, panel: HTMLElement): boolean {
       refresh();
       tab.title = (saved.name || saved.host) + ' (SSH)';
       TabManager.notify();
-    }, async saved => {
+    }, async (saved, options) => {
       const { handleSSHConnect } = await import('./ssh-handler');
-      if (current()) await handleSSHConnect(saved, tab);
+      if (current()) await handleSSHConnect(saved, tab, options);
     });
   };
   const retry = action(tr('重新连接', 'Retry'), async () => {

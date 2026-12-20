@@ -1,54 +1,54 @@
-import { resumeVisibleRenderer, watchTerminalPaint } from './terminal-paint';
+import { resumeVisibleRenderer,watchTerminalPaint } from './terminal-paint';
 import type { Terminal } from '@xterm/xterm';
-import { createTerminalView, openTerminalView } from './terminal-view';
+import { createTerminalView,openTerminalView } from './terminal-view';
 import { CommandTracker } from './command-tracker';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import {
-  encodeMessage,
-  MsgInput,
-  MsgPing,
-  MsgSetEncoding,
-  MsgMasterRequest,
-  MsgMasterApproval,
-  MsgMasterReclaim,
+encodeMessage,
+MsgInput,
+MsgPing,
+MsgSetEncoding,
+MsgMasterRequest,
+MsgMasterApproval,
+MsgMasterReclaim,
 } from './protocol';
 import { AppSettings } from './themes';
 import { loadFont } from './fonts';
 import { DrawerManager } from './drawer';
-import { registerFileLinkProvider, getSSHDirProbe, clearSSHDirProbe } from './terminal-file-link';
-import { isMacPlatform, isWindowsPlatform, supportsCommandTracking } from './app-state';
-import type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
-export type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
-import { patchCanvasBgOpacity, patchCanvasTextRendering } from './terminal-patches';
-
-// Patch canvas text rendering BEFORE any Terminal instance is created.
-// This makes xterm.js glyph rendering sharper — closer to native Core Text.
-patchCanvasTextRendering();
+import { registerFileLinkProvider,getSSHDirProbe,clearSSHDirProbe } from './terminal-file-link';
+import { isMacPlatform,isWindowsPlatform,supportsCommandTracking } from './app-state';
+import type { SessionStatus,SessionInfo,ManagedTerminal } from './terminal-types';
+import { patchCanvasBgOpacity,patchCanvasTextRendering } from './terminal-patches';
 import {
-  applySettingsToTerminal,
-  registerOscColorHandlers,
+applySettingsToTerminal,
+registerOscColorHandlers,
 } from './terminal-settings';
-import { scheduleResize as _scheduleResize, sendResize } from './terminal-resize';
-import { clearMirror, isMirrored } from './viewer-mirror';
-import { setupKeyHandler, setupPasteListener, applyWKWebViewIMEFix } from './terminal-ime';
-import { handleOscEvents, type OscHandlerCallbacks } from './terminal-osc';
+import { scheduleResize as _scheduleResize,sendResize } from './terminal-resize';
+import { clearMirror,isMirrored } from './viewer-mirror';
+import { setupKeyHandler,setupPasteListener,applyWKWebViewIMEFix } from './terminal-ime';
+import { handleOscEvents,type OscHandlerCallbacks } from './terminal-osc';
 import { setShellType } from './terminal-shell-type';
-import { connectTerminal, type WsCallbacks } from './terminal-websocket';
+import { connectTerminal,type WsCallbacks } from './terminal-websocket';
 import { sendToTerminal } from './terminal-transport';
-import { getHistoryKey, loadHistory } from './command-history';
+import { getHistoryKey,loadHistory } from './command-history';
 import { suggestCommand } from './cmd-completion-history';
 import { InlineCompletion } from './cmd-completion';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { setupClickToMoveCursor } from './terminal-click-move';
 import { discardThumbnailFeed } from './terminal-thumbnail-feed';
-import { loadTerminalWebgl, releaseTerminalWebgl, scheduleTerminalRendererRecovery } from './terminal-render-recovery';
+import { loadTerminalWebgl,releaseTerminalWebgl,scheduleTerminalRendererRecovery } from './terminal-render-recovery';
 import {
-  disconnectTerminal, startTransferGrace, subscribeSession, onTerminalSessionDisposed,
-  notifyTerminalSessionDisposed,
+disconnectTerminal,startTransferGrace,subscribeSession,onTerminalSessionDisposed,
+notifyTerminalSessionDisposed,
 } from './terminal-session-lifecycle';
+export type { SessionStatus, SessionInfo, ManagedTerminal } from './terminal-types';
 
-import { isTerminalAutoResponse, buildMouseModeRestoreSeq } from './terminal-control-sequences';
-import { captureTerminalThumbnail, type ThumbnailCapture } from './terminal-thumbnail';
+// Patch canvas text rendering BEFORE any Terminal instance is created.
+// This makes xterm.js glyph rendering sharper — closer to native Core Text.
+patchCanvasTextRendering();
+
+import { isTerminalAutoResponse,buildMouseModeRestoreSeq } from './terminal-control-sequences';
+import { captureTerminalThumbnail,type ThumbnailCapture } from './terminal-thumbnail';
 
 class TerminalRegistryClass {
   private terminals = new Map<string, ManagedTerminal>();
@@ -60,13 +60,15 @@ class TerminalRegistryClass {
   /** Shell state listeners — called when shell transitions to idle (OSC 7768) */
   private shellStateListeners = new Map<string, Set<() => void>>();
   private pingTimestamps = new Map<string, number>();
-  /// 全量活性 ping:后台标签的 IPC 客户端也要周期心跳,否则服务端
-  /// 90s 判停跳断开(status-bar 的 5s ping 只发给活跃标签)。
-  private keepalivePingTimer = setInterval(() => {
-    this.terminals.forEach((mt) => {
-      if (!mt.ended) this.sendPing(mt.id);
-    });
-  }, 30_000);
+  constructor() {
+    /// 全量活性 ping:后台标签的 IPC 客户端也要周期心跳,否则服务端
+    /// 90s 判停跳断开(status-bar 的 5s ping 只发给活跃标签)。
+    setInterval(() => {
+      this.terminals.forEach((mt) => {
+        if (!mt.ended) this.sendPing(mt.id);
+      });
+    }, 30_000);
+  }
   /** Timestamp of last pong received per session — used for input-triggered health checks */
   private lastPongTime = new Map<string, number>();
   /** Debounce: don't send input-triggered pings more often than every 5s */

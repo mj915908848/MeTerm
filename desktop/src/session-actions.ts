@@ -18,11 +18,11 @@ import { StatusBar } from './status-bar';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { createWindowAtPosition } from './window-utils';
-import { activateTab, showHomeView, connectionLabelFor } from './view-manager';
+import { activateTab,showHomeView,connectionLabelFor } from './view-manager';
 import {
-  port, authToken, metermReady, setPort, setAuthToken, setMetermReady,
-  settings,
-  sshConfigMap,
+port,authToken,metermReady,setPort,setAuthToken,setMetermReady,
+settings,
+sshConfigMap,
 } from './app-state';
 
 // ── Late-bound callbacks ──
@@ -101,7 +101,6 @@ export async function ensureMeTermReady(): Promise<boolean> {
 }
 
 export async function closeAllSessions(): Promise<void> {
-  const terminalPanelEl = document.getElementById('terminal-panel') as HTMLDivElement;
   const tabIds = TabManager.tabs.map((tab) => tab.id);
   for (const tabId of tabIds) {
     await TabManager.closeTab(tabId);

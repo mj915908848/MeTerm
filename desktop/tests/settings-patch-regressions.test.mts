@@ -30,8 +30,8 @@ test('only the settings implementation can perform whole-object saves', () => {
 
 test('sequential patches preserve unrelated fields from the latest persisted settings', () => {
   let persisted = { fontSize: 14, autoOpenAiOnConnect: false, sidebarWidth: 240 };
-  const update = new Function('loadSettings', 'saveSettings', compile(extract('themes.ts', 'updateSettings')) + ';return updateSettings;')(
-    () => ({ ...persisted }), (next: typeof persisted) => { persisted = { ...next }; },
+  const update = new Function('loadSettings', 'savePublicSettingsPatch', 'updateSettingsSecrets', compile(extract('themes.ts', 'updateSettings')) + ';return updateSettings;')(
+    () => ({ ...persisted }), (patch: Partial<typeof persisted>) => { persisted = { ...persisted, ...patch }; }, () => {},
   );
   const oldSnapshot = { ...persisted };
   update({ autoOpenAiOnConnect: true });

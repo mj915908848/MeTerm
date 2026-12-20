@@ -8,72 +8,68 @@
 import { TabManager } from './tabs';
 import { watchTerminalWake } from './terminal-wake';
 import { TerminalRegistry } from './terminal';
-import { enterMirror, exitMirror } from './viewer-mirror';
-import { ServerInfoPanel } from './server-info-panel';
-import { DrawerManager } from './drawer';
-import { SidebarManager } from './file-sidebar';
+import { enterMirror,exitMirror } from './viewer-mirror';
 import { AICapsuleManager } from './ai-capsule';
 import { loadSettings } from './themes';
 import { hydrateSettingsSecretPresenceFromStorage } from './settings-secrets';
-import { changedSettingKeys, isLiveAppearanceOnly } from './settings-sync';
-import { applyWindowOpacity, applyAiBarOpacity, applyVibrancy, applyColorScheme, applyBackgroundImage } from './appearance';
+import { changedSettingKeys,isLiveAppearanceOnly } from './settings-sync';
+import { applyWindowOpacity,applyAiBarOpacity,applyVibrancy,applyColorScheme,applyBackgroundImage } from './appearance';
 import { setHomeViewSettings } from './home';
-import { updateGalleryView, setGalleryViewSettings } from './gallery';
+import { updateGalleryView,setGalleryViewSettings } from './gallery';
 import { t } from './i18n';
 import { setLanguage } from './i18n';
-import { updateSSHHomeView, exportConnectionsToFile, formatSSHExportResult, importConnectionsFromJSON, type SSHConnectionConfig } from './ssh';
+import { updateSSHHomeView,exportConnectionsToFile,formatSSHExportResult,importConnectionsFromJSON,type SSHConnectionConfig } from './ssh';
 import { StatusBar } from './status-bar';
 import { invoke } from '@tauri-apps/api/core';
-import { emit, emitTo, listen } from '@tauri-apps/api/event';
+import { emitTo,listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { confirmSystem, showInfoSystem, showAboutDialog, showHideToTrayDialog, requestQuitWithConfirm, syncTrayLanguage } from './window-lifecycle';
+import { confirmSystem,showInfoSystem,showAboutDialog,showHideToTrayDialog,requestQuitWithConfirm,syncTrayLanguage } from './window-lifecycle';
 import { readTextFile } from '@tauri-apps/plugin-fs';
-import { performCopy, performPaste, performSelectAll } from './clipboard-actions';
+import { performCopy,performPaste,performSelectAll } from './clipboard-actions';
 import { notifyUser } from './notify';
 import {
-  activateTab,
-  showHomeView, hideHomeView, showGalleryView, hideGalleryView,
-  openSettings,
-  syncConnectionStatusBar, connectionLabelFor,
+activateTab,
+showHomeView,hideHomeView,showGalleryView,hideGalleryView,
+openSettings,
+syncConnectionStatusBar,connectionLabelFor,
 } from './view-manager';
 import {
-  createNewSession,
-  closeAllSessions, createNewWindowNearCurrent,
+createNewSession,
+closeAllSessions,createNewWindowNearCurrent,
 } from './session-actions';
 import {
-  renderTabs, syncTabMarqueeState,
-  syncTabProgressLayers, syncGalleryProgressBars,
+renderTabs,syncTabMarqueeState,
+syncTabProgressLayers,syncGalleryProgressBars,
 } from './tab-renderer';
 import {
-  renderToolbarActions,
-  WIN_ICON_MAXIMIZE, WIN_ICON_RESTORE,
+renderToolbarActions,
+WIN_ICON_MAXIMIZE,WIN_ICON_RESTORE,
 } from './toolbar';
-import { showShellContextMenu, showCustomContextMenu } from './context-menu';
+import { showShellContextMenu,showCustomContextMenu } from './context-menu';
 import { handleSSHConnect } from './ssh-handler';
 import { checkUpdateNow } from './updater';
 import {
-  showReconnectOverlay, removeReconnectOverlay,
-  showKickedOverlay,
-  showMasterApprovalDialog,
-  reclaimSessionIds, hideReclaimButton, syncReclaimOverlayForActiveTab,
-  } from './overlays';
+showReconnectOverlay,removeReconnectOverlay,
+showKickedOverlay,
+showMasterApprovalDialog,
+reclaimSessionIds,hideReclaimButton,syncReclaimOverlayForActiveTab,
+} from './overlays';
 import {
-  port, authToken, metermReady, setPort, setAuthToken, setMetermReady,
-  settings, setSettings,
-  isHomeView, isGalleryView, supportsConnectionWorkflow, supportsCommandTracking,
-  sshConfigMap, sessionProgressMap,
-  isMacPlatform, isWindowsPlatform,
+port,authToken,metermReady,settings,setSettings,
+isHomeView,isGalleryView,supportsConnectionWorkflow,supportsCommandTracking,
+sshConfigMap,sessionProgressMap,
+isMacPlatform,isWindowsPlatform
 } from './app-state';
-import { flushMainWindowGeometry, trackMainWindowGeometry } from './window-geometry';
+import { flushMainWindowGeometry,trackMainWindowGeometry } from './window-geometry';
 import { requestEditorCloseBeforeLastMainWindow } from './last-main-editor-close';
 import { waitForEditorReady } from './file-editor-bridge';
 import {
-  EDITOR_MAIN_CLOSE_REQUEST_EVENT,
-  EDITOR_MAIN_CLOSE_RESULT_EVENT,
-  EDITOR_WINDOW_LABEL,
-  type EditorMainCloseResult,
+EDITOR_MAIN_CLOSE_REQUEST_EVENT,
+EDITOR_MAIN_CLOSE_RESULT_EVENT,
+EDITOR_WINDOW_LABEL,
+type EditorMainCloseResult,
 } from './file-editor-events';
 
 async function requestEditorCloseWithConfirmation(): Promise<boolean> {

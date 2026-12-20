@@ -5,13 +5,13 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 const source = readFileSync(new URL('../src/ssh.ts', import.meta.url), 'utf8');
-const js = ts.transpile(source.slice(source.indexOf('function createConnectionForm('),
+const js = ts.transpile(source.slice(source.indexOf('function finishSSHSave('), source.indexOf('type SSHConnectHandler')).replace('export function', 'function') + source.slice(source.indexOf('function createConnectionForm('),
   source.indexOf('export function createEmbeddedSSHForm')), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
 
 function editor(desktop = true, embedded = false) {
   const nodes: any[] = [];
   const calls: string[] = [];
-  const state = { fail: false, tested: async () => ({ ok: true }) };
+  const state = { submitted: null as any, fail: false, tested: async () => ({ ok: true }) };
   const document = {
     dispatchEvent() {},
     createElement(tag: string) {
@@ -40,7 +40,7 @@ function editor(desktop = true, embedded = false) {
   };
   const create = new Function(...Object.keys(deps), js + '\nreturn createConnectionForm;')(...Object.values(deps));
   const form = create({ name: 'web', host: 'server', username: 'admin' },
-    () => calls.push('connect'), () => calls.push('saved'), { embedded });
+    (config: any, options: any) => { state.submitted = { config, options }; calls.push('connect'); }, () => calls.push('saved'), { embedded });
   const field = (id: string) => nodes.find(el => el.id === (embedded ? 'ssh-inline-' : 'ssh-') + id);
   const button = (key: string) => nodes.find(el => el.textContent === 'ssh' + key);
   return { nodes, calls, state, form, field, button };
@@ -94,17 +94,34 @@ test('unsaved group, proxy and key source changes survive failed writes', async 
   assert.ok(form.__isDirty());
 });
 
-test('a changed target cancels pending connect-and-save and releases the buttons', async () => {
-  const { field, button, calls } = editor();
+test('connect-and-save passes the submitted target to login without a preliminary write', async () => {
+  const { field, button, calls, state } = editor();
   const submit = button('ConnectAndSave');
   const pending = submit.onclick();
-  assert.equal(button('SaveConnection').disabled, true);
   field('host').value = 'other';
   await pending;
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls, ['connect']);
+  assert.equal(state.submitted.config.host, 'server');
+  assert.equal(typeof state.submitted.options.onSaved, 'function');
   assert.equal(submit.disabled, false);
-  await submit.onclick();
-  assert.deepEqual(calls, ['write', 'saved', 'connect']);
+  await button('ConnectBtn').onclick();
+  assert.equal(state.submitted.config.host, 'other');
+  assert.equal(state.submitted.options, undefined);
+  assert.deepEqual(calls, ['connect', 'connect']);
+});
+
+test('delayed login cannot clear a newer inline draft', async () => {
+  const { field, button, calls, state, form } = editor(true, true);
+  field('host').value = 'submitted';
+  await button('ConnectAndSave').onclick();
+  field('host').value = 'new-draft';
+  state.submitted.options.onSaved(state.submitted.config);
+  assert.equal(form.__isDirty(), true);
+  assert.deepEqual(calls, ['connect']);
+  await button('ConnectAndSave').onclick();
+  state.submitted.options.onSaved(state.submitted.config);
+  assert.equal(form.__isDirty(), false);
+  assert.deepEqual(calls, ['connect', 'connect', 'saved']);
 });
 
 test('inline and modal editors keep separate labels and mask the password after switching methods', () => {

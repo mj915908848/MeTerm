@@ -1,7 +1,9 @@
+import { readSettingsFields } from './settings-storage.ts';
 import type { AIProviderEntry } from './ai-provider';
 import { isLegacyAutoAddedRuleSet } from './ai-permission-rules';
 import {
   SETTINGS_STORAGE_KEY,
+  savePublicSettingsPatch,
   applySettingsSecrets,
   stripSettingsSecretsForStorage,
   updateSettingsSecrets,
@@ -519,12 +521,28 @@ export function defaultPreference<K extends keyof AppSettings>(key: K): AppSetti
   return DEFAULT_SETTINGS[key];
 }
 
+const persistedFields = [
+  ...Object.keys(DEFAULT_SETTINGS),
+  'aiPermissionMode', 'aiPermissionRules', 'shortcuts', 'commandTracking',
+  'commandNotifications', 'aiStepLimitRaised', 'aiContextLinesRaised',
+];
+
 export function loadSettings(): AppSettings {
+  const base = loadSettingsBaseline();
+  try {
+    const merged = readSettingsFields(base, persistedFields);
+    return applySettingsSecrets({ ...DEFAULT_SETTINGS, ...merged });
+  } catch {
+    return applySettingsSecrets(base);
+  }
+}
+
+function loadSettingsBaseline(): AppSettings {
   try {
     const stored = localStorage.getItem(SETTINGS_KEY);
     if (stored) {
       const parsed = JSON.parse(stored);
-      let settings = { ...DEFAULT_SETTINGS, ...parsed } as AppSettings;
+      const settings = { ...DEFAULT_SETTINGS, ...parsed } as AppSettings;
       let needsSave = false;
 
       // The old Add button saved all defaults plus an unconditional ask rule.
@@ -620,40 +638,25 @@ export function loadSettings(): AppSettings {
         }
       }
 
-      settings = applySettingsSecrets(settings);
-      if (needsSave) saveSettings(settings);
+      if (needsSave) {
+        try { saveSettings(settings); } catch { /* Retry migration on next load. */ }
+      }
       return settings;
     }
-  } catch {
-    return applySettingsSecrets({
-      ...DEFAULT_SETTINGS,
-      aiProviders: DEFAULT_SETTINGS.aiProviders.map(provider => ({ ...provider })),
-    });
-  }
-  return applySettingsSecrets({
-    ...DEFAULT_SETTINGS,
-    aiProviders: DEFAULT_SETTINGS.aiProviders.map(provider => ({ ...provider })),
-  });
+  } catch { /* Fall back to defaults while retaining valid field records. */ }
+  return { ...DEFAULT_SETTINGS };
 }
 
+// Only migrate the old baseline; never fold concurrent field writes into it.
 function saveSettings(settings: AppSettings): void {
-  updateSettingsSecrets(settings);
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(stripSettingsSecretsForStorage(settings)));
 }
 
-/**
- * Merge a patch into the latest persisted settings and save the result.
- *
- * `saveSettings` overwrites the whole object, so a caller that wants to change
- * one field must merge into a freshly loaded copy instead of a copy captured
- * earlier — otherwise anything another window wrote in the meantime is rolled
- * back. The merge itself is not atomic (localStorage is synchronous but
- * cross-window writes are not serialized); keeping every caller on this path
- * leaves a single place to add that later.
- */
+/** Writes are ordered per field. A multi-field patch is not a transaction. */
 export function updateSettings(patch: Partial<AppSettings>): AppSettings {
+  savePublicSettingsPatch(patch);
   const next = { ...loadSettings(), ...patch };
-  saveSettings(next);
+  updateSettingsSecrets(next);
   return next;
 }
 

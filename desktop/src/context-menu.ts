@@ -9,27 +9,25 @@
  * - getAvailableShells() / cachedShells
  */
 
-import { TabManager, type Tab } from './tabs';
+import { TabManager,type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 import { StatusBar } from './status-bar';
 import { t } from './i18n';
-import { icon } from './icons';
 import { sessionMenu } from './session-menu';
-import { buildFieldMenu, isFieldInputType } from './editable-menu-model';
+import { buildFieldMenu,isFieldInputType } from './editable-menu-model';
 import { invoke } from '@tauri-apps/api/core';
-import { confirm } from '@tauri-apps/plugin-dialog';
 import {
-  readText as clipboardReadText,
-  writeText as clipboardWriteText,
+readText as clipboardReadText,
+writeText as clipboardWriteText,
 } from '@tauri-apps/plugin-clipboard-manager';
-import { getSelection, performCopy, performPaste } from './clipboard-actions';
+import { getSelection,performCopy,performPaste } from './clipboard-actions';
 import { openTerminalSearch } from './terminal-search';
 import { openSnippetPalette } from './snippets';
-import { activateTab, showHomeView, openSettings, connectionLabelFor } from './view-manager';
-import { duplicateSession, createNewSession, closeAllSessions } from './session-actions';
+import { activateTab,showHomeView,openSettings,connectionLabelFor } from './view-manager';
+import { duplicateSession,createNewSession,closeAllSessions } from './session-actions';
 import { renderTabs } from './tab-renderer';
 import {
-  settings, isMacPlatform, sshConfigMap,
+settings,isMacPlatform,sshConfigMap,
 } from './app-state';
 
 // ── Shell info cache ──

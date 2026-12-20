@@ -805,7 +805,7 @@ html[data-theme] #main-content:has(> #terminal-panel) {
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.library-filter,.library-connect,.library-details,.settings-nav-item,.title-tab,.ssh-reconnect-btn,.title-tab-track-inner,
-    .ssh-reconnect-overlay,.ssh-connecting-spinner,.ssh-reconnect-btn svg,.tab-session-icon,.pane-title-flyout,.pane-drag-handle) {
+    .ssh-reconnect-overlay,.ssh-connecting-spinner,.ssh-reconnect-btn svg,.tab-session-icon) {
     transition: none !important;
     animation: none !important;
   }

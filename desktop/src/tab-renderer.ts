@@ -14,19 +14,18 @@ import { loadSettings } from './themes';
  */
 
 import { TabManager } from './tabs';
-import { TerminalRegistry } from './terminal';
 import { planTabWidths } from './tab-layout';
 import { syncTabMarqueeFor } from './tab-marquee';
-import { StatusBar, escapeHtml } from './status-bar';
+import { StatusBar,escapeHtml } from './status-bar';
 import { icon } from './icons';
 import { t } from './i18n';
 import { pendingMasterRequests } from './overlays';
 import { initTabDrag } from './tab-drag';
 import { invoke } from '@tauri-apps/api/core';
-import { activateTab, showHomeView, statusLabel, connectionLabelFor } from './view-manager';
+import { activateTab,showHomeView,statusLabel,connectionLabelFor } from './view-manager';
 import {
-  isHomeView, isGalleryView,
-  sshConfigMap, sessionProgressMap,
+isHomeView,isGalleryView,
+sshConfigMap,sessionProgressMap,
 } from './app-state';
 
 // ── DOM elements (lazily cached) ──

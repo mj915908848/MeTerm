@@ -5,40 +5,42 @@
 import { truncateWithRecall } from './ai-output-store';
 import { TerminalRegistry } from './terminal';
 import {
-  ToolHandler,
-  TOKEN_BUDGET,
-  exitCodeFromHook,
-  stripAnsi,
-  truncateOutput,
-  isDangerousCommand,
-  isExtremelyDangerous,
-  resolvePaneTarget,
-  type PaneInfo,
-  type ToolContext,
+ToolHandler,
+TOKEN_BUDGET,
+exitCodeFromHook,
+stripAnsi,
+truncateOutput,
+isDangerousCommand,
+isExtremelyDangerous,
+resolvePaneTarget,
+type PaneInfo,
+type ToolContext,
 } from './ai-tools-core';
-import { executeAgentCommand, withSessionPtyLock } from './ai-tools-shell';
+import { executeAgentCommand,withSessionPtyLock } from './ai-tools-shell';
 import {
-  createWatchLifecycle,
-  watchTimeoutSeconds,
-  precheckWatch,
-  EXIT_CODE_UNKNOWN,
-  shouldCompleteFromPromptTail,
-  userTypedRecently,
-  lastMatchingLine,
-  tailOf,
-  WATCH_DETECT_SILENCE_MS,
-  WATCH_DETECT_TAIL_CHARS,
-  WATCH_PROMPT_SETTLE_MS,
+createWatchLifecycle,
+watchTimeoutSeconds,
+precheckWatch,
+EXIT_CODE_UNKNOWN,
+shouldCompleteFromPromptTail,
+userTypedRecently,
+lastMatchingLine,
+tailOf,
+WATCH_DETECT_SILENCE_MS,
+WATCH_DETECT_TAIL_CHARS,
+WATCH_PROMPT_SETTLE_MS,
 } from './ai-terminal-watch-lifecycle';
-import { detectInteractiveState, endsWithShellPrompt } from './ai-tools-prompt-detect';
+import { detectInteractiveState,endsWithShellPrompt } from './ai-tools-prompt-detect';
 import {
-  isShellPromptVisible,
-  watchForPromptReturn,
-  type PromptReturnWatch,
+isShellPromptVisible,
+watchForPromptReturn,
+type PromptReturnWatch,
 } from './ai-wait-prompt-return';
 import { resolveSingleKey } from './ai-tools-keys';
 import type { InputLine } from './ai-terminal-submit';
 import { waitAutoDetectedReason } from './ai-tool-i18n';
+import { captureTerminalScreen } from './ai-tools-screen';
+import type { ToolOutputWithImages } from './ai-tools-core';
 
 // ─── Pre-emptive wait card lifecycle ────────────────────────────
 //
@@ -361,8 +363,6 @@ function checkPasswordGate(sessionId: string): string | null {
   }
   return null;
 }
-import { captureTerminalScreen } from './ai-tools-screen';
-import type { ToolOutputWithImages } from './ai-tools-core';
 
 // ─── run_command ─────────────────────────────────────────────────
 

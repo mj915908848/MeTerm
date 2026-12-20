@@ -65,7 +65,7 @@ test('loading settings removes the exact auto-added rule set from persisted sett
   const file = readFileSync(new URL('../src/themes.ts', import.meta.url), 'utf8');
   const source = ts.createSourceFile('themes.ts', file, ts.ScriptTarget.Latest, true);
   const fn = source.statements.find((node): node is ts.FunctionDeclaration =>
-    ts.isFunctionDeclaration(node) && node.name?.text === 'loadSettings');
+    ts.isFunctionDeclaration(node) && node.name?.text === 'loadSettingsBaseline');
   assert.ok(fn);
   const code = ts.transpileModule(fn.getText(source).replace(/^export\s+/, ''), {
     compilerOptions: { target: ts.ScriptTarget.ES2021, module: ts.ModuleKind.CommonJS },
@@ -73,7 +73,7 @@ test('loading settings removes the exact auto-added rule set from persisted sett
   const generated = [...LEGACY_DEFAULT_PERMISSION_RULES, { tool: 'run_command', action: 'ask' }];
   let saved: Record<string, unknown> | undefined;
   const load = new Function('localStorage', 'SETTINGS_KEY', 'DEFAULT_SETTINGS', 'applySettingsSecrets',
-    'saveSettings', 'isLegacyAutoAddedRuleSet', `${code}\nreturn loadSettings;`)(
+    'saveSettings', 'isLegacyAutoAddedRuleSet', `${code}\nreturn loadSettingsBaseline;`)(
     { getItem: () => JSON.stringify({ aiPermissionRules: generated }) },
     'settings',
     { aiProviders: [] },

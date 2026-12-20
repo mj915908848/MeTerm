@@ -1,5 +1,5 @@
 import {
-  Columns2, Rows2, Activity, AppWindow, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown,
+  Activity, AppWindow, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown,
   ArrowUpRight, Blocks, Bookmark, Bot, Brain, ChartColumn, Check,
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleHelp,
   CircleX, ClipboardList, Command, Container, Contrast, Copy, CornerDownLeft,
@@ -12,13 +12,11 @@ import {
   NotebookPen, Package, PanelBottom, PanelLeft, PanelRight, PanelsTopLeft, Paperclip,
   Pencil, Pin, Plus, RefreshCw, Search, Server, Settings,
   ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldOff, ShieldQuestionMark, Sparkles, Square,
-  SquarePen, SquareTerminal, Star, Terminal, TextSelect, Trash2, TriangleAlert,
+  SquarePen, SquareTerminal, Star, TextSelect, Trash2, TriangleAlert,
   Unplug, Upload, UserCheck, Wrench, X, Zap,
 } from 'lucide';
 
 const icons = {
-  columns: Columns2,
-  rows: Rows2,
   home: House,
   settings: Settings,
   plus: Plus,

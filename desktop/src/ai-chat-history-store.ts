@@ -21,8 +21,8 @@ export const SUMMARY_DIR = `${CHAT_DIR}/index`;
 export const HISTORY_RESULT_LIMIT = 20_000;
 /** Text per conversation the history search can match. */
 export const SEARCH_TEXT_LIMIT = 32_000;
-/** Bumped when summaries gain content; an older summary is rebuilt once from its file. */
-export const SUMMARY_VERSION = 2;
+// Rebuild pre-marker summaries once, including stale entries left by older saves.
+export const SUMMARY_VERSION = 3;
 /** Choices offered in Settings; 0 keeps every conversation. */
 export const CHAT_HISTORY_LIMITS = [50, 100, 200, 500, 0] as const;
 export const DEFAULT_CHAT_HISTORY_LIMIT = 200;

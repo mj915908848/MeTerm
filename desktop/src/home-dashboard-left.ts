@@ -5,38 +5,38 @@
  * (list + detail panel) is home-connection-manager.ts.
  */
 import { showGroupSortMenu } from './group-sort-menu';
-import { settings, supportsConnectionWorkflow } from './app-state';
+import { settings,supportsConnectionWorkflow } from './app-state';
 import { t } from './i18n';
 import { icon } from './icons';
 import { showToast } from './notify';
 import { isPinned } from './connection-pins';
 import { appendSshConnectionMenuItems } from './development-credential-recovery-ui';
 import {
-  type SSHConnectionConfig,
-  loadSavedConnections,
-  loadRecentConnections,
-  removeRecentConnection,
-  showSSHModal,
-  removeConnection as removeSSHConnection,
-  getSSHConnectHandler,
+type SSHConnectionConfig,
+loadSavedConnections,
+loadRecentConnections,
+removeRecentConnection,
+showSSHModal,
+removeConnection as removeSSHConnection,
+getSSHConnectHandler,
 } from './ssh';
 import {
-  loadGroupOrder,
-  loadGroupMap,
-  visibleGroupName,
-  getConnectionGroup,
-  sshKey,
-  renameGroup,
-  isReservedGroupName,
-  deleteGroup,
-  assignConnectionsToGroup,
-  removeConnectionGroup,
-  loadGroupColors,
-  setGroupColor,
-  removeGroupColor,
-  loadGroupCollapsed,
-  toggleGroupCollapsed,
-  duplicateGroup,
+loadGroupOrder,
+loadGroupMap,
+visibleGroupName,
+getConnectionGroup,
+sshKey,
+renameGroup,
+isReservedGroupName,
+deleteGroup,
+assignConnectionsToGroup,
+removeConnectionGroup,
+loadGroupColors,
+setGroupColor,
+removeGroupColor,
+loadGroupCollapsed,
+toggleGroupCollapsed,
+duplicateGroup,
 } from './connection-groups';
 
 // ─── Types ───
@@ -287,9 +287,9 @@ export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement
       try {
         // handler is async (returns Promise<void>) — catch rejections
         Promise.resolve(handler(item.raw as SSHConnectionConfig))
-          .catch((err) => console.error('[SSH connect error]', err));
+          .catch((err) => console.error('[SSH connect error]'));
       } catch (err) {
-        console.error('[SSH connect error]', err);
+        console.error('[SSH connect error]');
       }
     }
   }
@@ -563,7 +563,7 @@ export function showConnectionContextMenu(
       return;
     }
     void handleDeleteConnection(item, refreshView).catch((error) => {
-      console.error('[connections] Unable to delete credential:', error);
+      console.error('[connections] Unable to delete credential');
     });
   };
   menu.appendChild(deleteItem);
@@ -629,13 +629,13 @@ export async function handleDeleteConnections(keys: readonly string[], refreshVi
       }
     } catch (error) {
       failed += 1;
-      console.error('[connections] Unable to delete credential:', error);
+      console.error('[connections] Unable to delete credential');
       continue;
     }
     try {
       removeConnectionGroup(target.key);
     } catch (error) {
-      console.error('[connections] Unable to clear group for deleted connection:', error);
+      console.error('[connections] Unable to clear group for deleted connection');
     }
   }
   if (failed > 0) {

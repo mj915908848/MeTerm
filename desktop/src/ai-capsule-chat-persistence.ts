@@ -60,79 +60,118 @@ const RENAME_OPTS = { oldPathBaseDir: BaseDirectory.AppData, newPathBaseDir: Bas
 const listedSummaries = new Map<string, ConversationSummary>();
 
 export async function bindLegacyConversation(id: string, host: NonNullable<ChatConversation['hostBinding']>): Promise<void> {
-  await bindLegacyHistory(id, host, {
-    read: path => readTextFile(path, FS_OPTS),
-    write: (path, text) => writeTextFile(path, text, FS_OPTS),
-    exists: path => exists(path, FS_OPTS),
-    remove: path => remove(path, FS_OPTS),
-    rename: (from, to) => rename(from, to, RENAME_OPTS),
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('Invalid conversation ID');
+  await withHistoryLock(id, async () => {
+    await writeTextFile(dirtyPath(id), '1', FS_OPTS);
+    await bindLegacyHistory(id, host, {
+      read: path => readTextFile(path, FS_OPTS),
+      write: (path, text) => writeTextFile(path, text, FS_OPTS),
+      exists: path => exists(path, FS_OPTS),
+      remove: path => remove(path, FS_OPTS),
+      rename: (from, to) => rename(from, to, RENAME_OPTS),
+    });
+    const conv = await loadConversation(id);
+    if (conv) await writeSummary(buildSummary(conv));
   });
   const listed = listedSummaries.get(id);
   if (listed) listed.hostBinding = host;
-  const conv = await loadConversation(id);
-  if (conv) await writeSummary(buildSummary(conv));
 }
 
 export async function ensureChatDir(): Promise<void> {
   if (_chatHistoryDirReady) return;
-  if (!(await exists(SUMMARY_DIR, FS_OPTS))) {
-    await mkdir(SUMMARY_DIR, { recursive: true, ...FS_OPTS });
+  if (!(await exists(CHAT_DIR, FS_OPTS))) {
+    await mkdir(CHAT_DIR, { recursive: true, ...FS_OPTS });
   }
   _chatHistoryDirReady = true;
 }
 
-/** Write aside and rename over, so a crash mid-write never leaves a truncated file. */
+// A committed body may have the same timestamp as a previous revision. Leave
+// this marker in place across crashes until its summary has been replaced.
+const dirtyPath = (id: string) => `${CHAT_DIR}/${id}.dirty`;
+
+// Rebuilds, bindings, saves and deletions must share the same critical section.
+// Keep local ordering even in WebViews without Web Locks.
+const saveChains = new Map<string, Promise<void>>();
+
+function withHistoryLock<T>(id: string, action: () => Promise<T>): Promise<T> {
+  const result = (saveChains.get(id) ?? Promise.resolve()).then(async () =>
+    globalThis.navigator?.locks ? navigator.locks.request(`meterm:chat-history:${id}`, action) : action());
+  const done = result.then(() => {}, () => {});
+  saveChains.set(id, done);
+  void done.then(() => { if (saveChains.get(id) === done) saveChains.delete(id); });
+  return result;
+}
+
+export async function waitForConversationSave(id: string): Promise<void> {
+  while (saveChains.has(id)) await saveChains.get(id);
+}
+
 async function writeAtomically(path: string, text: string): Promise<void> {
-  const temporary = `${path}.save.tmp`;
-  await writeTextFile(temporary, text, FS_OPTS);
-  await rename(temporary, path, RENAME_OPTS);
+  const temporary = `${path}.${crypto.randomUUID()}.save.tmp`;
+  try {
+    await writeTextFile(temporary, text, FS_OPTS);
+    await rename(temporary, path, RENAME_OPTS);
+  } catch (error) {
+    try { if (await exists(temporary, FS_OPTS)) await remove(temporary, FS_OPTS); }
+    catch (cleanupError) { console.warn('[chat-history] cleanup failed'); }
+    throw error;
+  }
+}
+
+// A read-only index can fail once for every item during a migration.
+const lastWarning = new Map<string, number>();
+function warnHistory(key: 'aiChatHistorySummaryFailed' | 'aiChatHistorySaveFailed'): void {
+  const now = Date.now();
+  if (now - (lastWarning.get(key) ?? -Infinity) < 5000) return;
+  lastWarning.set(key, now);
+  showToast({ title: t('aiChatHistoryTitle'), body: t(key) });
 }
 
 async function writeSummary(summary: ConversationSummary): Promise<void> {
   try {
-    await ensureChatDir();
+    if (!(await exists(SUMMARY_DIR, FS_OPTS))) await mkdir(SUMMARY_DIR, { recursive: true, ...FS_OPTS });
     await writeAtomically(summaryPath(summary.id), JSON.stringify(summary));
-  } catch (e) { console.error('[chat-history] summary write failed:', summary.id, e); }
+    const marker = dirtyPath(summary.id);
+    if (await exists(marker, FS_OPTS)) await remove(marker, FS_OPTS);
+  } catch (error) {
+    console.error('[chat-history] summary write failed');
+    warnHistory('aiChatHistorySummaryFailed');
+  }
 }
 
-/** Per-conversation write chain: saves of one file never overlap or land out of order. */
-const saveChains = new Map<string, Promise<void>>();
-
-export function saveConversation(
+export async function saveConversation(
   instance: AICapsuleInstance,
   snapshot?: { id: string; messages: ConvEntry[]; hostBinding?: ChatConversation['hostBinding'] },
 ): Promise<void> {
-  if (!loadSettings().aiSaveChatHistory) return Promise.resolve();
+  if (!loadSettings().aiSaveChatHistory) return;
   const id = snapshot?.id ?? instance.currentConversationId;
   const msgs = snapshot?.messages ?? instance.messages;
   const hostBinding = snapshot ? snapshot.hostBinding : instance.conversationHost;
-  if (msgs.length === 0) return Promise.resolve();
-  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return Promise.resolve();
-  // Serialize now: `messages` keeps changing while the write waits its turn.
-  const firstUser = msgs.find(m => m.type === 'user');
-  const conv: ChatConversation = {
-    id,
-    hostBinding,
-    title: firstUser ? firstUser.content.slice(0, 80) : 'Untitled',
-    messages: entriesForHistory(msgs),
-    createdAt: msgs[0]?.timestamp || Date.now(),
-    updatedAt: lastActivity(msgs, Date.now()),
-  };
-  const text = JSON.stringify(conv);
-  const summary = buildSummary(conv);
-  const write = async () => {
-    try {
+  if (msgs.length === 0) return;
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return;
+  try {
+    // Serialize now: `messages` keeps changing while the write waits its turn.
+    const firstUser = msgs.find(m => m.type === 'user');
+    const conv: ChatConversation = {
+      id,
+      hostBinding,
+      title: firstUser ? firstUser.content.slice(0, 80) : 'Untitled',
+      messages: entriesForHistory(msgs),
+      createdAt: msgs[0]?.timestamp || Date.now(),
+      updatedAt: lastActivity(msgs, Date.now()),
+    };
+    const text = JSON.stringify(conv);
+    const summary = buildSummary(conv);
+    await withHistoryLock(id, async () => {
       await ensureChatDir();
+      await writeTextFile(dirtyPath(id), '1', FS_OPTS);
       await writeAtomically(`${CHAT_DIR}/${id}.json`, text);
-      await writeAtomically(summaryPath(id), JSON.stringify(summary));
-    } catch (e) {
-      console.error('[chat-history] save failed:', e);
-    }
-  };
-  const next = (saveChains.get(id) ?? Promise.resolve()).then(write);
-  saveChains.set(id, next);
-  void next.then(() => { if (saveChains.get(id) === next) saveChains.delete(id); });
-  return next;
+      await writeSummary(summary);
+    });
+  } catch (error) {
+    console.error('[chat-history] save failed');
+    warnHistory('aiChatHistorySaveFailed');
+  }
 }
 
 /** Read one full conversation; null when it is missing or unreadable. */
@@ -149,7 +188,7 @@ export async function loadConversation(id: string): Promise<ChatConversation | n
         .map(m => ({ type: (m.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant', content: m.content, timestamp: m.timestamp }));
     }
     return raw;
-  } catch (e) { console.error('[chat-history] read failed:', id, e); return null; }
+  } catch (e) { console.error('[chat-history] read failed'); return null; }
 }
 
 /**
@@ -165,9 +204,9 @@ export async function loadConversationSummaries(): Promise<ConversationSummary[]
       .filter(name => name.endsWith('.json'))
       .map(name => name.slice(0, -'.json'.length))
       .filter(id => /^[a-zA-Z0-9_-]+$/.test(id));
-    const summaries = await Promise.all(ids.map(async (id): Promise<ConversationSummary | null> => {
+    const summaries = await Promise.all(ids.map(id => withHistoryLock(id, async () => {
       try {
-        const listed = parseSummary(await readTextFile(summaryPath(id), FS_OPTS), id);
+        const listed = await exists(dirtyPath(id), FS_OPTS) ? null : parseSummary(await readTextFile(summaryPath(id), FS_OPTS), id);
         if (listed) { listed.hostBinding = validHost(listed.hostBinding); return listed; }
       } catch { /* no summary yet */ }
       const conv = await loadConversation(id);
@@ -175,13 +214,13 @@ export async function loadConversationSummaries(): Promise<ConversationSummary[]
       const built = buildSummary(conv);
       await writeSummary(built);
       return built;
-    }));
+    })));
     const result = summaries.filter((s): s is ConversationSummary => s !== null)
       .sort((a, b) => b.updatedAt - a.updatedAt);
     listedSummaries.clear();
     for (const summary of result) listedSummaries.set(summary.id, summary);
     return result;
-  } catch (e) { console.error('[chat-history] load failed:', e); return []; }
+  } catch (e) { console.error('[chat-history] load failed'); return []; }
 }
 
 /**
@@ -191,23 +230,41 @@ export async function loadConversationSummaries(): Promise<ConversationSummary[]
 export async function pruneConversations(summaries: ConversationSummary[], keep: ReadonlySet<string>): Promise<ConversationSummary[]> {
   const victims = conversationsToPrune(summaries, loadSettings().aiChatHistoryLimit, keep);
   if (victims.length === 0) return summaries;
-  for (const id of victims) await deleteConversation(id);
-  const gone = new Set(victims);
+  const gone = new Set<string>();
+  for (const id of victims) {
+    const prune = async () => { if (await removeConversation(id)) gone.add(id); };
+    if (globalThis.navigator?.locks) {
+      await navigator.locks.request(`meterm:chat-open:${id}`, { ifAvailable: true }, async lock => {
+        if (lock) await prune();
+      });
+    } else await prune();
+  }
   return summaries.filter(s => !gone.has(s.id));
 }
 
-export async function deleteConversation(id: string): Promise<void> {
-  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return;
-  listedSummaries.delete(id);
+export async function deleteConversation(id: string, fromList = false): Promise<void> {
+  // The live chat can explicitly clear itself. The history list cannot delete
+  // a conversation while a tab in this or another window owns it.
+  if (!fromList) { await removeConversation(id); return; }
+  const removed = await globalThis.navigator?.locks?.request(
+    `meterm:chat-open:${id}`, { ifAvailable: true }, lock => lock ? removeConversation(id) : false,
+  );
+  if (!removed) showToast({ title: t('aiChatHistoryTitle'), body: t('aiChatHistoryDeleteFailed') });
+}
+
+async function removeConversation(id: string): Promise<boolean> {
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) return false;
   try {
-    await ensureChatDir();
-    // Let a queued save finish first, or it would write the file back.
-    await saveChains.get(id);
-    await deleteHistoryFiles(id, {
-      exists: path => exists(path, FS_OPTS),
-      remove: path => remove(path, FS_OPTS),
+    await withHistoryLock(id, async () => {
+      await deleteHistoryFiles(id, {
+        exists: path => exists(path, FS_OPTS),
+        remove: path => remove(path, FS_OPTS),
+      });
+      if (await exists(dirtyPath(id), FS_OPTS)) await remove(dirtyPath(id), FS_OPTS);
+      listedSummaries.delete(id);
     });
-  } catch (error) { console.error('[chat-history] delete failed:', error); }
+    return true;
+  } catch (error) { console.error('[chat-history] delete failed'); return false; }
 }
 
 interface DangerConfirm {

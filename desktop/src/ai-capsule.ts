@@ -1,3 +1,5 @@
+import { claimConversation, type ReleaseConversation } from './ai-conversation-owner';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { icon as uiIcon } from './icons';
 import { createFileRecorder } from './ai-file-undo';
 import type { CommandResult } from './command-tracker';
@@ -6,86 +8,85 @@ import { TerminalRegistry } from './terminal';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { DrawerManager } from './drawer';
 import { openSkills } from './ai-skills-dialog';
-import { allowConversationSend, conversationHostLabel, focusedRunTarget, currentConversationHost, matchesRunTarget } from './ai-conversation-host-ui';
+import { allowConversationSend,conversationHostLabel,focusedRunTarget,currentConversationHost,matchesRunTarget } from './ai-conversation-host-ui';
 import { hostsMatch } from './ai-conversation-host';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
-import { getLanguage, t } from './i18n';
+import { t } from './i18n';
 import { confirm } from '@tauri-apps/plugin-dialog';
-import { isMacPlatform, isWindowsPlatform } from './app-state';
+import { isMacPlatform,isWindowsPlatform } from './app-state';
 import { conversationNotesKey } from './ai-host-notes';
 import { showToast } from './notify';
 import type { ConversationSummary } from './ai-chat-history-store';
 import { globalCompletionIndex } from './cmd-completion-data';
 import { loadSettings } from './themes';
 import { AgentCallbacks } from './ai-agent';
-import { getHistoryKey, loadHistory, type HistoryEntry } from './command-history';
-import type { AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
+import { getHistoryKey,loadHistory,type HistoryEntry } from './command-history';
+import type { AICapsuleInstance,ConvEntry,ChatConversation } from './ai-capsule-types';
 import { wireTabStateDelegation } from './ai-capsule-types';
-import { TabStateRegistry, resolveTabIdForSession } from './ai-capsule-tab-state';
+import { TabStateRegistry,resolveTabIdForSession } from './ai-capsule-tab-state';
 import { setSessionMetaProvider } from './ai-agent-session-meta';
 import {
-  toggleChatHistory as toggleChatHistoryFn,
-  closeChatHistory as closeChatHistoryFn,
-  handleDeleteConversation as handleDeleteConversationFn,
-  type ChatHistoryPopupHost,
+toggleChatHistory as toggleChatHistoryFn,
+closeChatHistory as closeChatHistoryFn,
+handleDeleteConversation as handleDeleteConversationFn,
+type ChatHistoryPopupHost,
 } from './ai-capsule-chat-history-popup';
 import {
-  hideSidePanel, showSidePanel,
-  switchToSideMode,
+hideSidePanel,showSidePanel,
+switchToSideMode,
 } from './ai-capsule-layout';
-import { isDangerousCommand, confirmDangerousCommand } from './ai-capsule-danger';
-import { buildToolCard as buildToolCardFn, appendToolCallCard as appendToolCallCardFn, updateToolResultCard as updateToolResultCardFn, updateToolResultImages as updateToolResultImagesFn, showConfirmCard as showConfirmCardFn } from './ai-capsule-tool-ui';
-import { bindChatContextMenu as bindChatContextMenuFn, resolveMessageIndex as resolveMessageIndexFn, showBubbleContextMenu as showBubbleContextMenuFn } from './ai-capsule-context-menu';
+import { isDangerousCommand,confirmDangerousCommand } from './ai-capsule-danger';
+import { buildToolCard as buildToolCardFn,appendToolCallCard as appendToolCallCardFn,updateToolResultCard as updateToolResultCardFn,updateToolResultImages as updateToolResultImagesFn,showConfirmCard as showConfirmCardFn } from './ai-capsule-tool-ui';
+import { bindChatContextMenu as bindChatContextMenuFn,resolveMessageIndex as resolveMessageIndexFn,showBubbleContextMenu as showBubbleContextMenuFn } from './ai-capsule-context-menu';
 import { createTrustSwitcher as createTrustSwitcherFn } from './ai-capsule-trust';
 import { createThinkingToggle as createThinkingToggleFn } from './ai-capsule-thinking-toggle';
 import {
-  addHistory as addHistoryFn, enterSearchMode as enterSearchModeFn,
-  exitSearchMode as exitSearchModeFn,
-  renderHistoryPanel as renderHistoryPanelFn, removeHistoryEntry as removeHistoryEntryFn,
+addHistory as addHistoryFn,enterSearchMode as enterSearchModeFn,
+exitSearchMode as exitSearchModeFn,
+renderHistoryPanel as renderHistoryPanelFn,removeHistoryEntry as removeHistoryEntryFn,
 } from './ai-capsule-history';
 import {
-  saveConversation as saveConversationFn, loadConversationSummaries as loadConversationSummariesFn,
-  loadConversation as loadConversationFn, pruneConversations as pruneConversationsFn,
-  confirmStopRunningTask as confirmStopRunningTaskFn,
-  deleteConversation as deleteConversationFn, confirmDeleteConversation as confirmDeleteConversationFn,
-  renderChatHistoryListFromCache as renderChatHistoryListFromCacheFn,
+waitForConversationSave,saveConversation as saveConversationFn,loadConversationSummaries as loadConversationSummariesFn,
+loadConversation as loadConversationFn,pruneConversations as pruneConversationsFn,
+confirmStopRunningTask as confirmStopRunningTaskFn,
+deleteConversation as deleteConversationFn,confirmDeleteConversation as confirmDeleteConversationFn,
+renderChatHistoryListFromCache as renderChatHistoryListFromCacheFn,
 } from './ai-capsule-chat-persistence';
 import {
-  updateButtonHighlight as updateButtonHighlightFn, updateChatTitle as updateChatTitleFn,
-  appendUserMessage as appendUserMessageFn, showAgentPulse as showAgentPulseFn,
-  hideAgentPulse as hideAgentPulseFn, sinkAgentPulse as sinkAgentPulseFn,
-  beginAssistantMessage as beginAssistantMessageFn,
-  collapseActiveThinking as collapseActiveThinkingFn,
-  finalizeMessage as finalizeMessageFn,
-  appendSystemNotice as appendSystemNoticeFn, buildAgentCallbacks as buildAgentCallbacksFn,
+updateButtonHighlight as updateButtonHighlightFn,updateChatTitle as updateChatTitleFn,
+appendUserMessage as appendUserMessageFn,showAgentPulse as showAgentPulseFn,
+hideAgentPulse as hideAgentPulseFn,sinkAgentPulse as sinkAgentPulseFn,
+beginAssistantMessage as beginAssistantMessageFn,
+collapseActiveThinking as collapseActiveThinkingFn,
+finalizeMessage as finalizeMessageFn,
+appendSystemNotice as appendSystemNoticeFn,buildAgentCallbacks as buildAgentCallbacksFn,
 } from './ai-capsule-chat-ui';
 import {
-  PopupResizeState,
-  adjustPopupMaxHeight as adjustPopupMaxHeightFn,
-  observePopupResize as observePopupResizeFn,
-  unobservePopupResize as unobservePopupResizeFn,
-  ensurePopupResizeHandle as ensurePopupResizeHandleFn,
+PopupResizeState,
+adjustPopupMaxHeight as adjustPopupMaxHeightFn,
+observePopupResize as observePopupResizeFn,
+unobservePopupResize as unobservePopupResizeFn,
+ensurePopupResizeHandle as ensurePopupResizeHandleFn,
 } from './ai-capsule-popup-resize';
 import { updateModelLabel as updateModelLabelFn } from './ai-capsule-model-ui';
 import {
-  createBarElement as createBarElementFn,
-  syncBarPlaceholder as syncBarPlaceholderFn,
-  syncBarInputHeight,
+createBarElement as createBarElementFn,
+syncBarPlaceholder as syncBarPlaceholderFn
 } from './ai-capsule-bar-dom';
 import {
-  openChat as openChatFn,
-  minimizeChat as minimizeChatFn,
-  sendToLLMFrom as sendToLLMFromFn,
-  restoreConversation as restoreConversationFn,
-  getSideInputCallbacks as getSideInputCallbacksFn,
-  type ChatOpsHost,
+openChat as openChatFn,
+minimizeChat as minimizeChatFn,
+sendToLLMFrom as sendToLLMFromFn,
+restoreConversation as restoreConversationFn,
+getSideInputCallbacks as getSideInputCallbacksFn,
+type ChatOpsHost,
 } from './ai-capsule-chat-ops';
 import {
-  setupInput as setupInputFn,
-  type InputSetupHost,
+setupInput as setupInputFn,
+type InputSetupHost,
 } from './ai-capsule-input-setup';
 import { startTerminalCapture as startTerminalCaptureFn } from './ai-capsule-terminal-capture';
-import { wireImageAttachmentHandlers, setActiveInstanceGetter } from './ai-capsule-image-attach';
+import { wireImageAttachmentHandlers } from './ai-capsule-image-attach';
 
 export type { AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
 export { MAX_HISTORY, HISTORY_STORAGE_KEY, type HistoryEntry } from './command-history';
@@ -149,7 +150,23 @@ class AICapsuleManagerClass {
   private connectedSessions = new Set<string>();
   private pendingAutoOpen = new Set<string>();
   /** Tab-scoped shared agent state (see ai-capsule-tab-state.ts). */
-  private tabStates = new TabStateRegistry();
+  private owned = new Map<string, Promise<ReleaseConversation | 'focused' | 'busy'>>();
+  private tabStates = new TabStateRegistry((previous, next) => {
+    if (previous) {
+      const owner = this.owned.get(previous);
+      this.owned.delete(previous);
+      if (owner) void owner.then(async release => {
+        if (typeof release !== 'function') return;
+        await waitForConversationSave(previous);
+        await release();
+      });
+    }
+    // New, locally generated IDs are registered before their first save.
+    // Restores have already acquired ownership before changing tab state.
+    if (next && !this.owned.has(next)) {
+      this.owned.set(next, claimConversation(next, () => this.focusConversation(next), false));
+    }
+  });
   private _barHidden = loadBarCollapsed();
   private _floatingBtn: HTMLElement | null = null;
   private _lastShownSessionId: string | null = null;
@@ -377,7 +394,7 @@ class AICapsuleManagerClass {
       if (!latest) return;
       const conv = await loadConversationFn(latest.id);
       if (!conv || superseded() || this.isConversationOpenInOtherTab(inst, conv.id)) return;
-      await this.restoreConversation(inst, conv);
+      await this.restoreConversation(inst, conv, superseded);
     } catch (error) {
       console.warn('[ai] Automatic host history restoration failed:', error);
     }
@@ -425,29 +442,76 @@ class AICapsuleManagerClass {
     return sendToLLMFromFn(instance, text, this.getChatOpsHost());
   }
 
-  private async restoreConversation(instance: AICapsuleInstance, conv: ChatConversation): Promise<void> {
-    if (hostsMatch(conv.hostBinding, currentConversationHost(instance))) {
-      // Already the live conversation of this tab: the listed copy can be older
-      // than what is in memory, so reloading it would drop the newest turns.
-      if (conv.id === instance.currentConversationId) {
-        this.closeChatHistory(instance);
+  private async focusConversation(id: string): Promise<boolean> {
+    const [{ TabManager }, { activateTab, connectionLabelFor }, { StatusBar }] = await Promise.all([
+      import('./tabs'), import('./view-manager'), import('./status-bar'),
+    ]);
+    const inst = Array.from(this.capsules.values()).find(item => item.currentConversationId === id);
+    if (!inst) return false;
+    const tab = TabManager.findTabBySessionId(inst.sessionId);
+    if (!tab || tab.id !== inst.tabId) return false;
+    const win = getCurrentWindow();
+    await win.show();
+    if (await win.isMinimized()) await win.unminimize();
+    await win.setFocus();
+    const current = () => this.capsules.get(inst.sessionId) === inst && inst.currentConversationId === id
+      && TabManager.findTabBySessionId(inst.sessionId) === tab;
+    if (!current()) return false;
+    TabManager.activate(tab.id);
+    await activateTab(tab.id);
+    if (!current() || TabManager.activeTabId !== tab.id) return false;
+    StatusBar.setConnection(tab.status, connectionLabelFor(inst.sessionId));
+    if (inst.chatHistoryOpen) this.closeChatHistory(inst);
+    if (!inst.chatOpen) this.openChat(inst);
+    return true;
+  }
+
+  private async restoreConversation(instance: AICapsuleInstance, conv: ChatConversation, superseded?: () => boolean): Promise<void> {
+    if (!hostsMatch(conv.hostBinding, currentConversationHost(instance))) {
+      // Cross-host and unbound histories keep their read-only preview.
+      restoreConversationFn(instance, conv, this.getChatOpsHost());
+      return;
+    }
+    if (conv.id === instance.currentConversationId) {
+      this.closeChatHistory(instance);
+      return;
+    }
+    const busy = () => {
+      if (!superseded) showToast({ title: t('aiChatOpenElsewhereTitle'), body: t('aiChatOpenElsewhere') });
+    };
+    if (this.isConversationOpenInOtherTab(instance, conv.id)) {
+      if (!superseded && !await this.focusConversation(conv.id).catch(() => false)) busy();
+      return;
+    }
+
+    const previous = instance.currentConversationId;
+    const current = () => !superseded?.() && this.capsules.get(instance.sessionId) === instance
+      && instance.currentConversationId === previous && hostsMatch(conv.hostBinding, currentConversationHost(instance));
+    const claim = await claimConversation(conv.id, () => this.focusConversation(conv.id), !superseded);
+    if (claim === 'focused') return;
+    if (claim === 'busy') { busy(); return; }
+    try {
+      if (!current()) return;
+      // Another window could have saved or removed this file after the list was read.
+      const fresh = await loadConversationFn(conv.id);
+      if (!current()) return;
+      if (!fresh || !hostsMatch(fresh.hostBinding, conv.hostBinding)) {
+        if (!superseded) showToast({ title: t('aiChatHistoryTitle'), body: t('aiChatHistoryLoadFailed') });
         return;
       }
-      // Each tab rewrites the whole file on save, so a conversation open in two
-      // tabs would lose whichever side saved first.
-      if (this.isConversationOpenInOtherTab(instance, conv.id)) {
-        showToast({ title: t('aiChatOpenElsewhereTitle'), body: t('aiChatOpenElsewhere') });
-        return;
-      }
-      // Switching used to abort the run silently, and the run's abort handling
-      // then finished its partial reply into the conversation just opened.
       if (instance.isStreaming) {
-        if (!(await confirmStopRunningTaskFn())) return;
-        if (!(await this.stopRunAndWait(instance))) return;
-        if (conv.id === instance.currentConversationId || this.isConversationOpenInOtherTab(instance, conv.id)) return;
+        const run = instance.agentDone;
+        if (!(await confirmStopRunningTaskFn()) || !current() || instance.agentDone !== run) return;
+        if (!(await this.stopRunAndWait(instance)) || !current()) return;
+      }
+      this.owned.set(conv.id, Promise.resolve(claim));
+      restoreConversationFn(instance, fresh, this.getChatOpsHost());
+    } finally {
+      if (instance.currentConversationId !== conv.id) {
+        this.owned.delete(conv.id);
+        await claim();
       }
     }
-    restoreConversationFn(instance, conv, this.getChatOpsHost());
   }
 
   /** Abort the running task and let it wrap up into its own conversation. */
@@ -837,7 +901,7 @@ class AICapsuleManagerClass {
   private getChatHistoryPopupHost(): ChatHistoryPopupHost {
     return {
       loadConversations: () => this.loadConversations(),
-      deleteConversation: (id) => this.deleteConversation(id),
+      deleteConversation: (id) => deleteConversationFn(id, true),
       confirmDeleteConversation: () => this.confirmDeleteConversation(),
       closeHistory: (inst) => this.closeHistory(inst),
       enterSearchMode: (inst, placeholder, onInput) => this.enterSearchMode(inst, placeholder, onInput),
@@ -1109,12 +1173,3 @@ class AICapsuleManagerClass {
 }
 
 export const AICapsuleManager = new AICapsuleManagerClass();
-
-// Tell the image-attach module how to find the currently-active
-// capsule when a paste event arrives outside any registered DOM
-// root (e.g. focus is on document.body). Without this, Cmd+V on
-// the side panel would silently route nowhere.
-setActiveInstanceGetter(() => {
-  // We expose lastShownSessionId via a small accessor.
-  return AICapsuleManager.getActiveInstance();
-});

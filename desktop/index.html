@@ -9,6 +9,10 @@
         try {
           var s = JSON.parse(localStorage.getItem('meterm-settings') || '{}');
           var cs = s.colorScheme || 'auto';
+          try {
+            var field = JSON.parse(localStorage.getItem('meterm-settings-field-v1:colorScheme') || 'null');
+            if (field) cs = field.value || 'auto';
+          } catch(e) {}
           var dark = cs === 'dark' || cs === 'darker' || cs === 'navy' || (cs === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           bg = cs === 'darker' ? '#141416' : cs === 'navy' ? '#0f1c39' : dark ? '#1e1e20' : '#ffffff';
         } catch(e) {}

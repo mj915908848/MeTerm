@@ -7,7 +7,6 @@ import { TerminalRegistry } from './terminal';
 import { readText as clipboardReadText, writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 
 export function getSelection(): string {
-  // In split mode, get selection from focused terminal
   const focusedSessionId = TabManager.getActiveSessionId();
   if (focusedSessionId) {
     const sel = TerminalRegistry.getSessionSelection(focusedSessionId);

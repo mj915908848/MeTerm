@@ -11,10 +11,10 @@
  * 2. CWD 目录缓存：将终端行中的 token 与当前目录文件列表比对
  */
 
-import type { Terminal, ILink, ILinkProvider } from '@xterm/xterm';
+import type { Terminal,ILink,ILinkProvider } from '@xterm/xterm';
 import { invoke } from '@tauri-apps/api/core';
 import { t } from './i18n';
-import { loadSettings, updateSettings } from './themes';
+import { loadSettings,updateSettings } from './themes';
 
 // ── 类型 ────────────────────────────────────────────────────
 
@@ -359,12 +359,10 @@ class FileLinkProvider implements ILinkProvider {
     // SSH 会话：从 FileManager 获取远程目录条目
     // 本地会话：从本地目录缓存获取
     let dirNames: Map<string, boolean> | null = null;
-    let effectiveCwd = cwd;
     if (this.ctx.isSSH() && this.ctx.getRemoteDirEntries) {
       const remote = this.ctx.getRemoteDirEntries();
       if (remote) {
         dirNames = remote.names;
-        effectiveCwd = remote.cwd;
       }
     } else if (cwd) {
       dirNames = getCachedDirEntries(cwd);

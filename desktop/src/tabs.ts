@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { TerminalRegistry, type SessionStatus } from './terminal';
+import { TerminalRegistry,type SessionStatus } from './terminal';
 import { t } from './i18n';
 import { DrawerManager } from './drawer';
 
@@ -61,7 +61,7 @@ class TabManagerClass {
     this.notify();
   }
 
-  addPendingTab(kind: 'ssh', title: string): Tab {
+  addPendingTab(title: string): Tab {
     const id = generateTabId();
     const tab: Tab = {
       id, title, status: 'connecting',

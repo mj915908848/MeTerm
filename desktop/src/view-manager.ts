@@ -15,23 +15,22 @@ import { DrawerManager } from './drawer';
 import { SidebarManager } from './file-sidebar';
 import { AICapsuleManager } from './ai-capsule';
 import { loadSettings } from './themes';
-import { createSSHHomeView, updateSSHHomeView } from './ssh';
-import { createGalleryView, updateGalleryView, startGalleryRefresh, stopGalleryRefresh } from './gallery';
+import { createSSHHomeView,updateSSHHomeView } from './ssh';
+import { createGalleryView,updateGalleryView,startGalleryRefresh,stopGalleryRefresh } from './gallery';
 import { t } from './i18n';
 import { StatusBar } from './status-bar';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { invoke } from '@tauri-apps/api/core';
 import { createUtilityWindow } from './window-utils';
 import { ServerInfoPanel } from './server-info-panel';
 import {
-  showSSHConnectingPlaceholder, removeSSHConnectingPlaceholder,
-  hideReclaimButton, hideMasterApprovalOverlay,
-  syncReclaimOverlayForActiveTab, syncMasterApprovalForActiveTab,
-  } from './overlays';
+showSSHConnectingPlaceholder,removeSSHConnectingPlaceholder,
+hideReclaimButton,hideMasterApprovalOverlay,
+syncReclaimOverlayForActiveTab,syncMasterApprovalForActiveTab,
+} from './overlays';
 import {
-  isHomeView, isGalleryView, setIsHomeView, setIsGalleryView,
-  type ViewMode,
-  sshConfigMap, sessionProgressMap,
+isHomeView,isGalleryView,setIsHomeView,setIsGalleryView,
+type ViewMode,
+sshConfigMap
 } from './app-state';
 import { connecting } from './ssh-failure';
 import { renderSSHFailure } from './ssh-failure-panel';
@@ -49,14 +48,11 @@ function getTerminalPanelEl(): HTMLDivElement {
 
 // ── Late-bound callbacks (set from main.ts to avoid circular deps) ──
 
-let _renderTabs: () => void = () => {};
 let _renderToolbarActions: () => void = () => {};
 
 export function setViewManagerCallbacks(cbs: {
-  renderTabs: () => void;
   renderToolbarActions: () => void;
 }): void {
-  _renderTabs = cbs.renderTabs;
   _renderToolbarActions = cbs.renderToolbarActions;
 }
 

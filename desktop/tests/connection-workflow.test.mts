@@ -23,12 +23,12 @@ class El {
   setAttribute() {}
 }
 
-function load(name: string, deps: Record<string, any>, document = { createElement: () => new El() } as any) {
+function load(name: string, deps: Record<string, any>, document = { createElement: () => new El() } as any, storage?: unknown) {
   const source = readFileSync(new URL('../src/' + name + '.ts', import.meta.url), 'utf8');
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
   const mod: any = {};
-  new Function('exports', 'require', 'document', 'MutationObserver', js)(
-    mod, (id: string) => id === './icons' ? symbols : deps[id] ?? {}, document, class { observe() {} disconnect() {} },
+  new Function('exports', 'require', 'document', 'MutationObserver', 'localStorage', js)(
+    mod, (id: string) => id === './icons' ? symbols : deps[id] ?? {}, document, class { observe() {} disconnect() {} }, storage,
   );
   return mod;
 }
@@ -176,6 +176,10 @@ test('AI sends only the approved failure category preview without tools, credent
   send.onclick!();
   assert.equal(calls.length, 0);
   diagnosisPanel.open = true;
+  diagnosisPanel.open = false;
+  send.onclick!();
+  assert.equal(calls.length, 0);
+  diagnosisPanel.open = true;
   send.onclick!();
   assert.deepEqual(calls, [{ messages: [{ role: 'user', content: preview.textContent }], tools: undefined }]);
   assert.match(preview.textContent, /超时/);
@@ -240,7 +244,7 @@ test('password retries persist only the authenticated attempt and never prompt f
   }, { getElementById: () => new El() });
   const connect = () => mod.handleSSHConnect({ ...config, authMethod: 'password' });
   await connect();
-  assert.deepEqual(events, ['connect saved', 'prompt', 'connect wrong', 'prompt', 'connect valid', 'save one valid', 'attached']);
+  assert.deepEqual(events, ['connect saved', 'prompt', 'connect wrong', 'prompt', 'connect valid', 'attached', 'save one valid']);
   events.length = 0;
   await connect();
   assert.deepEqual(events, ['connect saved', 'prompt']); // cancelled
@@ -287,4 +291,99 @@ test('failure and reconnect labels disambiguate IPv6 addresses and ports', () =>
     assert.equal(failure.sshEndpoint({ ...config, host, port: 2222 }), 'admin@[2001:db8::1]:2222');
   }
   assert.equal(failure.sshEndpoint(config), 'admin@web.internal:22');
+});
+
+test('SSH save rejection, cancellation and retries are independent of login and tab lifetime', async () => {
+  const tabs: any[] = [];
+  const events: string[] = [];
+  const alerts: any[] = [];
+  const hide = { hideAll() {} };
+  let session = Promise.withResolvers<string>();
+  let save = Promise.withResolvers<void>();
+  let recentFails = false;
+  const mod = load('ssh-handler', {
+    './tabs': { TabManager: { tabs, addPendingTab() {
+      const tab = { id: 't', sessionId: 'pending-t' };
+      tabs.push(tab); return tab;
+    }, notify() {} } },
+    './session-manager': { isVisibleTab: () => true,
+      attachRemoteSession() { events.push('attach'); tabs[0].sessionId = 'remote'; return true; },
+      releaseSession(id: string) { events.push('release ' + id); } },
+    './terminal': { TerminalRegistry: hide }, './drawer': { DrawerManager: hide }, './ai-capsule': { AICapsuleManager: hide },
+    './status-bar': { StatusBar: { setConnection() {} } },
+    './app-state': { supportsConnectionWorkflow: true, settings: { language: 'en' } },
+    './ssh-failure': failure, './themes': { loadSettings: () => ({}) },
+    './view-manager': { activateTab() { events.push('active'); }, setViewMode() {}, hideHomeView() {}, hideGalleryView() {} },
+    './session-actions': { ensureMeTermReady: async () => true },
+    './server-info-panel': { ServerInfoPanel: { syncToActiveSession() {} } },
+    './overlays': { showSSHConnectingPlaceholder() {}, removeSSHConnectingPlaceholder() {} },
+    './tab-renderer': { renderTabs() {} }, './notify': { showToast: (toast: any) => alerts.push(toast) },
+    './i18n': { t: (key: string) => key },
+    './ssh': { consumeLastAuthMethodUsed() {}, sshSaveFailureKey: load('ssh', {}).sshSaveFailureKey, addRecentConnection() {
+      events.push('recent'); if (recentFails) throw Error('private');
+    }, addConnection() { events.push('save'); return save.promise; } },
+    './ssh-saved-session': { createSSHSessionForConfig() { events.push('login'); return session.promise; } },
+  });
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const first = mod.handleSSHConnect(config);
+  await flush();
+  tabs.pop();
+  session.resolve('late');
+  await first;
+  assert.deepEqual(events, ['login', 'release late']);
+  events.length = 0;
+  session = Promise.withResolvers<string>();
+  session.resolve('remote');
+  const pending = mod.handleSSHConnect(config);
+  await flush();
+  assert.ok(events.includes('active'));
+  assert.ok(events.includes('recent'));
+  save.reject(Error('credential_denied private'));
+  await pending;
+  await flush();
+  assert.match(alerts[0].body, /Credential/);
+  assert.doesNotMatch(JSON.stringify(alerts), /private/);
+  save = Promise.withResolvers<void>();
+  assert.equal(events.filter(e => e === 'login').length, 1);
+  tabs.pop();
+  const retry = mod.handleSSHConnect(config);
+  save.resolve();
+  await retry;
+  await flush();
+  assert.equal(events.filter(e => e === 'login').length, 2);
+  assert.equal(events.filter(e => e === 'save').length, 2);
+  tabs.pop();
+  alerts.length = 0;
+  recentFails = true;
+  save = Promise.withResolvers<void>();
+  const closing = mod.handleSSHConnect(config);
+  await flush();
+  assert.match(alerts[0].body, /Recent/);
+  tabs.pop();
+  save.reject(Error('cancelled'));
+  await closing;
+  await flush();
+  assert.equal(alerts.length, 1);
+  assert.equal(events.filter(e => e === 'attach').length, 3);
+});
+
+test('SSH reports the exact save stage when known and keeps raw native errors out of notifications', async () => {
+  let reject = true;
+  let writes = 0;
+  const api = load('ssh', {
+    './connection-sync': {
+      async syncUpsert() { if (reject) throw Error('identity confirmation was rejected'); },
+      existingConnectionId: () => 'one',
+    },
+  }, undefined, {
+    getItem() { return null; },
+    setItem() { writes++; throw Error('private profile details'); },
+  });
+  await assert.rejects(api.addConnection(config), err => api.sshSaveFailureKey(err) === 'sshCredentialSaveFailed');
+  assert.equal(writes, 0);
+  reject = false;
+  await assert.rejects(api.addConnection(config), err => api.sshSaveFailureKey(err) === 'sshProfileSaveFailed');
+  assert.equal(writes, 1);
+  assert.equal(api.sshSaveFailureKey('cancelled by user'), 'sshSaveCancelled');
+  assert.equal(api.sshSaveFailureKey('opaque private details'), 'sshSaveUnconfirmed');
 });

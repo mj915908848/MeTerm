@@ -621,12 +621,6 @@ export class FileTreeRenderer {
     if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  private parentPath(path: string): string {
-    const idx = path.lastIndexOf('/');
-    if (idx <= 0) return '/';
-    return path.substring(0, idx);
-  }
-
   // ── Events ──
 
   private bindEvents(): void {

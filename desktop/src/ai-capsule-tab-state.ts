@@ -31,6 +31,8 @@ export function resolveTabIdForSession(sessionId: string): string {
  * Preserve tab state while a reconnect replaces the terminal session.
  */
 export class TabStateRegistry {
+  constructor(private changed: (previous: string | null, next: string | null) => void) {}
+
   private states = new Map<string, TabState>();
 
   /** Return true iff a TabState already exists for `tabId`. */
@@ -47,12 +49,19 @@ export class TabStateRegistry {
   getOrCreate(tabId: string): TabState {
     const existing = this.states.get(tabId);
     if (existing) return existing;
-    const conversationId = `conv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    let conversationId = `conv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const changed = this.changed;
     const state: TabState = {
       tabId,
       agent: new AIAgent(),
       messages: [],
-      currentConversationId: conversationId,
+      get currentConversationId() { return conversationId; },
+      set currentConversationId(next) {
+        if (next === conversationId) return;
+        const previous = conversationId;
+        conversationId = next;
+        changed(previous, next);
+      },
       conversationHost: undefined,
       agentAbort: null,
       agentDone: null,
@@ -76,6 +85,7 @@ export class TabStateRegistry {
       pendingAttachments: [],
     };
     this.states.set(tabId, state);
+    changed(null, conversationId);
     return state;
   }
 
@@ -94,5 +104,6 @@ export class TabStateRegistry {
     state.sideResizeHandle?.remove();
     state.chatPanel?.remove();
     this.states.delete(tabId);
+    this.changed(state.currentConversationId, null);
   }
 }

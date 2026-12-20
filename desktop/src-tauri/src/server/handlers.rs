@@ -191,8 +191,8 @@ pub(super) async fn connect_and_start_ssh_session(
             if let Some(challenge) = sanitized_host_key_challenge(&e) {
                 return (StatusCode::CONFLICT, Json(challenge));
             }
-            eprintln!("[ssh] connect failed: {}", e);
             let (status, code) = classify_ssh_connect_error(&e);
+            eprintln!("[ssh] connect failed: {code}");
             return (status, Json(serde_json::json!({ "error": code })));
         }
         Err(_) => {
@@ -238,19 +238,7 @@ pub(super) async fn connect_and_start_ssh_session(
                 match super::terminal::ssh::SshTerminal::connect_sftp(&sftp_config).await {
                     Ok(sftp) => Ok(sftp),
                     Err(dedicated_err) => {
-                        eprintln!(
-                            "[ssh] dedicated SFTP failed ({}), falling back to multiplexed channel",
-                            dedicated_err
-                        );
-                        eprintln!(
-                                "[ssh] sftp diag: auth_method={:?} has_private_key={} has_password={} has_passphrase={} trusted_fp={} proxy={}",
-                                sftp_config.auth_method,
-                                !sftp_config.private_key.is_empty(),
-                                !sftp_config.password.is_empty(),
-                                !sftp_config.passphrase.is_empty(),
-                                !sftp_config.trusted_fingerprint.is_empty(),
-                                if sftp_config.proxy_type.is_empty() { "none" } else { &sftp_config.proxy_type },
-                            );
+                        eprintln!("[ssh] dedicated SFTP failed, trying multiplexed SFTP");
                         match super::terminal::ssh::SshTerminal::init_sftp(&ssh_handle_for_sftp)
                             .await
                         {
@@ -270,11 +258,8 @@ pub(super) async fn connect_and_start_ssh_session(
                 Ok(sftp_client) => {
                     *session_bg.sftp.lock().unwrap() = Some(sftp_client);
                 }
-                Err(e) => {
-                    eprintln!("[ssh] SFTP setup failed: {}", e);
-                    // This value is later sent over the session WebSocket by
-                    // the file-policy guard. Keep the raw diagnostic in the
-                    // local log only; paths/proxy details must not cross WS.
+                Err(_) => {
+                    eprintln!("[ssh] SFTP setup failed");
                     *session_bg.sftp_init_error.lock().unwrap() =
                         Some("sftp_init_failed".to_string());
                 }

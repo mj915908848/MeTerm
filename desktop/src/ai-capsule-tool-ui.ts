@@ -4,30 +4,30 @@ import { pendingTool } from './ai-task-resume';
 import { escapeHtml } from './status-bar';
 import { scrollChatToEnd } from './ai-chat-scroll';
 import { supportsAgentStats } from './app-state';
-import { stepLabel, stepResult, summarizeSteps, type Step } from './ai-tool-progress';
-import { getLanguage, t, tf } from './i18n';
-import { toolIcon, statusIcon, spinnerIcon, approveIcon, rejectIcon, editIcon, TOOL_COLORS } from './ai-icons';
-import type { AICapsuleInstance, ConvEntry } from './ai-capsule-types';
+import { stepLabel,stepResult,summarizeSteps,type Step } from './ai-tool-progress';
+import { getLanguage,t,tf } from './i18n';
+import { toolIcon,statusIcon,spinnerIcon,approveIcon,rejectIcon,editIcon,TOOL_COLORS } from './ai-icons';
+import type { AICapsuleInstance,ConvEntry } from './ai-capsule-types';
 import { notifyAgentWaiting } from './ai-notifications';
 import { attachLightboxClick } from './ai-image-lightbox';
 import { createOverlayScrollbar } from './overlay-scrollbar';
 import type { TodoItem } from './ai-tools-todo';
 import {
-  toolDisplayName,
-  todoStatusLabel,
-  planTitle,
-  planCollapseLabel,
-  planExpandLabel,
-  planMoreItemsLabel,
-  waitPausedLabel,
-  waitReceivedLabel,
-  waitHintLabel,
-  waitCancelBtnLabel,
-  waitCancellingBtnLabel,
-  waitResolvedLabel,
-  submittedLineUnknownLabel,
-  hostNoteAppendLabel,
-  hostNoteReplaceLabel,
+toolDisplayName,
+todoStatusLabel,
+planTitle,
+planCollapseLabel,
+planExpandLabel,
+planMoreItemsLabel,
+waitPausedLabel,
+waitReceivedLabel,
+waitHintLabel,
+waitCancelBtnLabel,
+waitCancellingBtnLabel,
+waitResolvedLabel,
+submittedLineUnknownLabel,
+hostNoteAppendLabel,
+hostNoteReplaceLabel,
 } from './ai-tool-i18n';
 
 /**
@@ -250,15 +250,9 @@ export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): H
     : ['failed', 'timeout', 'cancelled'].includes(state) ? 'error' : 'warning', 12);
   const header = document.createElement('div');
   header.className = 'ai-tool-card-header clickable';
-  // Phase 2 pane badge (restore path) — use the stored paneNumber so
-  // the card renders the same way it did at live run time.
-  const badgeHtml = msg.paneNumber && msg.paneNumber > 0
-    ? `<span class="ai-tool-pane-badge" title="${escapeHtml(tf('aiPaneBadge', { n: msg.paneNumber }))}">${escapeHtml(tf('aiPaneBadge', { n: msg.paneNumber }))}</span>`
-    : '';
   header.innerHTML = `
     <span class="ai-tool-icon">${toolIcon(msg.toolName, 14)}</span>
     <span class="ai-tool-name" title="${escapeHtml(msg.toolName)}">${escapeHtml(toolDisplayName(msg.toolName))}</span>
-    ${badgeHtml}
     ${toolArgsInline(msg.toolName, msg.args)}
     <span class="ai-tool-status">${status}</span>`;
   const resultEl = document.createElement('div');
@@ -880,8 +874,6 @@ export function showConfirmCard(
     const card = document.createElement('div');
     card.className = 'ai-confirm-card';
     card.dataset.tool = toolName;
-
-    const color = TOOL_COLORS[toolName] ?? '#6B7280';
 
     // Header
     const header = document.createElement('div');

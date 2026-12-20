@@ -7,7 +7,7 @@ import { terminalFailure } from './ai-diagnosis';
 import { openSkills, supportsSkills } from './ai-skills-dialog';
 import { showResume, supportsTaskResume } from './ai-task-resume-ui';
 import { trackRun } from './ai-task-resume';
-import { getLanguage, t, tf } from './i18n';
+import { getLanguage, t } from './i18n';
 import { installChatScrollFollow, scrollChatToEnd } from './ai-chat-scroll';
 import { loadSettings } from './themes';
 import { TerminalRegistry } from './terminal';
@@ -612,7 +612,6 @@ export function sendToLLMFrom(
     content: text,
     images: attached.length > 0 ? attached : undefined,
     timestamp: Date.now(),
-    paneNumber: target.paneNumber,
   };
   instance.messages.push(turn);
   clearPendingImages(instance);
@@ -728,14 +727,6 @@ export function restoreConversation(
       if (msg.type === 'user') {
         const el = document.createElement('div');
         el.className = 'ai-msg ai-msg-user';
-        // Phase 2 pane badge, if this restored message was tagged.
-        if (msg.paneNumber && msg.paneNumber > 0) {
-          const badge = document.createElement('span');
-          badge.className = 'ai-msg-pane-badge';
-          badge.textContent = tf('aiPaneBadge', { n: msg.paneNumber });
-          badge.title = tf('aiPaneSentFrom', { n: msg.paneNumber });
-          el.appendChild(badge);
-        }
         const c = document.createElement('div');
         c.className = 'ai-msg-content';
         c.textContent = msg.content;

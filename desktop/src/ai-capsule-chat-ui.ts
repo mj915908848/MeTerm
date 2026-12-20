@@ -1,22 +1,22 @@
 import { icon as uiIcon } from './icons';
-import { getLanguage, t, tf } from './i18n';
+import { getLanguage,t } from './i18n';
 import { scrollChatToEnd } from './ai-chat-scroll';
-import { appendToRunGroup, collapseToolGroups } from './ai-capsule-tool-ui';
-import { formatUsage, formatUsageShort } from './ai-token-usage';
-import { buildSystemNotice, type NoticeTone } from './ai-system-notice';
+import { appendToRunGroup,collapseToolGroups } from './ai-capsule-tool-ui';
+import { formatUsage,formatUsageShort } from './ai-token-usage';
+import { buildSystemNotice,type NoticeTone } from './ai-system-notice';
 import { escapeHtml } from './status-bar';
-import { pulseIcon, thinkingIcon, stopIcon } from './ai-icons';
+import { pulseIcon,thinkingIcon,stopIcon } from './ai-icons';
 import { renderMarkdown } from './ai-capsule-markdown';
-import { updateSideSendButton, getSideSendButton } from './ai-capsule-layout';
+import { updateSideSendButton,getSideSendButton } from './ai-capsule-layout';
 import type { AICapsuleInstance } from './ai-capsule-types';
 import type { AgentCallbacks } from './ai-agent';
-import { notifyAgentComplete, notifyAgentError } from './ai-notifications';
+import { notifyAgentComplete,notifyAgentError } from './ai-notifications';
 import { attachLightboxClick } from './ai-image-lightbox';
 import { removeEmptyState } from './ai-empty-state';
 import { conversationNotesKey } from './ai-host-notes';
 import { experienceCard } from './ai-experience-card';
 import { supportsHostMemory } from './app-state';
-import { hostNotesLoadedNotice, hostNotesKeyForSession } from './ai-host-notes-popover';
+import { hostNotesLoadedNotice,hostNotesKeyForSession } from './ai-host-notes-popover';
 import { TabManager } from './tabs';
 
 export const LLM_SEND_SVG = uiIcon('arrowUp', 16);
@@ -63,7 +63,6 @@ export function appendUserMessage(
   instance: AICapsuleInstance,
   text: string,
   images?: Array<{ mediaType: string; data: string; label?: string }>,
-  paneNumber?: number,
 ): void {
   if (!instance.chatPanel) return;
   const container = instance.chatPanel.querySelector('.ai-chat-messages');

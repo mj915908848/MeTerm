@@ -4,9 +4,9 @@
  * Extracted from main.ts init() closure.
  */
 
-import { attachRemoteSession, isVisibleTab, releaseSession } from './session-manager';
-import { TabManager, type Tab } from './tabs';
-import { failedTarget, failures, failureReason, networkRecoveryHint, connecting } from './ssh-failure';
+import { attachRemoteSession,isVisibleTab,releaseSession } from './session-manager';
+import { TabManager,type Tab } from './tabs';
+import { failedTarget,failures,failureReason,networkRecoveryHint,connecting } from './ssh-failure';
 import { redactEvidence } from './ai-diagnosis';
 import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
@@ -14,28 +14,51 @@ import { AICapsuleManager } from './ai-capsule';
 import { StatusBar } from './status-bar';
 import { t } from './i18n';
 import {
-  showSSHConnectingPlaceholder, removeSSHConnectingPlaceholder,
+showSSHConnectingPlaceholder,removeSSHConnectingPlaceholder,
 } from './overlays';
-import { activateTab, showHomeView, setViewMode, hideHomeView, hideGalleryView } from './view-manager';
+import { activateTab,showHomeView,setViewMode,hideHomeView,hideGalleryView } from './view-manager';
 import { ensureMeTermReady } from './session-actions';
 import { renderTabs } from './tab-renderer';
-import { consumeLastAuthMethodUsed, addConnection, addRecentConnection, showAuthFailedDialog, type SSHConnectionConfig } from './ssh';
+import { finishSSHSave,sshSaveFailureKey,type SSHSaveOptions,consumeLastAuthMethodUsed,addConnection,addRecentConnection,showAuthFailedDialog,type SSHConnectionConfig } from './ssh';
 import { createSSHSessionForConfig } from './ssh-saved-session';
 import { showToast } from './notify';
 import { loadSettings } from './themes';
 import { ServerInfoPanel } from './server-info-panel';
 import { message } from '@tauri-apps/plugin-dialog';
 import {
-  port, authToken, supportsConnectionWorkflow, settings,
+port,authToken,supportsConnectionWorkflow,settings,
 } from './app-state';
 
-export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: Tab): Promise<void> {
+async function saveAfterLogin(tab: Tab, config: SSHConnectionConfig, options?: SSHSaveOptions): Promise<void> {
+  const report = (key: ReturnType<typeof sshSaveFailureKey> | 'sshRecentSaveFailed') => {
+    if (TabManager.tabs.includes(tab)) showToast({ title: t('sshLoginSucceeded'), body: t(key), duration: 8000 });
+  };
+  try {
+    addRecentConnection(config);
+  } catch {
+    report('sshRecentSaveFailed');
+  }
+  try {
+    await addConnection(config);
+  } catch (error) {
+    report(sshSaveFailureKey(error));
+    return;
+  }
+  if (options) {
+    try {
+      finishSSHSave(config, options);
+    } catch {
+      report('sshProfileSaveFailed');
+    }
+  }
+}
+
+export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: Tab, options?: SSHSaveOptions): Promise<void> {
   // If skipShellHook not explicitly set, use settings toggle.
   // Default OFF on Windows due to ConPTY/WebView2 freeze issue.
   if (config.skipShellHook === undefined) {
     config = { ...config, skipShellHook: !loadSettings().shellHookInjection };
   }
-  const terminalPanelEl = document.getElementById('terminal-panel') as HTMLDivElement;
   const ready = await ensureMeTermReady();
   if (!ready) return;
 
@@ -43,7 +66,7 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
   let sshTabId = '';
   try {
     // Create tab immediately with placeholder — don't wait for SSH connection
-    const tab = retryTab ?? TabManager.addPendingTab('ssh', `${config.name || config.host} (SSH)`);
+    const tab = retryTab ?? TabManager.addPendingTab(`${config.name || config.host} (SSH)`);
     if (retryTab) {
       failures.delete(tab);
       tab.status = 'connecting';
@@ -83,17 +106,9 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
       showToast({ title: t('sshAuthUsedDefaultTitle'), body: t('sshAuthUsedDefaultBody'), duration: 4000 });
     }
 
-    // Save only after the complete secret bundle reaches Keychain. A storage
-    // failure must not tear down the already-established SSH session.
-    try {
-      await addConnection(config);
-      addRecentConnection(config);
-    } catch (error) {
-      console.warn('[ssh] Connection established but credentials were not saved:', error);
-    }
-
     connecting.delete(tab);
     if (!attachRemoteSession(sshTabId, placeholderSessionId, sessionId, config)) return;
+    void saveAfterLogin(tab, config, options);
     if (isVisibleTab(sshTabId)) {
       await activateTab(sshTabId);
       if (isVisibleTab(sshTabId)) StatusBar.setConnection(tab.status, `${config.username}@${config.host}`);
@@ -116,7 +131,7 @@ export async function handleSSHConnect(config: SSHConnectionConfig, retryTab?: T
         await TabManager.closeTab(sshTabId);
         renderTabs();
         // Retry with new password
-        return handleSSHConnect({ ...config, password: newPassword });
+        return handleSSHConnect({ ...config, password: newPassword }, undefined, options);
       }
     }
 

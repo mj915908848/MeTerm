@@ -134,14 +134,9 @@ export interface AttachedFile {
   at: number;
 }
 
-/** Discriminated-union entry stored per conversation turn.
- *  `paneNumber` (phase 2) records which pane the entry is bound to:
- *  for a `user` entry it's the pane the user sent the message from
- *  (= the run's locked target); for a `tool_call` entry it's the
- *  pane the tool actually operated on. Undefined for legacy / pre-
- *  phase-2 entries or for messages without a pane context. */
+/** Discriminated-union entry stored per conversation turn. Old tool records can retain their target number. */
 export type ConvEntry =
-  | { type: 'user';      content: string; images?: AttachedImage[]; timestamp: number; paneNumber?: number;
+  | { type: 'user';      content: string; images?: AttachedImage[]; timestamp: number;
       runStatus?: 'active' | 'paused' | 'done'; continuesTask?: boolean }
   | { type: 'thinking';  content: string; reasoning?: string; timestamp: number }
   | { type: 'assistant'; content: string; timestamp: number }

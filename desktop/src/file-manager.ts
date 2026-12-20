@@ -1,73 +1,68 @@
 import {
-  MsgFileList,
-  MsgFileListResp,
-  MsgFileUploadStart,
-  MsgFileUploadChunk,
-  MsgFileDownloadChunk,
-  MsgFileOperationResp,
-  MsgFileOperation,
-  MsgServerInfo,
-  MsgError,
-  MsgFileListProgress,
-  MsgFileReadResponse,
-  MsgFileSearch,
-  MsgFileSearchResp,
-  type FileInfo,
-  type FileListResponse,
-  type FileOperationRequest,
-  type ErrorResponse,
-  type FileListProgressResponse,
-  type ServerInfoResponse,
-  type FileSearchResponse,
+MsgFileList,
+MsgFileListResp,
+MsgFileUploadStart,
+MsgFileUploadChunk,
+MsgFileDownloadChunk,
+MsgFileOperationResp,
+MsgFileOperation,
+MsgServerInfo,
+MsgError,
+MsgFileListProgress,
+MsgFileReadResponse,
+MsgFileSearch,
+MsgFileSearchResp,
+type FileInfo,
+type FileListResponse,
+type FileOperationRequest,
+type ErrorResponse,
+type FileListProgressResponse,
+type ServerInfoResponse,
+type FileSearchResponse,
 } from './protocol';
 import {
-  handleFileReadError,
-  handleFileReadResponse,
-  handleSaveResponse,
+handleFileReadError,
+handleFileReadResponse,
+handleSaveResponse,
 } from './file-editor-bridge';
 import { showToast } from './notify';
 import { t } from './i18n';
 import { SessionQueue } from './file-queue-panel';
-import { isMacPlatform, isWindowsPlatform } from './app-state';
-import { encodeMessage, validateFileName, formatSize } from './file-utils';
+import { isMacPlatform,isWindowsPlatform } from './app-state';
+import { encodeMessage,validateFileName,formatSize } from './file-utils';
 import { PathAutocomplete } from './file-autocomplete';
 import { TransferHistoryManager } from './file-transfer-history';
 import {
-  type DownloadState,
-  type DownloadQueueItem,
+type DownloadState,
+type DownloadQueueItem,
 } from './file-download';
-import { initializeDragAndDrop, setActiveDropTarget } from './file-drag-drop';
+import { initializeDragAndDrop,setActiveDropTarget } from './file-drag-drop';
 import {
-  renderFileList as _renderFileList,
-  initializeColumnResize as _initializeColumnResize,
-  initializeSorting as _initializeSorting,
-  updateSortArrows as _updateSortArrows,
+renderFileList as _renderFileList,
+initializeColumnResize as _initializeColumnResize,
+initializeSorting as _initializeSorting,
+updateSortArrows as _updateSortArrows,
 } from './file-list-ui';
 import {
-  type TransferContext,
-  type ActiveUpload,
-  handleDownloadChunk as _handleDownloadChunk,
-  adaptPipeline as _adaptPipelineForUpload,
-  sendUploadChunk as _sendUploadChunk,
-  resumeUpload as _resumeUpload,
-  resumeDownload as _resumeDownload,
-  triggerUpload as _triggerUpload,
-  uploadFile as _uploadFile,
-  uploadLocalFile as _uploadLocalFile,
-  processNextUpload as _processNextUpload,
-  downloadFile as _downloadFile,
-  downloadSelection,
-  processNextDownload as _processNextDownload,
-  dlCallbacks as _dlCallbacks,
-  checkFileExists as _checkFileExists,
-  resetBatchConflictState as _resetBatchConflictState,
-  pauseTransfer as _pauseTransfer,
-  resumeTransfer as _resumeTransfer,
-  cancelTransfer as _cancelTransfer,
-  sendDownloadCtrl as _sendDownloadCtrl,
-  deleteRemotePartFile as _deleteRemotePartFile,
-  revealInFileManager as _revealInFileManager,
-  failAllTransfers as _failAllTransfers,
+type TransferContext,
+type ActiveUpload,
+handleDownloadChunk as _handleDownloadChunk,
+adaptPipeline as _adaptPipelineForUpload,
+sendUploadChunk as _sendUploadChunk,
+resumeUpload as _resumeUpload,
+resumeDownload as _resumeDownload,
+triggerUpload as _triggerUpload,
+uploadFile as _uploadFile,
+uploadLocalFile as _uploadLocalFile,
+processNextUpload as _processNextUpload,
+downloadFile as _downloadFile,
+downloadSelection,
+processNextDownload as _processNextDownload,
+dlCallbacks as _dlCallbacks,resetBatchConflictState as _resetBatchConflictState,
+pauseTransfer as _pauseTransfer,
+resumeTransfer as _resumeTransfer,
+cancelTransfer as _cancelTransfer,revealInFileManager as _revealInFileManager,
+failAllTransfers as _failAllTransfers
 } from './file-transfer-control';
 
 export class FileManager {
@@ -117,9 +112,7 @@ export class FileManager {
   private pendingFileOp: boolean = false;
   private fileOpTimeout: ReturnType<typeof setTimeout> | null = null;
   private progressInterval: ReturnType<typeof setInterval> | null = null;
-  private currentProgress: number = 0;
   private useRealProgress: boolean = false;
-  private totalFiles: number = 0;
   private sortColumn: string | null = null;
   private sortDirection: 'asc' | 'desc' | null = null;
   readonly queuePolicy?: SessionQueue;
@@ -304,7 +297,6 @@ export class FileManager {
       this.loadingTimeout = null;
     }
     this.useRealProgress = false;
-    this.totalFiles = 0;
   }
 
   private _resumeTransfers(): void {
@@ -620,7 +612,6 @@ export class FileManager {
       if (!this.useRealProgress && progress.total > 0) {
         console.log('🔄 切换到真实进度模式');
         this.useRealProgress = true;
-        this.totalFiles = progress.total;
 
         if (this.progressInterval) {
           clearInterval(this.progressInterval);
@@ -709,7 +700,6 @@ export class FileManager {
           this.loadingTimeout = null;
         }
         this.useRealProgress = false;
-        this.totalFiles = 0;
         this.loadRetryCount = 0;
         this.loadRetryPath = '';
         this.pendingRequestId = null;
@@ -1047,8 +1037,6 @@ export class FileManager {
   private showLoading(): void {
     if (!this.loadingOverlay || !this.loadingProgressBar) return;
     this.useRealProgress = false;
-    this.totalFiles = 0;
-    this.currentProgress = 0;
     this.loadingOverlay.style.display = 'flex';
     this.loadingProgressBar.style.width = '0%';
     const loadingText = this.loadingOverlay.querySelector('.loading-text');
@@ -1061,7 +1049,6 @@ export class FileManager {
         return;
       }
       const progress = Math.min(((Date.now() - startTime) / 3000) * 90, 90);
-      this.currentProgress = progress;
       if (this.loadingProgressBar) this.loadingProgressBar.style.width = `${progress}%`;
       if (progress >= 90 && this.progressInterval) { clearInterval(this.progressInterval); this.progressInterval = null; }
     }, 50);
@@ -1247,7 +1234,7 @@ export class FileManager {
       alert('操作失败: 服务器响应解析错误');
 
       // Close all active upload file handles and mark as failed
-      for (const [numTid, au] of this.activeUploads) {
+      for (const au of this.activeUploads.values()) {
         if (au.recordId) this.updateTransferProgress(au.recordId, 0, 'failed', '服务器响应解析错误');
         if (au.fileHandle) au.fileHandle.close().catch(() => { /* ignore */ });
       }

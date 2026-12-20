@@ -181,9 +181,8 @@ impl client::Handler for SshHandler {
             .is_some_and(|v| !v.is_empty())
         {
             if trusted_fingerprint_matches(self.trusted_fingerprint.as_deref(), &fingerprint) {
-                if let Err(e) = keys::known_hosts::learn_known_hosts(&host, port, server_public_key)
-                {
-                    eprintln!("[ssh] warning: could not write known_hosts: {}", e);
+                if keys::known_hosts::learn_known_hosts(&host, port, server_public_key).is_err() {
+                    eprintln!("[ssh] warning: could not write known_hosts");
                 }
                 return Ok(true);
             }
@@ -195,11 +194,8 @@ impl client::Handler for SshHandler {
         // With no explicit pin, fall back to the local OpenSSH trust store.
         match keys::known_hosts::check_known_hosts(&host, port, server_public_key) {
             Ok(true) => Ok(true),
-            Err(keys::Error::KeyChanged { line }) => {
-                eprintln!(
-                    "[ssh] HOST KEY CHANGED for {}:{} at known_hosts line {}",
-                    host, port, line
-                );
+            Err(keys::Error::KeyChanged { .. }) => {
+                eprintln!("[ssh] HOST KEY CHANGED");
                 self.host_key_changed.store(true, Ordering::SeqCst);
                 self.host_key_rejected.store(true, Ordering::SeqCst);
                 Ok(false)
@@ -784,8 +780,8 @@ impl SshTerminal {
                             _ = writer_done.cancelled() => break,
                             result = write_half.data(&data[..]) => result,
                         };
-                        if let Err(error) = result {
-                            eprintln!("[ssh] write error: {}", error);
+                        if result.is_err() {
+                            eprintln!("[ssh] write error");
                             break;
                         }
                     }

@@ -1,21 +1,17 @@
 import {
-  decodeHello,
-  decodeMessage,
-  encodeMessage,
-  ErrSessionNotFound,
-  ErrKicked,
-  MsgError,
-  MsgHello,
-  MsgOutput,
-  MsgPong,
-  MsgResize,
-  MsgRoleChange,
-  MsgSessionEnd,
-  MsgSetEncoding,
-  MsgMasterRequestNotify,
-  MsgOscEvent,
+decodeHello,
+decodeMessage,ErrSessionNotFound,
+ErrKicked,
+MsgError,
+MsgHello,
+MsgOutput,
+MsgPong,
+MsgResize,
+MsgRoleChange,
+MsgSessionEnd,MsgMasterRequestNotify,
+MsgOscEvent
 } from './protocol';
-import { applyMirror, clearMirror, enterMirror, exitMirror, isMirrored } from './viewer-mirror';
+import { applyMirror,clearMirror,enterMirror,exitMirror,isMirrored } from './viewer-mirror';
 import { IpcTransport } from './terminal-transport';
 import { feedThumbnail } from './terminal-thumbnail-feed';
 import type { AppSettings } from './themes';
