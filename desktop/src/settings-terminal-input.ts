@@ -7,7 +7,7 @@ import type { AppSettings } from './themes';
 import { t } from './i18n';
 import { isMacPlatform } from './app-state';
 import { createSettingsSelect } from './custom-select';
-import { switchRow } from './settings-command-assist';
+import { switchRow, settingLabel } from './settings-layout';
 
 const SCROLLBACK_CHOICES = [1000, 5000, 10_000, 50_000, 100_000];
 
@@ -15,14 +15,7 @@ function selectRow(key: Preference, label: string, options: { value: string; lab
   onChange: (value: string) => void, hint?: string): HTMLElement {
   const section = document.createElement('div');
   section.className = 'settings-section';
-  const name = document.createElement('label');
-  name.textContent = label;
-  if (hint) {
-    const small = document.createElement('small');
-    small.className = 'settings-row-hint';
-    small.textContent = hint;
-    name.appendChild(small);
-  }
+  const name = settingLabel(label, hint);
   const select = createSettingsSelect(options.map((o) => ({ ...o, selected: o.value === value })));
   registerSelect(key, select);
   select.onchange = () => onChange(select.value);

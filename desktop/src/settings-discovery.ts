@@ -23,7 +23,7 @@ const extraTerms: Record<string, string> = {
   'ai-host-notes': 'memory host notes 主机记忆 备忘',
   'ai-personal': 'memory preferences 偏好 记忆',
   'snippet-settings': 'snippet shortcut command template 命令片段 快捷命令 模板 快捷键',
-  'ai-advanced-row': 'advanced 高级',
+  'settings-advanced-row': 'advanced 高级',
 };
 
 export function setupSettingsDiscovery(
@@ -59,6 +59,7 @@ export function setupSettingsDiscovery(
         const name = label?.firstChild?.textContent?.trim().replace(/[:：]$/, '').trim() || title;
         const hint = label?.querySelector('.settings-row-hint')?.textContent ?? '';
         const extra = Array.from(row.classList, cls => extraTerms[cls]).filter(Boolean);
+        if (group.id === 'settings-files' || title === t('settingsGroupFmOpen')) extra.push('SFTP File Manager 文件管理器');
         if (title === 'Agent Skills') extra.push('技能 模板');
         if (name === '运行统计' || name === 'Run statistics') extra.push('运行统计 用量 usage statistics');
         if (title === t('aiGroupWebSearch')) extra.push('searxng');
@@ -74,7 +75,7 @@ export function setupSettingsDiscovery(
 
   // Link to long sections without duplicating their live controls.
   for (const { page, groups } of index) {
-    if (page.key !== 'ai' && page.key !== 'terminal') continue;
+    if (groups.length < 4) continue;
     const jump = document.createElement('div');
     jump.className = 'settings-jump';
     for (const { group, title } of groups) {
@@ -106,10 +107,14 @@ export function setupSettingsDiscovery(
   changes.className = 'settings-changes';
   content.prepend(summary, changes);
 
-  const entries = index.flatMap(({ page, groups }) => groups.flatMap(({ group, rows }) =>
-    rows.flatMap(({ row, name, pref }) => pref ? [{ page, group, row, name, pref,
+  const sections = index.flatMap(({ page, groups }) => groups.map(({ group, title, rows }) => ({
+    title: title ? page.label + ' · ' + title : page.label,
+    group,
+    entries: rows.flatMap(({ row, name, pref }) => pref ? [{ page, group, row, name, pref,
       initial: defaultPreference(pref.key) ?? pref.fallback!,
-    }] : [])));
+    }] : []),
+  })));
+  const entries = sections.flatMap(section => section.entries);
 
   function refreshChanges() {
     const settings = read();
@@ -127,17 +132,18 @@ export function setupSettingsDiscovery(
       ? t('settingsChangedHint')
       : t('settingsUnchanged');
     changes.append(hint);
-    for (const page of pages) {
-      const items = modified.filter(item => item.page === page);
+    // Reset one visible section at a time, even when several share a page.
+    for (const { group, title } of sections) {
+      const items = modified.filter(item => item.group === group);
       if (!items.length) continue;
       const heading = document.createElement('h3');
       heading.className = 'settings-group-title';
-      heading.textContent = page.label;
+      heading.textContent = title;
       if (items.length > 1) {
         const reset = button(t('settingsResetCategory'), async () => {
           const { confirm } = await import('@tauri-apps/plugin-dialog');
           const msg = t('settingsConfirmReset');
-          if (!await confirm([msg, ...items.map(i => i.name)].join('\n'), { title: page.label, kind: 'warning' })) return;
+          if (!await confirm([msg, ...items.map(i => i.name)].join('\n'), { title, kind: 'warning' })) return;
           if (!reset.isConnected) return;
           for (const item of items) item.pref.restore(item.initial);
         });
@@ -145,12 +151,12 @@ export function setupSettingsDiscovery(
       }
       const card = document.createElement('div');
       card.className = 'settings-card';
-      for (const { row, group, name, pref, initial } of items) {
+      for (const { page, row, name, pref, initial } of items) {
         const line = document.createElement('div');
         const target = button(name, () => {
           activate(page.key);
-          if (row.classList.contains('ai-advanced-row')) {
-            group.querySelector<HTMLButtonElement>('.ai-advanced-toggle[aria-expanded=false]')?.click();
+          if (row.classList.contains('settings-advanced-row')) {
+            group.querySelector<HTMLButtonElement>('.settings-advanced-toggle[aria-expanded=false]')?.click();
           }
           const dest = row.style.display === 'none' ? group : row;
           dest.tabIndex = -1;
@@ -184,7 +190,7 @@ export function setupSettingsDiscovery(
         for (const { group, title, rows } of groups) {
           let visible = false;
           for (const { row, pref, terms } of rows) {
-            const hit = !row.classList.contains('ai-advanced-toggle') && (mode === 'common'
+            const hit = !row.classList.contains('settings-advanced-toggle') && (mode === 'common'
               ? pref?.common || row.classList.contains('ai-provider-list') || title === t('settingsGroupGeneral')
               : matchesSetting(row.dataset.binding ? terms + ' ' + searchTerms(row.dataset.binding) : terms, q));
             row.classList.toggle('settings-search-miss', !hit);

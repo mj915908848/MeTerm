@@ -1,4 +1,5 @@
-import { uiButton, uiInput } from './ui-controls';
+import { switchRow } from './settings-layout';
+import { uiButton } from './ui-controls';
 import { supportsCommandTracking } from './app-state';
 // Settings › Terminal › Command Assist: tldr help, inline command
 // completion and SSH shell-hook injection. None of these need an AI
@@ -9,26 +10,6 @@ import { t } from './i18n';
 import { invoke } from '@tauri-apps/api/core';
 
 type TldrStatus = { initialized: boolean; page_count: number; last_updated: number | null };
-
-export function switchRow(id: string, text: string, checked: boolean, onChange: (on: boolean) => void, hint?: string): HTMLLabelElement {
-  const row = document.createElement('label');
-  row.className = 'settings-switch-row';
-  const span = document.createElement('span');
-  span.className = 'settings-switch-text';
-  span.textContent = text;
-  if (hint) {
-    const small = document.createElement('small');
-    small.className = 'settings-row-hint';
-    small.textContent = hint;
-    span.appendChild(small);
-  }
-  const input = uiInput('checkbox');
-  input.id = id;
-  input.checked = checked;
-  input.onchange = () => onChange(input.checked);
-  row.append(span, input);
-  return row;
-}
 
 export function createCommandAssistRows(
   current: AppSettings,
