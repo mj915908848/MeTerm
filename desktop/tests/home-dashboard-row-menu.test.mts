@@ -161,7 +161,6 @@ function openMenu(opts: MenuOptions): string[] {
   exports.showConnectionContextMenu(
     { clientX: 12, clientY: 12 },
     item,
-    opts.currentGroup,
     () => {},
     () => {},
     opts.moveKeys,

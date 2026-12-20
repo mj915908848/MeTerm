@@ -424,7 +424,7 @@ function createConnectionResultRow(item: ConnectionItem): HTMLDivElement {
   const iconName = 'ssh';
   row.innerHTML = `<span class="home-search-overlay-row-icon">${icon(iconName)}</span><span class="home-search-overlay-row-name">${escapeHtml(item.name)}</span><span class="home-search-overlay-row-detail">${escapeHtml(item.detail)}</span>`;
   if (item.sessions?.length) row.append(document.createTextNode(' · ' + t('connected')));
-  row.onclick = e => handleConnectionClick(item, undefined, e.shiftKey);
+  row.onclick = e => handleConnectionClick(item, e.shiftKey);
   return row;
 }
 

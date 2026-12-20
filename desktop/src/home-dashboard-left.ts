@@ -176,7 +176,7 @@ function renderFavorites(query: string, connections: ConnectionItem[]): void {
     showSessionState(card, item);
     card.appendChild(smallIconButton('home-start-edit', EDIT_SVG, t('homeEditConnection'), () => editFromStart(item)));
     // Click connects straight away, like the recent rows below.
-    card.onclick = e => handleConnectionClick(item, card, e?.shiftKey);
+    card.onclick = e => handleConnectionClick(item, e?.shiftKey);
     grid.appendChild(card);
   }
   section.appendChild(grid);
@@ -238,7 +238,7 @@ function renderRecentList(query: string, connections = collectAllConnections()):
     row.appendChild(actions);
 
     // Click connects straight away, exactly like a connection-list row.
-    row.onclick = e => handleConnectionClick(item, row, e?.shiftKey);
+    row.onclick = e => handleConnectionClick(item, e?.shiftKey);
     list.appendChild(row);
   }
 
@@ -274,7 +274,7 @@ export function showActionMenu(
 
 // ─── Connection click handler ───
 
-export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement, forceNew = false): void {
+export function handleConnectionClick(item: ConnectionItem, forceNew = false): void {
   if (item.type === 'ssh') {
     if (!forceNew) {
       const existing = sessionsFor(item.raw as SSHConnectionConfig)[0];
@@ -287,7 +287,7 @@ export function handleConnectionClick(item: ConnectionItem, anchor?: HTMLElement
       try {
         // handler is async (returns Promise<void>) — catch rejections
         Promise.resolve(handler(item.raw as SSHConnectionConfig))
-          .catch((err) => console.error('[SSH connect error]'));
+          .catch(() => console.error('[SSH connect error]'));
       } catch (err) {
         console.error('[SSH connect error]');
       }
@@ -429,7 +429,6 @@ export function editConnection(item: ConnectionItem, refreshView: () => void = (
 export function showConnectionContextMenu(
   event: MouseEvent,
   item: ConnectionItem,
-  currentGroup: string | null,
   refreshView: () => void,
   onEdit?: () => void,
   /**
@@ -562,7 +561,7 @@ export function showConnectionContextMenu(
       void handleDeleteConnections(moving, refreshView);
       return;
     }
-    void handleDeleteConnection(item, refreshView).catch((error) => {
+    void handleDeleteConnection(item, refreshView).catch(() => {
       console.error('[connections] Unable to delete credential');
     });
   };

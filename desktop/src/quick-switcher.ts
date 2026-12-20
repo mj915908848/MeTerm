@@ -269,7 +269,7 @@ export function openQuickSwitcher(): void {
     if (row.kind === 'command') {
       void runCommand(row);
     } else if (row.kind === 'conn') {
-      handleConnectionClick(row.item, undefined, forceNew);
+      handleConnectionClick(row.item, forceNew);
     } else if (row.id === 'new-ssh') {
       runNewConnectionAction('ssh');
     } else {

@@ -53,7 +53,7 @@ export function renderHostNavigator(toolbar: HTMLElement, active: boolean): void
       isCurrent: item => !!item.sessions?.some(session => session.id === id),
       onSelect: handleConnectionClick,
       onRowClick: (item, mods) => {
-        handleConnectionClick(item, undefined, mods.range);
+        handleConnectionClick(item, mods.range);
         return false;
       },
     });

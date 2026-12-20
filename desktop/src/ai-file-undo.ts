@@ -12,7 +12,7 @@ export type FileRecorder = (path: string, snapshot?: FileSnapshot | null) => voi
 const active = new WeakMap<Element, Map<HTMLElement, () => void>>();
 
 export function createFileRecorder(
-  state: TabState, host: ConversationHost, sessionId: string, pane: number,
+  state: TabState, host: ConversationHost, sessionId: string,
   ownsSession: () => boolean, isTargetCurrent: () => boolean,
 ): FileRecorder {
   const zh = getLanguage() === 'zh';

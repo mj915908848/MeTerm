@@ -43,7 +43,6 @@ export interface ChatOpsHost {
   bindChatContextMenu(instance: AICapsuleInstance, container: Element): void;
   buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): HTMLDivElement;
   bindCommandButtons(instance: AICapsuleInstance, container: Element): void;
-  addHistory(instance: AICapsuleInstance, command: string, source: 'manual' | 'ai'): void;
   saveConversation(instance: AICapsuleInstance, snapshot?: { id: string; messages: ConvEntry[]; hostBinding?: ChatConversation['hostBinding'] }): Promise<void>;
   deleteConversation(id: string): Promise<void>;
   /** Same confirmation (and "don't ask for 5 minutes" window) as deleting from the history list. */
@@ -721,7 +720,6 @@ export function restoreConversation(
   const msgContainer = instance.chatPanel.querySelector('.ai-chat-messages');
   if (msgContainer) {
     msgContainer.innerHTML = '';
-    const addHistory = (cmd: string) => host.addHistory(instance, cmd, 'ai');
 
     for (const msg of instance.messages) {
       if (msg.type === 'user') {
@@ -784,7 +782,7 @@ export function restoreConversation(
           el.className = 'ai-msg ai-msg-assistant';
           const c = document.createElement('div');
           c.className = 'ai-msg-content';
-          c.innerHTML = renderMarkdown(msg.content, instance.sessionId, addHistory);
+          c.innerHTML = renderMarkdown(msg.content, instance.sessionId);
           el.appendChild(c);
           msgContainer.appendChild(el);
         }
@@ -797,7 +795,7 @@ export function restoreConversation(
         el.className = 'ai-msg ai-msg-assistant';
         const c = document.createElement('div');
         c.className = 'ai-msg-content';
-        c.innerHTML = renderMarkdown(msg.content, instance.sessionId, addHistory, { retry: true });
+        c.innerHTML = renderMarkdown(msg.content, instance.sessionId, { retry: true });
         el.appendChild(c);
         msgContainer.appendChild(el);
 

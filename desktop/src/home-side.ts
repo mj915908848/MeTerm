@@ -266,7 +266,6 @@ export function renderSidebarList(listEl: HTMLElement, headerSlot: HTMLElement |
         showConnectionContextMenu(
           e,
           item,
-          isUngrouped ? null : g,
           deps.refresh,
           deps.onEdit ? () => deps.onEdit!(item) : undefined,
           moveKeys,

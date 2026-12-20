@@ -255,8 +255,8 @@ test('legacy and malformed bindings are unbound; deserialization excludes creden
 test('readonly markdown keeps copy but cannot produce executable command buttons', () => {
   const renderer = markdown();
   const text = '```bash\nrm example\n```';
-  const normal = renderer.renderMarkdown(text, 'session', () => {});
-  const readonly = renderer.renderMarkdown(text, '', () => {}, { allowRun: false });
+  const normal = renderer.renderMarkdown(text, 'session');
+  const readonly = renderer.renderMarkdown(text, '', { allowRun: false });
   assert.match(normal, /ai-cmd-run/);
   assert.doesNotMatch(readonly, /ai-cmd-run|data-session=/);
   assert.match(readonly, /ai-cmd-copy/); assert.match(readonly, /ai-response-copy/);

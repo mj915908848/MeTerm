@@ -209,7 +209,7 @@ class AICapsuleManagerClass {
       const isTargetCurrent = () => state.activeRunTargetPaneNumber === number && ownsSession();
       return {
         recordFileChange: (isMacPlatform || isWindowsPlatform) && host && number
-          ? createFileRecorder(state, host, sessionId, number, ownsSession, isTargetCurrent)
+          ? createFileRecorder(state, host, sessionId, ownsSession, isTargetCurrent)
           : undefined,
         resumingTask: state.resumingTask,
         targetPaneNumber: number,
@@ -281,7 +281,6 @@ class AICapsuleManagerClass {
       bindChatContextMenu: (inst, c) => this.bindChatContextMenu(inst, c),
       buildToolCard: (msg) => this.buildToolCard(msg),
       bindCommandButtons: (inst, c) => this.bindCommandButtons(inst, c),
-      addHistory: (inst, cmd, src) => this.addHistory(inst, cmd, src),
       saveConversation: (inst, snap) => this.saveConversation(inst, snap),
       deleteConversation: (id) => this.deleteConversation(id),
       confirmDeleteConversation: async () => Date.now() < this._deleteSkipUntil || this.confirmDeleteConversation(),
@@ -580,7 +579,6 @@ class AICapsuleManagerClass {
   /** Shared deps object for chat-ui callbacks. */
   private _chatUiDeps() {
     return {
-      addHistory: (i: AICapsuleInstance, cmd: string, src: 'manual' | 'ai') => this.addHistory(i, cmd, src),
       bindCommandButtons: (i: AICapsuleInstance, c: Element) => this.bindCommandButtons(i, c),
       saveConversation: (i: AICapsuleInstance) => { void this.saveConversation(i); },
     };
@@ -715,7 +713,7 @@ class AICapsuleManagerClass {
 
   private bindChatContextMenu(instance: AICapsuleInstance, container?: Element): void {
     bindChatContextMenuFn(instance, container, {
-      resolveMessageIndex: (inst, nodes, pos) => resolveMessageIndexFn(inst, nodes, pos),
+      resolveMessageIndex: resolveMessageIndexFn,
       showBubbleContextMenu: (e, items) => showBubbleContextMenuFn(e, items),
       saveConversation: (inst) => { void this.saveConversation(inst); },
     });

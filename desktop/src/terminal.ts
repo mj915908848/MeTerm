@@ -173,7 +173,7 @@ class TerminalRegistryClass {
     if (supportsCommandTracking && settings.commandTracking === false) {
       for (const mt of this.terminals.values()) mt.commandTracker = undefined;
     }
-    await loadFont(settings.fontFamily, settings.enableNerdFont, settings.fontWeight);
+    await loadFont(settings.fontFamily, settings.enableNerdFont);
     this.terminals.forEach((mt) => {
       this._applySettingsToTerminal(mt);
       if (mt.viewReady) this._syncInlineCompletion(mt, settings.cmdCompletionEnabled);

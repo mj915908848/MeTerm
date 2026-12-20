@@ -10,7 +10,7 @@ export function bindChatContextMenu(
   instance: AICapsuleInstance,
   container: Element | undefined,
   deps: {
-    resolveMessageIndex: (inst: AICapsuleInstance, domNodes: Element[], domPos: number) => number;
+    resolveMessageIndex: (inst: AICapsuleInstance, domPos: number) => number;
     showBubbleContextMenu: (e: MouseEvent, items: MenuItem[]) => void;
     saveConversation: (inst: AICapsuleInstance) => void;
   },
@@ -41,20 +41,20 @@ export function bindChatContextMenu(
       // Find matching message index
       const allMsgs = Array.from(el.querySelectorAll('.ai-msg, .ai-tool-card, .ai-thinking-block'));
       const pos = allMsgs.indexOf(bubble);
-      msgIndex = deps.resolveMessageIndex(instance, allMsgs, pos);
+      msgIndex = deps.resolveMessageIndex(instance, pos);
     } else if (toolCard) {
       const resultEl = toolCard.querySelector('.ai-tool-result pre');
       const argsEl = toolCard.querySelector('.ai-tool-args-inline code');
       rawText = resultEl?.textContent ?? argsEl?.textContent ?? '';
       const allMsgs = Array.from(el.querySelectorAll('.ai-msg, .ai-tool-card, .ai-thinking-block'));
       const pos = allMsgs.indexOf(toolCard);
-      msgIndex = deps.resolveMessageIndex(instance, allMsgs, pos);
+      msgIndex = deps.resolveMessageIndex(instance, pos);
     } else if (thinkingBlock) {
       const textEl = thinkingBlock.querySelector('.ai-reasoning-text');
       rawText = textEl?.textContent ?? '';
       const allMsgs = Array.from(el.querySelectorAll('.ai-msg, .ai-tool-card, .ai-thinking-block'));
       const pos = allMsgs.indexOf(thinkingBlock);
-      msgIndex = deps.resolveMessageIndex(instance, allMsgs, pos);
+      msgIndex = deps.resolveMessageIndex(instance, pos);
     }
 
     // Build menu items
@@ -118,7 +118,7 @@ export function bindChatContextMenu(
 }
 
 /** Map a DOM position index to the corresponding messages[] index. */
-export function resolveMessageIndex(instance: AICapsuleInstance, domNodes: Element[], domPos: number): number {
+export function resolveMessageIndex(instance: AICapsuleInstance, domPos: number): number {
   // Walk the messages array, counting rendered elements to match domPos.
   let rendered = 0;
   for (let i = 0; i < instance.messages.length; i++) {

@@ -14,7 +14,7 @@ const stubs: Record<string, unknown> = {
 const mod = { exports: {} as Record<string, any> };
 new Function('require', 'module', 'exports', js)((id: string) => stubs[id], mod, mod.exports);
 const { renderMarkdown, renderInlineMarkdown, renderInline } = mod.exports;
-const md = (text: string, opts = {}) => renderMarkdown(text, 's1', () => {}, opts);
+const md = (text: string, opts = {}) => renderMarkdown(text, 's1', opts);
 
 test('code fence accepts info strings with symbols and trailing spaces', () => {
   const cpp = md('```c++\nint main() {}\nreturn 0;\n```');

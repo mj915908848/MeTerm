@@ -133,7 +133,7 @@ export function previewHostConversation(conv: ChatConversation, instance: AICaps
     row.className = `ai-msg ai-msg-${message.type === 'user' ? 'user' : 'assistant'}`;
     if (message.type === 'assistant' || message.type === 'thinking') {
       const content = document.createElement('div'); content.className = 'ai-msg-content';
-      content.innerHTML = renderMarkdown(message.content, '', () => {}, { allowRun: false });
+      content.innerHTML = renderMarkdown(message.content, '', { allowRun: false });
       row.append(content);
     } else {
       const content = document.createElement('div'); content.className = 'ai-msg-content';

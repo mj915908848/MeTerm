@@ -247,7 +247,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   const itemFor = (key: string): ConnectionItem | undefined => items().find((i) => i.key === key);
 
   const connect = (item: ConnectionItem, forceNew = false): void => {
-    handleConnectionClick(item, undefined, forceNew);
+    handleConnectionClick(item, forceNew);
   };
 
   const selectedBatch = () => {

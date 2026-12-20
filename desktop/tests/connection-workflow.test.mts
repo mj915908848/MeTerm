@@ -199,7 +199,7 @@ test('normal activation switches, Shift forces a new connection and old lists re
   let live = true;
   mod.setSessionLookup(() => live ? [{ focus: () => opened.push('switch') }] : [], () => undefined);
   mod.handleConnectionClick(item);
-  mod.handleConnectionClick(item, undefined, true);
+  mod.handleConnectionClick(item, true);
   live = false;
   mod.handleConnectionClick(item);
   assert.deepEqual(opened, ['switch', 'new', 'new']);
