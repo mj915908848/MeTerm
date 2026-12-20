@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { invoke } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import { homeDir, join } from '@tauri-apps/api/path';
@@ -31,9 +32,7 @@ async function readOpenSshConfig(path: string): Promise<string> {
 }
 
 export function createOpenSshImportButton(status: HTMLElement): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'settings-select';
+  const button = uiButton('settings-select');
   button.style.cursor = 'pointer';
   button.textContent = t('sshOpenSshImport');
 

@@ -1,3 +1,4 @@
+import { labelDrawerDialog } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * file-tree.ts — File tree component for the sidebar file manager
@@ -1015,6 +1016,7 @@ export class FileTreeRenderer {
       </div>
     `;
 
+    labelDrawerDialog(overlay);
     document.body.appendChild(overlay);
 
     const close = () => overlay.remove();

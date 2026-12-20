@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { resolveSshTabTitle } from './ssh-tab-title';
 import { loadSettings } from './themes';
 /**
@@ -144,11 +145,10 @@ export function renderTabs(): void {
 
   const sshTabTitleMode = loadSettings().sshTabTitleMode;
   TabManager.tabs.forEach((tab) => {
-    const node = document.createElement('button');
+    const node = uiButton();
     const hasPendingRequest = pendingMasterRequests.has(tab.sessionId);
     const isActive = tab.id === TabManager.activeTabId && !isHomeView && !isGalleryView;
     node.className = `title-tab${isActive ? ' active' : ''}${hasPendingRequest && !isActive ? ' tab-breathing' : ''}`;
-    node.type = 'button';
     const focusedSessionId = tab.sessionId;
     const focusedConfig = focusedSessionId ? sshConfigMap.get(focusedSessionId) : undefined;
     const displayTitle = resolveSshTabTitle(tab.title, focusedConfig, sshTabTitleMode);
@@ -318,14 +318,10 @@ function ensureScrollButtons(scrollContainer: HTMLDivElement): void {
   // Check if scroll buttons already exist
   if (toolbarTabsEl.querySelector('.tab-scroll-btn')) return;
 
-  const leftBtn = document.createElement('button');
-  leftBtn.className = 'tab-scroll-btn tab-scroll-left';
-  leftBtn.type = 'button';
+  const leftBtn = uiButton('tab-scroll-btn tab-scroll-left');
   leftBtn.innerHTML = `<span class="tab-icon">${icon('chevronLeft')}</span>`;
 
-  const rightBtn = document.createElement('button');
-  rightBtn.className = 'tab-scroll-btn tab-scroll-right';
-  rightBtn.type = 'button';
+  const rightBtn = uiButton('tab-scroll-btn tab-scroll-right');
   rightBtn.innerHTML = `<span class="tab-icon">${icon('chevronRight')}</span>`;
 
   // Insert: [leftBtn] [scrollContainer] [rightBtn]

@@ -449,31 +449,6 @@ html.vibrancy-active .ai-danger-dialog {
   gap: 8px;
   justify-content: flex-end;
 }
-.ai-danger-btn {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-sm);
-  font-family: inherit;
-  cursor: pointer;
-  border: none;
-  transition: background var(--dur-fast);
-}
-.ai-danger-btn-cancel {
-  background: var(--fill);
-  color: var(--text-primary);
-}
-.ai-danger-btn-cancel:hover {
-  background: var(--fill-hover);
-}
-.ai-danger-btn-run {
-  background: rgba(255, 69, 58, 0.18);
-  color: var(--error-text);
-}
-.ai-danger-btn-run:hover {
-  background: rgba(255, 69, 58, 0.28);
-}
-
 [data-theme="light"] .ai-danger-dialog {
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
 }

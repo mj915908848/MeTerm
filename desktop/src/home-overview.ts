@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { settings } from './app-state';
 import { liveDashboardPanes } from './connection-navigation';
 import { collectAllConnections, renderStartLists } from './home-dashboard-left';
@@ -28,9 +29,7 @@ function section(scroll: HTMLElement, id: string, title: string): HTMLElement {
 }
 
 function card(name: string, detail: string, action: () => void) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'home-fav-card home-overview-card';
+  const button = uiButton('home-fav-card home-overview-card');
   button.title = name + ' · ' + detail;
   button.onclick = action;
   const title = document.createElement('span');

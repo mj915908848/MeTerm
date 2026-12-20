@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { registerSelect } from './settings-catalog';
 import { swatches } from './settings-swatches';
 import { AppSettings, AccentColor, ColorScheme, getEffectiveTheme, getThemesForType, loadSettings, type ThemeType } from './themes';
@@ -587,8 +588,7 @@ export function createGeneralPages(
   const sshIoBtnRow = document.createElement('div');
   sshIoBtnRow.className = 'settings-btn-row';
 
-  const exportBtn = document.createElement('button');
-  exportBtn.className = 'settings-select';
+  const exportBtn = uiButton('settings-select');
   exportBtn.style.cursor = 'pointer';
   exportBtn.textContent = t('sshExportConnections');
   exportBtn.onclick = async () => {
@@ -609,8 +609,7 @@ export function createGeneralPages(
     }
   };
 
-  const importBtn = document.createElement('button');
-  importBtn.className = 'settings-select';
+  const importBtn = uiButton('settings-select');
   importBtn.style.cursor = 'pointer';
   importBtn.textContent = t('sshImportConnections');
   importBtn.onclick = async () => {

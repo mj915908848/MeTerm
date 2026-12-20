@@ -1,3 +1,4 @@
+import { setBusy, uiButton, uiInput, labelDialog } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
@@ -480,6 +481,7 @@ export function showHostKeyConfirmDialog(
     const title = document.createElement('h3');
     title.textContent = t(changed ? 'sshHostKeyChangedTitle' : 'sshHostKeyUnknownTitle');
     title.style.marginBottom = '12px';
+    labelDialog(dialog, title.textContent);
     dialog.appendChild(title);
 
     const msg = document.createElement('p');
@@ -497,14 +499,12 @@ export function showHostKeyConfirmDialog(
     const btnRow = document.createElement('div');
     btnRow.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
 
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'ssh-btn ssh-btn-secondary';
+    const cancelBtn = uiButton('ssh-btn ssh-btn-secondary');
     cancelBtn.textContent = t('sshUnsavedCancel');
     cancelBtn.onclick = () => { overlay.remove(); resolve(false); };
     btnRow.appendChild(cancelBtn);
 
-    const trustBtn = document.createElement('button');
-    trustBtn.className = 'ssh-btn ssh-btn-primary';
+    const trustBtn = uiButton('ssh-btn ssh-btn-primary');
     trustBtn.textContent = t(changed ? 'sshHostKeyReplace' : 'sshHostKeyTrust');
     trustBtn.onclick = () => { overlay.remove(); resolve(true); };
     btnRow.appendChild(trustBtn);
@@ -613,6 +613,7 @@ export function showAuthFailedDialog(config: SSHConnectionConfig): Promise<strin
     const title = document.createElement('h3');
     title.textContent = t('sshAuthFailedTitle');
     title.style.margin = '0 0 12px';
+    labelDialog(dialog, title.textContent);
     dialog.appendChild(title);
 
     const msg = document.createElement('p');
@@ -622,9 +623,7 @@ export function showAuthFailedDialog(config: SSHConnectionConfig): Promise<strin
       .replace('{host}', config.host);
     dialog.appendChild(msg);
 
-    const pwdInput = document.createElement('input');
-    pwdInput.type = 'password';
-    pwdInput.className = 'ssh-input';
+    const pwdInput = uiInput('password', 'ssh-input');
     pwdInput.autocapitalize = 'off';
     pwdInput.autocomplete = 'off';
     pwdInput.setAttribute('autocorrect', 'off');
@@ -636,13 +635,11 @@ export function showAuthFailedDialog(config: SSHConnectionConfig): Promise<strin
     const btnRow = document.createElement('div');
     btnRow.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;';
 
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'ssh-btn ssh-btn-secondary';
+    const cancelBtn = uiButton('ssh-btn ssh-btn-secondary');
     cancelBtn.textContent = t('sshUnsavedCancel');
     cancelBtn.onclick = () => { overlay.remove(); resolve(null); };
 
-    const retryBtn = document.createElement('button');
-    retryBtn.className = 'ssh-btn ssh-btn-primary';
+    const retryBtn = uiButton('ssh-btn ssh-btn-primary');
     retryBtn.textContent = t('sshAuthFailedRetry');
     retryBtn.onclick = () => {
       const pwd = pwdInput.value;
@@ -697,8 +694,7 @@ function createConnectionForm(
   const nameLabel = document.createElement('label');
   nameLabel.textContent = t('sshConnectionName');
   nameLabel.setAttribute('for', fieldId('name'));
-  const nameInput = document.createElement('input');
-  nameInput.type = 'text';
+  const nameInput = uiInput('text');
   nameInput.id = fieldId('name');
   nameInput.className = 'ssh-input';
   nameInput.autocapitalize = 'off';
@@ -724,8 +720,7 @@ function createConnectionForm(
   const hostLabel = document.createElement('label');
   hostLabel.textContent = t('sshHost');
   hostLabel.setAttribute('for', fieldId('host'));
-  const hostInput = document.createElement('input');
-  hostInput.type = 'text';
+  const hostInput = uiInput('text');
   hostInput.id = fieldId('host');
   hostInput.className = 'ssh-input';
   hostInput.autocapitalize = 'off';
@@ -742,8 +737,7 @@ function createConnectionForm(
   const portLabel = document.createElement('label');
   portLabel.textContent = t('sshPort');
   portLabel.setAttribute('for', fieldId('port'));
-  const portInput = document.createElement('input');
-  portInput.type = 'text';
+  const portInput = uiInput('text');
   portInput.inputMode = 'numeric';
   portInput.pattern = '[0-9]*';
   portInput.id = fieldId('port');
@@ -786,8 +780,7 @@ function createConnectionForm(
   const userLabel = document.createElement('label');
   userLabel.textContent = t('sshUsername');
   userLabel.setAttribute('for', fieldId('username'));
-  const userInput = document.createElement('input');
-  userInput.type = 'text';
+  const userInput = uiInput('text');
   userInput.id = fieldId('username');
   userInput.className = 'ssh-input';
   userInput.autocapitalize = 'off';
@@ -821,8 +814,7 @@ function createConnectionForm(
   const credInputWrap = document.createElement('div');
   credInputWrap.className = 'ssh-cred-input-wrap';
 
-  const pwdInput = document.createElement('input');
-  pwdInput.type = 'password';
+  const pwdInput = uiInput('password');
   pwdInput.id = fieldId('password');
   pwdInput.className = 'ssh-input';
   pwdInput.autocapitalize = 'off';
@@ -832,9 +824,7 @@ function createConnectionForm(
   pwdInput.value = prefill?.password || '';
 
   // Password visibility toggle (eye icon)
-  const pwdToggleBtn = document.createElement('button');
-  pwdToggleBtn.type = 'button';
-  pwdToggleBtn.className = 'ssh-pwd-toggle';
+  const pwdToggleBtn = uiButton('ssh-pwd-toggle');
   pwdToggleBtn.title = t('sshShowPassword');
   const eyeOpenSvg = uiIcon('eye', 16, 'ssh-pwd-icon ssh-pwd-icon-show');
   const eyeClosedSvg = uiIcon('eyeOff', 16, 'ssh-pwd-icon ssh-pwd-icon-hide');
@@ -846,8 +836,7 @@ function createConnectionForm(
     pwdToggleBtn.classList.toggle('is-visible', isHidden);
   });
 
-  const keyInput = document.createElement('input');
-  keyInput.type = 'text';
+  const keyInput = uiInput('text');
   keyInput.id = fieldId('privateKey');
   keyInput.className = 'ssh-input';
   keyInput.autocapitalize = 'off';
@@ -860,9 +849,7 @@ function createConnectionForm(
 
   // Browse button — native file picker rooted at ~/.ssh/. Private keys
   // have no standard extension, so we don't apply a filter; show all.
-  const keyBrowseBtn = document.createElement('button');
-  keyBrowseBtn.type = 'button';
-  keyBrowseBtn.className = 'ssh-key-browse';
+  const keyBrowseBtn = uiButton('ssh-key-browse');
   keyBrowseBtn.title = t('sshKeyBrowse');
   keyBrowseBtn.style.display = 'none';
   keyBrowseBtn.innerHTML = uiIcon('folderOpen', 16);
@@ -893,9 +880,7 @@ function createConnectionForm(
   agentBadge.style.display = 'none';
 
   // Auth toggle button with SVG icons
-  const authToggleBtn = document.createElement('button');
-  authToggleBtn.type = 'button';
-  authToggleBtn.className = 'ssh-auth-toggle';
+  const authToggleBtn = uiButton('ssh-auth-toggle');
   authToggleBtn.title = authSelect.value === 'password' ? t('sshAuthKey') : t('sshAuthPassword');
 
   // Password icon (lock)
@@ -939,8 +924,7 @@ function createConnectionForm(
   keyLadderRow.style.alignItems = 'center';
   keyLadderRow.style.gap = '8px';
   keyLadderRow.style.fontSize = '12px';
-  const keyLadderCheckbox = document.createElement('input');
-  keyLadderCheckbox.type = 'checkbox';
+  const keyLadderCheckbox = uiInput('checkbox');
   keyLadderCheckbox.id = fieldId('use-desktop-key-ladder');
   keyLadderCheckbox.checked = prefill?.usesDesktopKeyLadder === true;
   const keyLadderText = document.createElement('span');
@@ -1049,8 +1033,7 @@ function createConnectionForm(
   proxyHostGroup.className = 'ssh-form-group ssh-form-group-flex';
   const proxyHostLabel = document.createElement('label');
   proxyHostLabel.textContent = t('sshProxyHost');
-  const proxyHostInput = document.createElement('input');
-  proxyHostInput.type = 'text';
+  const proxyHostInput = uiInput('text');
   proxyHostInput.id = fieldId('proxy-host');
   proxyHostLabel.htmlFor = proxyHostInput.id;
   proxyHostInput.className = 'ssh-input';
@@ -1064,8 +1047,7 @@ function createConnectionForm(
   proxyPortGroup.className = 'ssh-form-group ssh-form-group-port';
   const proxyPortLabel = document.createElement('label');
   proxyPortLabel.textContent = t('sshProxyPort');
-  const proxyPortInput = document.createElement('input');
-  proxyPortInput.type = 'text';
+  const proxyPortInput = uiInput('text');
   proxyPortInput.inputMode = 'numeric';
   proxyPortInput.pattern = '[0-9]*';
   proxyPortInput.id = fieldId('proxy-port');
@@ -1097,8 +1079,7 @@ function createConnectionForm(
   proxyUserGroup.className = 'ssh-form-group ssh-form-group-flex';
   const proxyUserLabel = document.createElement('label');
   proxyUserLabel.textContent = t('sshProxyUsername');
-  const proxyUserInput = document.createElement('input');
-  proxyUserInput.type = 'text';
+  const proxyUserInput = uiInput('text');
   proxyUserInput.id = fieldId('proxy-username');
   proxyUserLabel.htmlFor = proxyUserInput.id;
   proxyUserInput.className = 'ssh-input';
@@ -1111,8 +1092,7 @@ function createConnectionForm(
   proxyPassGroup.className = 'ssh-form-group ssh-form-group-flex';
   const proxyPassLabel = document.createElement('label');
   proxyPassLabel.textContent = t('sshProxyPassword');
-  const proxyPassInput = document.createElement('input');
-  proxyPassInput.type = 'password';
+  const proxyPassInput = uiInput('password');
   proxyPassInput.id = fieldId('proxy-password');
   proxyPassLabel.htmlFor = proxyPassInput.id;
   proxyPassInput.className = 'ssh-input';
@@ -1265,12 +1245,7 @@ function createConnectionForm(
 
   type Action = 'test' | 'save' | 'connect' | 'connect-save';
   const actionButton = (action: Action, label: string, classes: string) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ssh-btn ' + classes;
-    btn.textContent = label;
-    btn.onclick = () => runAction(action);
-    return btn;
+    return uiButton('ssh-btn ' + classes, label, () => runAction(action));
   };
   const testBtn = actionButton('test', t('sshTestConnection'), 'ssh-btn-test');
   const saveBtn = actionButton('save', t('sshSaveConnection'),
@@ -1289,7 +1264,9 @@ function createConnectionForm(
     const submitted = snapshot();
     const group = groupSelect.value;
     const current = () => form.isConnected && snapshot() === submitted;
+    const active = { test: testBtn, save: saveBtn, connect: connectBtn, 'connect-save': connectSaveBtn }[action];
     actions.forEach(btn => { btn.disabled = true; });
+    setBusy(active, true);
     try {
       if (action === 'test') {
         showStatus(t('sshTesting'), 'info');
@@ -1339,6 +1316,7 @@ function createConnectionForm(
       if (supportsConnectionWorkflow) showStatus(t('sshSavedOk'), 'success');
       onSaved?.(config);
     } finally {
+      setBusy(active, false);
       actions.forEach(btn => { btn.disabled = false; });
       testBtn.textContent = t('sshTestConnection');
     }
@@ -1408,9 +1386,7 @@ export function showSSHModal(
   header.className = 'ssh-modal-header';
   const title = supportsConnectionWorkflow ? t(prefill ? 'sshEditTitle' : 'sshNewTitle') : t('sshNewConnection');
   header.innerHTML = `<h3>${title}</h3>`;
-  modal.tabIndex = -1;
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-label', title);
+  labelDialog(modal, title);
 
   const formEl = createConnectionForm(prefill, (config, options) => {
     const connect = connectHere ?? onConnectHandler;
@@ -1441,11 +1417,9 @@ export function showSSHModal(
     const msgSpan = document.createElement('span');
     msgSpan.className = 'ssh-confirm-msg';
     msgSpan.textContent = t('sshUnsavedConfirm');
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'ssh-btn ssh-btn-secondary ssh-btn-sm';
+    const cancelBtn = uiButton('ssh-btn ssh-btn-secondary ssh-btn-sm');
     cancelBtn.textContent = t('sshUnsavedCancel');
-    const discardBtn = document.createElement('button');
-    discardBtn.className = 'ssh-btn ssh-btn-danger ssh-btn-sm';
+    const discardBtn = uiButton('ssh-btn ssh-btn-danger ssh-btn-sm');
     discardBtn.textContent = t('sshUnsavedDiscard');
 
     cancelBtn.onclick = () => {
@@ -1462,8 +1436,7 @@ export function showSSHModal(
     cancelBtn.focus();
   };
 
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'ssh-modal-close';
+  const closeBtn = uiButton('ssh-modal-close');
   closeBtn.innerHTML = uiIcon('x', 13);
   closeBtn.title = t('windowClose');
   closeBtn.onclick = guardedClose;

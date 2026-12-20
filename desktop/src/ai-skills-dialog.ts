@@ -1,3 +1,4 @@
+import { uiButton, uiInput, uiDialog } from './ui-controls';
 import { diagnosisRequest, DIAGNOSIS_LIMIT, redactEvidence } from './ai-diagnosis';
 import { getLanguage } from './i18n';
 import { isMacPlatform, isWindowsPlatform } from './app-state';
@@ -12,16 +13,13 @@ export function openSkills(destination?: Destination): void {
   if (!supportsSkills || document.querySelector('dialog[open]')) return;
   const zh = getLanguage() === 'zh';
   const text = (cn: string, en: string) => zh ? cn : en;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'ai-skills';
   const health = !!destination?.health;
   const heading = health ? text('服务器健康分析', 'Server health') : 'Agent Skills';
-  dialog.setAttribute('aria-label', heading);
+  const dialog = uiDialog('ai-skills', heading);
   dialog.addEventListener('keydown', e => e.stopPropagation());
   dialog.onclose = () => dialog.remove();
   const button = (label: string, action: () => void, primary = false) => {
-    const b = document.createElement('button');
-    b.type = 'button';
+    const b = uiButton();
     b.textContent = label;
     b.onclick = action;
     if (primary) b.className = 'primary';
@@ -57,7 +55,7 @@ export function openSkills(destination?: Destination): void {
   const samples = examples(zh);
   const edit = (skill: Skill, index: number, back: number) => {
     status.textContent = '';
-    const name = document.createElement('input');
+    const name = uiInput();
     name.maxLength = MAX_NAME;
     name.placeholder = text('技能名称', 'Skill name');
     name.setAttribute('aria-label', name.placeholder);
@@ -192,7 +190,7 @@ export function openSkills(destination?: Destination): void {
       for (const key of parameters(skill.body)) {
         const label = document.createElement('label');
         label.textContent = key;
-        const input = document.createElement('input');
+        const input = uiInput();
         input.maxLength = MAX_VALUE;
         input.required = true;
         input.autocomplete = 'off';

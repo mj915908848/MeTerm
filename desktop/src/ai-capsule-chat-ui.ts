@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { getLanguage,t } from './i18n';
 import { scrollChatToEnd } from './ai-chat-scroll';
@@ -112,9 +113,7 @@ export function buildUserMessageActions(): HTMLDivElement {
   const row = document.createElement('div');
   row.className = 'ai-msg-actions';
   for (const [action, key] of [['copy', 'aiCtxCopy'], ['edit', 'aiMsgEdit'], ['resend', 'aiCtxResend']] as const) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ai-msg-action';
+    const btn = uiButton('ai-msg-action');
     btn.dataset.aiAction = action;
     btn.textContent = t(key);
     row.appendChild(btn);

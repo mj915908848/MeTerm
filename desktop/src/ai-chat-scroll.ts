@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── AI chat: scroll following ─────────────────────────────
 // The message list follows new content (stream tokens, tool cards,
@@ -46,9 +47,7 @@ function setFollowing(container: Element, follow: boolean): void {
  */
 export function installChatScrollFollow(container: HTMLElement, host: HTMLElement): void {
   if (jumpButtons.has(container)) return;
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'ai-chat-jump';
+  const btn = uiButton('ai-chat-jump');
   btn.title = t('aiJumpToLatest');
   btn.setAttribute('aria-label', t('aiJumpToLatest'));
   btn.innerHTML = JUMP_ICON;

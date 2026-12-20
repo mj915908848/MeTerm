@@ -340,18 +340,6 @@ html[data-theme=light] {
   border: 1px solid var(--border-primary);
   border-radius: 13px;
 }
-:is(.platform-macos,.platform-windows) .ssh-form :is(input:not([type=checkbox]),select) {
-  border: 1px solid var(--border-primary);
-  background-color: rgb(var(--bg-input));
-  border-radius: 6px;
-}
-:is(.platform-macos,.platform-windows) .ssh-form :is(input,select):focus { border-color: var(--accent); }
-:is(.platform-macos,.platform-windows) .ssh-btn { border-radius: 6px; }
-:is(.platform-macos,.platform-windows) .ssh-btn.ssh-btn-primary {
-  background: var(--action);
-  color: var(--on-accent);
-}
-
 .editor-tabs-area .title-tab.active,
 :is(.platform-macos,.platform-windows) #window-toolbar .title-tab.active {
   color: var(--text-heading);
@@ -609,10 +597,6 @@ html[data-theme][data-accent=blue] { --action: #0068dc; --on-accent: white; }
     .ai-chat-header,.sidebar-header,.dock-header,.toast-notification) {
   font-family: var(--ui-font-stack);
 }
-:is(button,a,summary,[role=button]):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
 .settings-panel-window .settings-page-title {
   font-size: 23px;
   line-height: 30px;
@@ -634,20 +618,7 @@ html[data-theme][data-accent=blue] { --action: #0068dc; --on-accent: white; }
 }
 .settings-panel-window .settings-card > * + * { border-color: var(--border-subtle); }
 .settings-panel-window .settings-nav-item { min-height: 32px; border-radius: 6px; }
-.settings-panel-window :is(.settings-select:not(.swatches),.settings-input,.settings-search) {
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background-color: rgb(var(--bg-input));
-  color: var(--text-primary);
-}
-.settings-panel-window :is(.settings-select,.settings-input,.settings-search):focus { border-color: var(--accent); }
 .settings-panel-window .settings-select.swatches { box-shadow: none; }
-html[data-theme] :is(.ssh-modal,.group-modal,.batch-dialog,.ai-skills,.qs-panel,.editor-diff-dialog) {
-  border: 1px solid var(--border-primary);
-  border-radius: 16px;
-  background-color: var(--surface);
-  box-shadow: var(--floating-shadow);
-}
 .ssh-modal .ssh-modal-header h3,
 :is(.batch-dialog,.ai-skills) > header {
   color: var(--text-heading);
@@ -657,15 +628,6 @@ html[data-theme] :is(.ssh-modal,.group-modal,.batch-dialog,.ai-skills,.qs-panel,
 }
 .ssh-modal .ssh-form-group > label { color: var(--text-secondary); font-weight: 500; }
 .ssh-modal .ssh-form-actions { border-color: var(--border-subtle); }
-.ssh-modal .ssh-btn { min-height: 32px; font-weight: 550; }
-html[data-theme] :is(.custom-context-menu,.home-card-menu,.toast-notification,.file-link-context-menu) {
-  background-color: rgb(var(--bg-context-menu));
-  border: 1px solid var(--border-primary);
-  border-radius: 11px;
-  box-shadow: var(--floating-shadow);
-}
-.custom-context-menu .custom-context-menu-item { border-radius: 7px; }
-.custom-context-menu .custom-context-menu-item:hover:not(:disabled),
 .qs-panel .qs-row.active {
   background: var(--accent-bg);
   color: var(--accent);
@@ -723,7 +685,7 @@ html[data-theme] #main-content:has(> #terminal-panel) {
   justify-content: center; align-items: center; border-radius: 7px; opacity: 1;
 }
 #main-content :is(.ai-side-input-toolbar,.ai-bar,.ai-chat-header) :is(.ai-side-btn,.ai-bar-btn,.ai-chat-header-btn) svg {
-  display: block; width: 16px; height: 16px; flex: none; stroke-width: 1.8;
+  display: block; width: var(--control-icon); height: var(--control-icon); flex: none; stroke-width: 1.8;
 }
 #main-content .ai-bar-btn-trust:is([data-mode=ask],[data-mode=plan],[data-mode=acceptSafe]) svg { stroke: currentColor; }
 #main-content .ai-side-input-toolbar :is(.ai-bar-btn,.ai-side-btn:not(.ai-side-btn-send)) { color: var(--text-secondary); }

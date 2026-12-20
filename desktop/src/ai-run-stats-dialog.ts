@@ -14,7 +14,6 @@ export function openRunStats(): void {
   };
   const button = (text: string, click: () => void) => {
     const b = node('button', text);
-    b.type = 'button';
     b.onclick = click;
     return b;
   };

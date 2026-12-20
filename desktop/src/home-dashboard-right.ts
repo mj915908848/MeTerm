@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 /**
  * Home Dashboard — Search overlay.
  * Floating panel below search bar with tabbed results (connections | web | tldr).
@@ -202,8 +203,7 @@ function renderTabbedView(overlay: HTMLElement): void {
 
   for (const tab of tabs) {
     if (!tab.visible) continue;
-    const btn = document.createElement('button');
-    btn.className = 'home-search-overlay-tab' + (activeTab === tab.key ? ' active' : '');
+    const btn = uiButton('home-search-overlay-tab' + (activeTab === tab.key ? ' active' : ''));
     btn.textContent = tab.label;
 
     const count = embedded && tab.key === 'connections' ? null : getTabCount(tab.key);
@@ -356,8 +356,7 @@ function buildPaginationControls(
   const nextDisabled = hasNext !== undefined ? !hasNext : currentPage >= totalPages;
 
   // Prev button
-  const prevBtn = document.createElement('button');
-  prevBtn.className = 'home-search-pagination-btn';
+  const prevBtn = uiButton('home-search-pagination-btn');
   prevBtn.innerHTML = icon('chevronLeft');
   prevBtn.disabled = prevDisabled;
   prevBtn.onclick = () => { if (!prevDisabled) onPageChange(currentPage - 1); };
@@ -370,8 +369,7 @@ function buildPaginationControls(
   wrap.appendChild(pageInfo);
 
   // Next button
-  const nextBtn = document.createElement('button');
-  nextBtn.className = 'home-search-pagination-btn';
+  const nextBtn = uiButton('home-search-pagination-btn');
   nextBtn.innerHTML = icon('chevronRight');
   nextBtn.disabled = nextDisabled;
   nextBtn.onclick = () => { if (!nextDisabled) onPageChange(currentPage + 1); };

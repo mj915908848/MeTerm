@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 // ─── Settings › AI › Host Notes ────────────────────────────────
 // Read, edit and delete the per-host notes the agent saves with
 // save_host_note (see ai-host-notes.ts). The notes live outside
@@ -49,8 +50,7 @@ export function createHostNotesRows(): HTMLElement[] {
       if (!supportsHostMemory) head.appendChild(time);
 
       // Deleting cannot be undone: the first click arms, the second deletes.
-      const del = document.createElement('button');
-      del.className = 'ai-host-notes-delete';
+      const del = uiButton('ai-host-notes-delete');
       del.textContent = t('aiHostNotesDelete');
       // Never rebuild other editors while they contain an unsaved draft.
       const removeBlock = () => {

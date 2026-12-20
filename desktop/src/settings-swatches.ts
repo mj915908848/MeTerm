@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import type { SettingsSelect } from './custom-select';
 
 /** Keep preview buttons bound to the same reset and sync logic as other selects. */
@@ -14,8 +15,7 @@ export function swatches(kind: 'scheme' | 'accent', options: { value: string; la
       buttons.forEach((button, key) => button.setAttribute('aria-pressed', String(key === next)));
     },
     addOption(value, label, selected) {
-      const button = document.createElement('button');
-      button.type = 'button';
+      const button = uiButton();
       button.title = label;
       button.setAttribute('aria-label', label);
       button.dataset.choice = value;

@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── AI Capsule: Thinking-mode toggle ──────────────────────
 // Quick on/off button for `aiEnableThinking`. Mirrors the trust
@@ -29,8 +30,7 @@ function syncThinking(btn: HTMLButtonElement, on: boolean) {
 export function createThinkingToggle(): HTMLDivElement {
   const wrapper = document.createElement('div');
   wrapper.className = 'ai-bar-thinking-toggle';
-  const btn = document.createElement('button');
-  btn.className = 'ai-bar-btn ai-bar-btn-thinking';
+  const btn = uiButton('ai-bar-btn ai-bar-btn-thinking');
   btn.innerHTML = ICON_SVG;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();

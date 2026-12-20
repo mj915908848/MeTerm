@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * terminal-search.ts — Find in the terminal buffer (Cmd+F / Ctrl+Shift+F).
@@ -43,9 +44,7 @@ function addonFor(terminal: Terminal): SearchAddon {
 }
 
 function iconButton(className: string, title: string, svg: string): HTMLButtonElement {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = `terminal-search-btn ${className}`;
+  const btn = uiButton(`terminal-search-btn ${className}`);
   btn.title = title;
   btn.setAttribute('aria-label', title);
   btn.innerHTML = svg;
@@ -63,9 +62,7 @@ function createBar(container: HTMLElement, terminal: Terminal): SearchBar {
   el.className = 'terminal-search-bar';
   el.addEventListener('mousedown', (e) => e.stopPropagation());
 
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'terminal-search-input';
+  const input = uiInput('text', 'terminal-search-input');
   input.placeholder = t('terminalSearchPlaceholder');
   input.spellcheck = false;
   input.autocomplete = 'off';

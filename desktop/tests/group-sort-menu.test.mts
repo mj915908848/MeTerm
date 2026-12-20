@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -24,7 +25,7 @@ function harness() {
     removeEventListener: (k: string) => listeners.delete(k) };
   const window = { innerWidth: 500, innerHeight: 400, addEventListener: (k: string,f: Function) => listeners.set(k,f), removeEventListener: (k: string) => listeners.delete(k) };
   const exports: any = {}; let mode = 'added-asc', refreshes = 0;
-  const code = ts.transpileModule(readFileSync(new URL('../src/group-sort-menu.ts', import.meta.url),'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const code = ts.transpileModule(withControls(readFileSync(new URL('../src/group-sort-menu.ts', import.meta.url),'utf8')), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(code, { exports, document, window, require: (name: string) => name === './i18n' ? { t: (key: string) => key } : {
     CONNECTION_SORT_KEYS: ['name','added'], CONNECTION_SORT_DIRECTIONS: ['asc','desc'],
     sortModeKey: (m: string) => m.split('-')[0], sortModeDirection: (m: string) => m.split('-')[1],

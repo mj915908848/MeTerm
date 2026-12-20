@@ -1,11 +1,10 @@
+import { uiButton, uiDialog } from './ui-controls';
 import type { Text } from '@codemirror/state';
 import { changedLines, MAX_PREVIEW_CHARS, MAX_PREVIEW_LINES } from './editor-diff';
 import { t } from './i18n';
 
 export function showEditorDiff(path: string, saved: Text, current: Text): void {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'editor-diff-dialog';
-  dialog.setAttribute('aria-label', t('editorDiff'));
+  const dialog = uiDialog('editor-diff-dialog', t('editorDiff'));
   const title = document.createElement('strong');
   title.textContent = path;
   const legend = document.createElement('div');
@@ -25,8 +24,7 @@ export function showEditorDiff(path: string, saved: Text, current: Text): void {
       body.append(row);
     }
   }
-  const close = document.createElement('button');
-  close.className = 'editor-format-btn';
+  const close = uiButton('editor-format-btn');
   close.textContent = t('editorDiffClose');
   close.onclick = () => dialog.close();
   dialog.append(title, legend, body, close);

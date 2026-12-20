@@ -1,20 +1,11 @@
+import { actionButton as button, uiInput, uiDialog } from './ui-controls';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import type { ProcessInfo } from './protocol';
 import { getLanguage, t } from './i18n';
 import { filterProcesses, type SortKey } from './process-snapshot';
 
-function button(label: string, click: () => void) {
-  const el = document.createElement('button');
-  el.type = 'button';
-  el.textContent = label;
-  el.onclick = click;
-  return el;
-}
-
 function showSnapshot(title: string, content: HTMLElement) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'si-snapshot';
-  dialog.setAttribute('aria-label', title);
+  const dialog = uiDialog('si-snapshot', title);
   const header = document.createElement('header');
   header.textContent = title;
   header.append(button(getLanguage() === 'zh' ? '关闭' : 'Close', () => dialog.close()));
@@ -50,8 +41,7 @@ type Metric = (value: number | null) => { text: string; high: boolean };
 
 function createTable(body: HTMLElement, metric: Metric, expanded = false) {
   const zh = getLanguage() === 'zh';
-  const search = document.createElement('input');
-  search.type = 'search';
+  const search = uiInput('search');
   search.placeholder = zh ? '搜索进程、用户或 PID' : 'Process, user or PID';
   search.setAttribute('aria-label', search.placeholder);
   const toolbar = document.createElement('div');

@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { AICapsuleManager } from './ai-capsule';
 import { t } from './i18n';
@@ -28,8 +29,7 @@ export function setupSelectionActions(): void {
     if (!text.trim()) return;
     close();
     const action = (label: string, run: () => void) => {
-      const button = document.createElement('button');
-      button.type = 'button';
+      const button = uiButton();
       button.textContent = label;
       button.onclick = () => {
         close();

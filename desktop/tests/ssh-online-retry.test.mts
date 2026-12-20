@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import { failureMessage, sshEndpoint } from '../src/ssh-failure.ts';
 import * as symbols from '../src/icons.ts';
 import test from 'node:test';
@@ -6,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { watchOnlineRetry } from '../src/ssh-online-retry.ts';
 
-const js = ts.transpile(readFileSync(new URL('../src/overlays.ts', import.meta.url), 'utf8'),
+const js = ts.transpile(withControls(readFileSync(new URL('../src/overlays.ts', import.meta.url), 'utf8')),
   { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
 
 class Element {

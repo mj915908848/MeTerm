@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── Host notes: AI panel toolbar entry ────────────────────────
 // A toolbar button in the AI side panel that opens a popover editing
@@ -40,8 +41,7 @@ export function hostNotesLoadedNotice(key: string | null): string | null {
  * every click so the popover follows whichever pane has focus.
  */
 export function createHostNotesButton(currentSessionId: () => string): HTMLButtonElement {
-  const btn = document.createElement('button');
-  btn.className = 'ai-side-btn ai-side-btn-host-notes';
+  const btn = uiButton('ai-side-btn ai-side-btn-host-notes');
   btn.title = t('aiHostNotesBtnTitle');
   btn.innerHTML = NOTES_ICON_SVG;
 
@@ -106,8 +106,7 @@ export function createHostNotesButton(currentSessionId: () => string): HTMLButto
     } else {
       label.textContent = t('aiHostNotesBtnTitle');
     }
-    const manage = document.createElement('button');
-    manage.className = 'ai-host-notes-link';
+    const manage = uiButton('ai-host-notes-link');
     manage.textContent = t('aiHostNotesManage');
     manage.onclick = () => {
       if (close() === false) return;

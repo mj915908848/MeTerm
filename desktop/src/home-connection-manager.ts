@@ -1,3 +1,4 @@
+import { uiIconButton, uiButton, uiInput } from './ui-controls';
 import appIconUrl from '../src-tauri/icons/icon.svg';
 import { shortcutLabel } from './shortcuts';
 /**
@@ -86,22 +87,12 @@ export function refreshConnectionManager(): void {
 
 /** The SSH dialog's pill buttons, so the page reads as one with the form it embeds. */
 function button(label: string, onClick: () => void, kind: 'primary' | 'danger' | 'secondary' = 'secondary'): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = `ssh-btn ssh-btn-${kind}`;
-  b.textContent = label;
-  b.onclick = onClick;
-  return b;
+  return uiButton(`ssh-btn ssh-btn-${kind}`, label, onClick);
 }
 
 /** A quiet square button holding just an icon ("+", "⋯"). */
 function iconButton(svg: string, label: string, onClick: (el: HTMLButtonElement) => void): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'hcm-icon-btn';
-  b.innerHTML = svg;
-  b.title = label;
-  b.setAttribute('aria-label', label);
+  const b = uiIconButton('hcm-icon-btn', svg, label);
   if (svg === MORE_ICON) b.setAttribute('aria-haspopup', 'menu');
   b.onclick = () => onClick(b);
   return b;
@@ -125,8 +116,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   const searchWrap = document.createElement('div');
   searchWrap.className = 'home-side-search hcm-search';
   searchWrap.innerHTML = `<span class="home-side-search-icon">${icon('search')}</span>`;
-  const searchInput = document.createElement('input');
-  searchInput.className = 'home-side-search-input';
+  const searchInput = uiInput('text', 'home-side-search-input');
   searchInput.type = 'text';
   searchInput.id = 'hcm-search';
   searchInput.placeholder = L('筛选连接…', 'Filter connections…');
@@ -193,9 +183,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
 
   // The way back to the start content once a connection is selected. Drawn as
   // a list row so it reads as the first entry of the list.
-  const homeNav = document.createElement('button');
-  homeNav.type = 'button';
-  homeNav.className = 'home-side-row hcm-home';
+  const homeNav = uiButton('home-side-row hcm-home');
   homeNav.innerHTML = `<span class="hsr-icon">${icon('home')}</span><span class="hsr-name">${escapeHtml(L('首页', 'Home'))}</span>`;
   left.appendChild(homeNav);
 
@@ -219,9 +207,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
   createOverlayScrollbar({ viewport: list, container: list });
   left.appendChild(list);
 
-  const batchBtn = document.createElement('button');
-  batchBtn.type = 'button';
-  batchBtn.className = 'hcm-batch';
+  const batchBtn = uiButton('hcm-batch');
   batchBtn.hidden = true;
   batchBtn.textContent = L('批量操作…', 'Batch commands…');
   if (supportsConnectionWorkflow) left.append(batchBtn);
@@ -350,8 +336,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     const restore = filters.contains(document.activeElement);
     filters.replaceChildren();
     const add = (name: string, value: typeof category, group = '') => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
+      const btn = uiButton();
       btn.innerHTML = icon(value === 'pins' ? 'star' : value === 'recent' ? 'recent' : 'folder');
       const label = document.createElement('span');
       label.textContent = name;
@@ -664,9 +649,7 @@ export function createConnectionManager(startContent: HTMLElement, refreshOvervi
     body.className = 'hcm-detail-body';
     right.appendChild(body);
     // Back to the start content (the same as "Home" in the list).
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'hcm-back';
+    const back = uiButton('hcm-back');
     back.innerHTML = `${icon('chevronLeft')}<span>${escapeHtml(L('返回', 'Back'))}</span>`;
     back.onclick = () => { void backToLibrary(); };
     if (library) {

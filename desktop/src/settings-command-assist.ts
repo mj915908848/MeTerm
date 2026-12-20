@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 import { supportsCommandTracking } from './app-state';
 // Settings › Terminal › Command Assist: tldr help, inline command
 // completion and SSH shell-hook injection. None of these need an AI
@@ -21,8 +22,7 @@ export function switchRow(id: string, text: string, checked: boolean, onChange: 
     small.textContent = hint;
     span.appendChild(small);
   }
-  const input = document.createElement('input');
-  input.type = 'checkbox';
+  const input = uiInput('checkbox');
   input.id = id;
   input.checked = checked;
   input.onchange = () => onChange(input.checked);
@@ -42,8 +42,7 @@ export function createCommandAssistRows(
   dataRow.className = 'settings-section';
   const tldrStatus = document.createElement('label');
   tldrStatus.className = 'settings-test-result';
-  const tldrUpdateBtn = document.createElement('button');
-  tldrUpdateBtn.className = 'settings-select settings-test-btn';
+  const tldrUpdateBtn = uiButton('settings-select settings-test-btn');
   tldrUpdateBtn.style.justifySelf = 'end';
   tldrUpdateBtn.textContent = t('tldrUpdateNow');
   dataRow.append(tldrStatus, tldrUpdateBtn);

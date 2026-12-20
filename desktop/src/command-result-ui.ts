@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import type { AICapsuleInstance } from './ai-capsule-types';
 import { resultLabel, type CommandResult } from './command-tracker';
@@ -53,8 +54,7 @@ export function addResultActions(
   parent.append(summary);
 
   const action = (label: string, handler: () => void) => {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = uiButton();
     button.textContent = label;
     button.title = label + ' · ' + result.command;
     button.onclick = () => {

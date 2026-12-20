@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -29,7 +30,7 @@ function setup(remote = true) {
     } },
   };
   const source = readFileSync(new URL('../src/ai-file-undo.ts', import.meta.url), 'utf8');
-  const js = ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
+  const js = ts.transpile(withControls(source), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
   const mod: any = {};
   new Function('require', 'exports', 'document', js)((name: string) => dependencies[name], mod, { createElement: () => new Element() });
   const record = mod.createFileRecorder(state, remote ? { kind: 'ssh', displayName: 'example' } : { kind: 'local' },

@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { runNewConnectionAction } from './connection-sidebar';
 import { handleConnectionClick } from './home-dashboard-left';
 import { renderSidebarList } from './home-side';
@@ -17,9 +18,7 @@ export function renderHostNavigator(toolbar: HTMLElement, active: boolean): void
     pane = undefined;
     return;
   }
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'toolbar-action-btn';
+  const toggle = uiButton('toolbar-action-btn');
   toggle.title = t('connectionsWindowTitle');
   toggle.innerHTML = icon('panelLeft', 16);
   toolbar.append(toggle);
@@ -41,8 +40,7 @@ export function renderHostNavigator(toolbar: HTMLElement, active: boolean): void
     title.textContent = t('connectionLibrary');
     const list = document.createElement('div');
     list.className = 'home-side-list';
-    const add = document.createElement('button');
-    add.type = 'button';
+    const add = uiButton();
     add.innerHTML = icon('plus');
     add.append(t('homeNewSSHSession'));
     add.onclick = () => runNewConnectionAction('ssh');

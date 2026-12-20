@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import * as diagnosis from '../src/ai-diagnosis.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -60,7 +61,7 @@ class El {
   setAttribute() {} addEventListener() {} focus() {}
 }
 
-const compile = (source: string) => ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+const compile = (source: string) => ts.transpile(withControls(source), { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
 function dialogFor(windows: boolean, mac: boolean, send?: (text: string) => boolean, read?: () => string, health = false) {
   const body = new El();
   const mod: any = {};

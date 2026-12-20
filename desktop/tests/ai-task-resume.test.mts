@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import * as diagnosis from '../src/ai-diagnosis.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -80,7 +81,7 @@ test('resume requires a live matching target before and after confirmation and n
   };
   const source = readFileSync(new URL('../src/ai-task-resume-ui.ts', import.meta.url), 'utf8');
   const mod: any = {};
-  new Function('require', 'exports', 'document', ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }))(
+  new Function('require', 'exports', 'document', ts.transpile(withControls(source), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }))(
     (name: string) => deps[name], mod, { createElement: () => new Element() });
   const instance = { chatPanel: { querySelector: () => container }, conversationHost: host, messages: [turn()],
     state: {}, pendingImages: [], pendingAttachments: [] as string[], agent: { getTodos: () => [] } };

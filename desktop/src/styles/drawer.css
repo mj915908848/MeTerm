@@ -546,44 +546,8 @@ html.vibrancy-active .path-autocomplete {
 }
 
 /* Context Menu Styles */
-.context-menu {
-  position: fixed;
-  background: rgba(var(--bg-settings), 1);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-lg);
-  padding: 4px 0;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  z-index: 10001;
-  /* 自适应内容宽度,不强制最小宽度。
-     之前的 min-width: 120px 会让短标签("打开"/"详情")出现大片空白。 */
-  min-width: max-content;
-}
-[data-theme="light"] .context-menu {
-  background: rgba(var(--bg-settings), var(--app-window-opacity));
-  border-color: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-}
-/* 毛玻璃开启时恢复半透明 + 模糊 */
-html.vibrancy-active .context-menu {
-  background: rgba(var(--bg-settings), 0.72);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
-
-.context-menu-item {
-  /* 左右对称的紧凑 padding,避免右侧出现大片空白 */
-  padding: 4px 14px;
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--text-primary);
-  transition: background 0.1s ease;
-  white-space: nowrap;
-}
-
-.context-menu-item:hover {
-  background: rgba(var(--bg-button-hover), 1);
-}
-
+.context-menu { position: fixed; z-index: 10001; min-width: max-content; }
+.context-menu-item { white-space: nowrap; }
 .context-menu-item.has-submenu {
   display: flex;
   align-items: center;
@@ -604,7 +568,7 @@ html.vibrancy-active .context-menu {
   top: 0;
 }
 
-.context-menu-item.has-submenu:hover > .context-submenu {
+.context-menu-item.has-submenu:is(:hover,:focus-within) > .context-submenu {
   display: block;
 }
 
@@ -621,12 +585,6 @@ html.vibrancy-active .context-menu {
   opacity: 0.5;
   cursor: default;
   pointer-events: none;
-}
-
-.context-menu-separator {
-  height: 1px;
-  background: var(--border-subtle);
-  margin: 4px 0;
 }
 
 /* Drawer Modal Dialog */
@@ -862,49 +820,6 @@ html.vibrancy-active .drawer-modal {
 .file-details-copy-btn:hover {
   background: var(--fill-hover);
   color: var(--text-primary);
-}
-
-.drawer-modal-btn {
-  height: 32px;
-  padding: 0 14px;
-  font-size: var(--fs-sm);
-  font-family: inherit;
-  border-radius: var(--radius-pill);
-  border: none;
-  cursor: pointer;
-  background: var(--fill);
-  color: var(--text-primary);
-  white-space: nowrap;
-  transition: background var(--dur-fast);
-}
-
-.drawer-modal-btn:hover {
-  background: var(--fill-hover);
-}
-
-.drawer-modal-btn.confirm {
-  background: rgba(var(--accent-rgb, 106, 164, 255), 0.28);
-  color: var(--accent);
-}
-
-.drawer-modal-btn.confirm:hover {
-  background: rgba(var(--accent-rgb, 106, 164, 255), 0.38);
-}
-
-.drawer-modal-btn.confirm.danger {
-  background: rgba(255, 69, 58, 0.18);
-  color: var(--error-text);
-}
-
-.drawer-modal-btn.confirm.danger:hover {
-  background: rgba(255, 69, 58, 0.28);
-}
-
-[data-theme="light"] .drawer-modal-btn.confirm:not(.danger) {
-  background: rgba(var(--accent-rgb, 106, 164, 255), 0.12);
-}
-[data-theme="light"] .drawer-modal-btn.confirm:not(.danger):hover {
-  background: rgba(var(--accent-rgb, 106, 164, 255), 0.18);
 }
 
 /* Drag and drop styles */

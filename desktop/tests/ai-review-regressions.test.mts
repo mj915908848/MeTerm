@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import { validateToolArguments } from '../src/ai-tool-arguments.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -132,7 +133,7 @@ test('cancelling approval removes the card, clears its timer and ignores late cl
   const fn = find('ai-capsule-tool-ui.ts', node => ts.isFunctionDeclaration(node) && node.name?.text === 'showConfirmCard');
   const timers = new Set<number>();
   const show = new Function('document', 'TOOL_COLORS', 'toolIcon', 'toolDisplayName', 'escapeHtml', 'approveIcon', 'rejectIcon', 'editIcon', 'notifyAgentWaiting', 'statusIcon', 't', 'scrollChatToEnd', 'setTimeout', 'clearTimeout',
-    compile(fn.getText().replace('export ', '')) + ';return showConfirmCard;')(
+    compile(withControls(fn.getText().replace('export ', ''))) + ';return showConfirmCard;')(
     { createElement: () => new Element() }, {}, () => '', () => '', (s: string) => s, () => '', () => '', () => '', () => {}, () => '', (k: string) => k, () => {},
     () => { timers.add(1); return 1; }, (id: number) => timers.delete(id),
   );

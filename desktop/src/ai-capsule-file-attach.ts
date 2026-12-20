@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── AI Capsule: Generic File Attachment Helpers ──────────────
 // Companion to ai-capsule-image-attach.ts, for NON-IMAGE attachments
@@ -364,9 +365,7 @@ export function renderAttachmentStrip(instance: AICapsuleInstance): void {
     size.textContent = fmtBytes(att.size);
     chip.appendChild(size);
 
-    const close = document.createElement('button');
-    close.className = 'ai-pending-attachment-remove';
-    close.type = 'button';
+    const close = uiButton('ai-pending-attachment-remove');
     close.innerHTML = '&times;';
     close.title = t('aiAttachRemoveFile');
     close.addEventListener('click', (e) => {

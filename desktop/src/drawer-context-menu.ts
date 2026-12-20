@@ -1,3 +1,4 @@
+import { labelDrawerDialog, uiMenu, menuButton, menuDivider } from './ui-controls';
 import { icon as uiIcon } from './icons';
 import { drawerDownloads, type DownloadSelection } from './file-download-batch';
 import type { DrawerInstance } from './drawer';
@@ -47,14 +48,23 @@ type MenuItem = {
 function buildMenu(items: MenuItem[], parent: HTMLElement, closeMenu: () => void): void {
   items.forEach(item => {
     if (item.separator) {
-      const sep = document.createElement('div');
-      sep.className = 'context-menu-separator';
+      const sep = menuDivider();
       parent.appendChild(sep);
       return;
     }
 
-    const menuItem = document.createElement('div');
-    menuItem.className = 'context-menu-item';
+    const menuItem = item.children ? document.createElement('div')
+      : menuButton('context-menu-item', undefined, item.disabled);
+    if (item.children) {
+      menuItem.className = 'context-menu-item';
+      menuItem.setAttribute('role', 'menuitem');
+      menuItem.setAttribute('aria-haspopup', 'menu');
+      menuItem.tabIndex = -1;
+    }
+    if (item.checked !== undefined) {
+      menuItem.setAttribute('role', item.radio ? 'menuitemradio' : 'menuitemcheckbox');
+      menuItem.setAttribute('aria-checked', String(item.checked));
+    }
     if (item.danger) menuItem.classList.add('danger');
     if (item.disabled) menuItem.classList.add('disabled');
 
@@ -67,8 +77,7 @@ function buildMenu(items: MenuItem[], parent: HTMLElement, closeMenu: () => void
       arrow.textContent = '›';
       menuItem.append(label, arrow);
 
-      const submenu = document.createElement('div');
-      submenu.className = 'context-menu context-submenu';
+      const submenu = uiMenu('context-menu context-submenu');
       buildMenu(item.children, submenu, closeMenu);
       menuItem.appendChild(submenu);
 
@@ -550,8 +559,7 @@ export function setupContextMenu(
       items.push(viewSubmenu);
     }
 
-    contextMenu = document.createElement('div');
-    contextMenu.className = 'context-menu';
+    contextMenu = uiMenu('context-menu');
     contextMenu.style.left = `${x}px`;
     contextMenu.style.top = `${y}px`;
 
@@ -643,6 +651,7 @@ export function showModal(options: {
       </div>
     `;
 
+    labelDrawerDialog(overlay);
     container.appendChild(overlay);
 
     if (options.copyCommand) {
@@ -828,6 +837,7 @@ async function showChmodDialog(instance: DrawerInstance, fileName: string): Prom
       </div>
     </div>
   `;
+  labelDrawerDialog(overlay);
   container.appendChild(overlay);
 
   const close = () => overlay.remove();

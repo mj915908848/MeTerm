@@ -1,3 +1,4 @@
+import { uiMenu, menuButton, menuDivider } from './ui-controls';
 import { writeText as clipboardWriteText } from '@tauri-apps/plugin-clipboard-manager';
 import { syncBarInputHeight } from './ai-capsule-bar-dom';
 import { t } from './i18n';
@@ -141,20 +142,15 @@ export function showBubbleContextMenu(e: MouseEvent, items: MenuItem[]): void {
   // Remove any existing menu
   document.querySelector('.ai-bubble-ctx-menu')?.remove();
 
-  const menu = document.createElement('div');
-  menu.className = 'custom-context-menu ai-bubble-ctx-menu';
+  const menu = uiMenu('custom-context-menu ai-bubble-ctx-menu');
 
   for (const item of items) {
     if (item === 'divider') {
-      const div = document.createElement('div');
-      div.className = 'custom-context-menu-divider';
+      const div = menuDivider();
       menu.appendChild(div);
       continue;
     }
-    const btn = document.createElement('button');
-    btn.className = 'custom-context-menu-item';
-    btn.textContent = item.label;
-    if (item.disabled) btn.disabled = true;
+    const btn = menuButton('custom-context-menu-item', item.label, item.disabled);
     btn.addEventListener('click', () => {
       menu.remove();
       item.action();

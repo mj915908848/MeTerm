@@ -1,3 +1,4 @@
+import { uiButton, labelDialog } from './ui-controls';
 import { t } from './i18n';
 import { loadSettings } from './themes';
 import { extractCommand, queryTldr } from './tldr-help';
@@ -16,6 +17,7 @@ export function confirmDangerousCommand(cmd: string): Promise<boolean> {
     const title = document.createElement('div');
     title.className = 'ai-danger-title';
     title.textContent = t('aiDangerConfirmTitle');
+    labelDialog(dialog, title.textContent, true);
 
     const msg = document.createElement('div');
     msg.className = 'ai-danger-msg';
@@ -28,12 +30,10 @@ export function confirmDangerousCommand(cmd: string): Promise<boolean> {
     const actions = document.createElement('div');
     actions.className = 'ai-danger-actions';
 
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'ai-danger-btn ai-danger-btn-cancel';
+    const cancelBtn = uiButton('ai-danger-btn ai-danger-btn-cancel');
     cancelBtn.textContent = t('aiDangerConfirmCancel');
 
-    const runBtn = document.createElement('button');
-    runBtn.className = 'ai-danger-btn ai-danger-btn-run';
+    const runBtn = uiButton('ai-danger-btn ai-danger-btn-run');
     runBtn.textContent = t('aiDangerConfirmRun');
 
     const close = (result: boolean) => {

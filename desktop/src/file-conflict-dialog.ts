@@ -1,3 +1,4 @@
+import { labelDrawerDialog } from './ui-controls';
 // 文件/文件夹冲突对话框（纯 UI，无状态依赖）
 
 import { escapeHtml } from './status-bar';
@@ -36,6 +37,7 @@ export function showUploadConflictDialog(
       </div>
     `;
 
+    labelDrawerDialog(overlay);
     container.appendChild(overlay);
 
     const close = (result: UploadConflictResult) => {
@@ -68,6 +70,7 @@ export function showUploadConflictDialog(
             <button class="drawer-modal-btn confirm">确定</button>
           </div>
         `;
+        labelDrawerDialog(overlay);
         const input = modal.querySelector('.drawer-modal-input') as HTMLInputElement;
         const confirmBtn = modal.querySelector('.drawer-modal-btn.confirm') as HTMLButtonElement;
         const cancelBtn = modal.querySelector('.drawer-modal-btn.cancel') as HTMLButtonElement;
@@ -117,6 +120,7 @@ export function showDirConflictDialog(
       </div>
     `;
 
+    labelDrawerDialog(overlay);
     container.appendChild(overlay);
 
     const close = (result: DirConflictResult) => {
@@ -145,6 +149,7 @@ export function showDirConflictDialog(
             <button class="drawer-modal-btn confirm">确定</button>
           </div>
         `;
+        labelDrawerDialog(overlay);
         const input = modal.querySelector('.drawer-modal-input') as HTMLInputElement;
         const confirmBtn = modal.querySelector('.drawer-modal-btn.confirm') as HTMLButtonElement;
         const cancelBtn = modal.querySelector('.drawer-modal-btn.cancel') as HTMLButtonElement;

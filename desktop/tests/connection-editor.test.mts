@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import * as symbols from '../src/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -5,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 const source = readFileSync(new URL('../src/ssh.ts', import.meta.url), 'utf8');
-const js = ts.transpile(source.slice(source.indexOf('function finishSSHSave('), source.indexOf('type SSHConnectHandler')).replace('export function', 'function') + source.slice(source.indexOf('function createConnectionForm('),
-  source.indexOf('export function createEmbeddedSSHForm')), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
+const js = ts.transpile(withControls(source.slice(source.indexOf('function finishSSHSave('), source.indexOf('type SSHConnectHandler')).replace('export function', 'function') + source.slice(source.indexOf('function createConnectionForm('),
+  source.indexOf('export function createEmbeddedSSHForm'))), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS });
 
 function editor(desktop = true, embedded = false) {
   const nodes: any[] = [];

@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { claimConversation, type ReleaseConversation } from './ai-conversation-owner';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { icon as uiIcon } from './icons';
@@ -1155,8 +1156,7 @@ class AICapsuleManagerClass {
 
   private ensureFloatingBtn(): void {
     if (this._floatingBtn) return;
-    const btn = document.createElement('button');
-    btn.className = 'ai-bar-floating-show';
+    const btn = uiButton('ai-bar-floating-show');
     btn.title = t('aiBarShow');
     btn.innerHTML = uiIcon('chevronUp', 16);
     btn.style.display = 'none';

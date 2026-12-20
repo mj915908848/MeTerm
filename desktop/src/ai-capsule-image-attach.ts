@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 // ─── AI Capsule: Image Attachment Helpers ──────────────────
 // Lets the user attach images to their next chat message by:
 //   • Pasting an image from the clipboard (Ctrl+V / Cmd+V)
@@ -603,9 +604,7 @@ function renderCompactChips(strip: HTMLDivElement, instance: AICapsuleInstance):
     });
     chip.appendChild(label);
 
-    const close = document.createElement('button');
-    close.className = 'ai-pending-image-chip-remove';
-    close.type = 'button';
+    const close = uiButton('ai-pending-image-chip-remove');
     close.innerHTML = '&times;';
     close.title = t('aiAttachRemoveImage');
     close.addEventListener('click', (e) => {
@@ -642,9 +641,7 @@ function renderThumbnailStrip(strip: HTMLDivElement, instance: AICapsuleInstance
     });
     thumb.appendChild(el);
 
-    const close = document.createElement('button');
-    close.className = 'ai-pending-image-remove';
-    close.type = 'button';
+    const close = uiButton('ai-pending-image-remove');
     close.innerHTML = '&times;';
     close.title = t('aiAttachRemoveImage');
     close.addEventListener('click', (e) => {

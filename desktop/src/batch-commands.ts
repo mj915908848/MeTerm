@@ -1,3 +1,4 @@
+import { actionButton as button, uiDialog } from './ui-controls';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { settings, sshConfigMap, supportsConnectionWorkflow } from './app-state';
 import { TerminalRegistry } from './terminal';
@@ -14,21 +15,11 @@ import './styles/batch-commands.css';
 
 const L = (zh: string, en: string) => settings.language === 'zh' ? zh : en;
 
-function button(text: string, click: () => void) {
-  const el = document.createElement('button');
-  el.type = 'button';
-  el.textContent = text;
-  el.onclick = click;
-  return el;
-}
-
 export function openBatchCommands(items: ConnectionItem[]): void {
   if (!supportsConnectionWorkflow || document.querySelector('dialog[open]') ||
     items.length < 2 || items.length > 64 || items.some(i => i.type !== 'ssh')) return;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'batch-dialog';
   const title = L('批量操作', 'Batch commands');
-  dialog.setAttribute('aria-label', title);
+  const dialog = uiDialog('batch-dialog', title);
   const header = document.createElement('header');
   const heading = document.createElement('strong');
   heading.textContent = title;

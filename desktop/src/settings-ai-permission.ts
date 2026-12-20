@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── Settings UI: Agent Permission & Audit ────────────────
 // Small helpers that build the permission-mode selector, the
@@ -67,8 +68,7 @@ export function createPermissionRulesEditor(
   header.className = 'ai-permission-rules-header';
   header.innerHTML = `<label>${t('aiPermissionRules')}</label>`;
 
-  const addBtn = document.createElement('button');
-  addBtn.className = 'settings-select settings-test-btn';
+  const addBtn = uiButton('settings-select settings-test-btn');
   addBtn.textContent = `+ ${t('aiPermissionRulesAdd')}`;
   header.appendChild(addBtn);
   container.appendChild(header);
@@ -115,23 +115,17 @@ export function createPermissionRulesEditor(
     row.style.cssText =
       'display:grid;grid-template-columns:1fr 1fr 1fr 110px auto;gap:6px;align-items:center;';
 
-    const toolInput = document.createElement('input');
-    toolInput.type = 'text';
-    toolInput.className = 'settings-input';
+    const toolInput = uiInput('text', 'settings-input');
     toolInput.placeholder = t('aiPermissionRuleTool');
     toolInput.addEventListener('keydown', (e) => e.stopPropagation());
     row.appendChild(toolInput);
 
-    const cmdInput = document.createElement('input');
-    cmdInput.type = 'text';
-    cmdInput.className = 'settings-input';
+    const cmdInput = uiInput('text', 'settings-input');
     cmdInput.placeholder = t('aiPermissionRuleCmdMatch');
     cmdInput.addEventListener('keydown', (e) => e.stopPropagation());
     row.appendChild(cmdInput);
 
-    const pathInput = document.createElement('input');
-    pathInput.type = 'text';
-    pathInput.className = 'settings-input';
+    const pathInput = uiInput('text', 'settings-input');
     pathInput.placeholder = t('aiPermissionRulePathMatch');
     pathInput.addEventListener('keydown', (e) => e.stopPropagation());
     row.appendChild(pathInput);
@@ -145,8 +139,7 @@ export function createPermissionRulesEditor(
 
     const actions = document.createElement('div');
     actions.style.cssText = 'display:flex;gap:4px;';
-    const saveBtn = document.createElement('button');
-    saveBtn.className = 'settings-select';
+    const saveBtn = uiButton('settings-select');
     saveBtn.textContent = t('aiPermissionRuleSave');
     saveBtn.onclick = () => {
       const tool = toolInput.value.trim();
@@ -176,8 +169,7 @@ export function createPermissionRulesEditor(
       commitRules(rules);
     };
     actions.appendChild(saveBtn);
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'settings-select';
+    const cancelBtn = uiButton('settings-select');
     cancelBtn.textContent = t('aiPermissionRuleCancel');
     cancelBtn.onclick = () => {
       addingRule = false;
@@ -196,9 +188,7 @@ export function createPermissionRulesEditor(
       'display:grid;grid-template-columns:1fr 1fr 1fr 110px auto;gap:6px;align-items:center;';
 
     // Tool name input
-    const toolInput = document.createElement('input');
-    toolInput.type = 'text';
-    toolInput.className = 'settings-input';
+    const toolInput = uiInput('text', 'settings-input');
     toolInput.placeholder = t('aiPermissionRuleTool');
     toolInput.value = rule.tool;
     toolInput.addEventListener('keydown', (e) => e.stopPropagation());
@@ -217,9 +207,7 @@ export function createPermissionRulesEditor(
     row.appendChild(toolInput);
 
     // Command regex input
-    const cmdInput = document.createElement('input');
-    cmdInput.type = 'text';
-    cmdInput.className = 'settings-input';
+    const cmdInput = uiInput('text', 'settings-input');
     cmdInput.placeholder = t('aiPermissionRuleCmdMatch');
     cmdInput.value = rule.match?.command ?? '';
     cmdInput.addEventListener('keydown', (e) => e.stopPropagation());
@@ -230,9 +218,7 @@ export function createPermissionRulesEditor(
     row.appendChild(cmdInput);
 
     // Path regex input
-    const pathInput = document.createElement('input');
-    pathInput.type = 'text';
-    pathInput.className = 'settings-input';
+    const pathInput = uiInput('text', 'settings-input');
     pathInput.placeholder = t('aiPermissionRulePathMatch');
     pathInput.value = rule.match?.path ?? '';
     pathInput.addEventListener('keydown', (e) => e.stopPropagation());
@@ -255,8 +241,7 @@ export function createPermissionRulesEditor(
     row.appendChild(actionSel.el);
 
     // Delete button
-    const delBtn = document.createElement('button');
-    delBtn.className = 'ai-provider-delete-btn';
+    const delBtn = uiButton('ai-provider-delete-btn');
     delBtn.innerHTML = uiIcon('trash2', 14);
     delBtn.onclick = () => {
       rules.splice(index, 1);
@@ -301,8 +286,7 @@ export function createAuditLogRow(): HTMLDivElement {
   row.className = 'settings-section';
   row.appendChild(settingLabel(t('aiAuditLog')));
 
-  const openBtn = document.createElement('button');
-  openBtn.className = 'settings-select settings-test-btn';
+  const openBtn = uiButton('settings-select settings-test-btn');
   openBtn.style.justifySelf = 'end';
   openBtn.textContent = t('aiAuditLogOpen');
   openBtn.onclick = () => { void openAuditLogInSystemEditor(); };

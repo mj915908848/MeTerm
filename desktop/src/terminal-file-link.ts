@@ -1,3 +1,4 @@
+import { uiMenu, menuButton } from './ui-controls';
 /**
  * Terminal File Link Provider
  *
@@ -158,11 +159,9 @@ function hideTooltip(): void {
 
 function showContextMenu(x: number, y: number, linkText: string, ctx: FileLinkContext): void {
   removeContextMenu();
-  const menu = document.createElement('div');
-  menu.className = 'file-link-context-menu';
+  const menu = uiMenu('file-link-context-menu');
 
-  const item = document.createElement('div');
-  item.className = 'file-link-context-menu-item';
+  const item = menuButton('file-link-context-menu-item');
   item.textContent = ctx.isSSH()
     ? (t('fileLinkOpenInDrawer') || 'Open in File Manager')
     : (t('fileLinkOpenLocal') || 'Open with Default App');

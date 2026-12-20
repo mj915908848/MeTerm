@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 /**
  * snippets.ts — Command snippet palette (Cmd/Ctrl+Shift+S).
  *
@@ -43,9 +44,7 @@ export function openSnippetPalette(): void {
   palette.id = PALETTE_ID;
   palette.className = 'snippet-palette';
 
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'snippet-palette-input';
+  const input = uiInput('text', 'snippet-palette-input');
   input.placeholder = t('snippetPaletteSearch');
   input.spellcheck = false;
   input.autocomplete = 'off';
@@ -57,9 +56,7 @@ export function openSnippetPalette(): void {
   footer.className = 'snippet-palette-footer';
   const hintText = document.createElement('span');
   hintText.textContent = t(isMacPlatform ? 'snippetPaletteHintMac' : 'snippetPaletteHint');
-  const manage = document.createElement('button');
-  manage.type = 'button';
-  manage.className = 'snippet-palette-manage';
+  const manage = uiButton('snippet-palette-manage');
   manage.textContent = t('snippetManage');
   manage.addEventListener('mousedown', (e) => e.preventDefault());
   manage.addEventListener('click', () => {
@@ -93,9 +90,7 @@ export function openSnippetPalette(): void {
       return;
     }
     visible.forEach((snippet, i) => {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = `snippet-palette-item${i === selected ? ' selected' : ''}`;
+      const row = uiButton(`snippet-palette-item${i === selected ? ' selected' : ''}`);
       const firstLine = snippet.command.split('\n')[0];
       const more = snippet.command.includes('\n') ? ' …' : '';
       row.innerHTML =

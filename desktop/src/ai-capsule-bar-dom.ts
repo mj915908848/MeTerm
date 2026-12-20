@@ -1,3 +1,4 @@
+import { uiIconButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── AI Capsule: AI Bar DOM Builder ─────────────────────────
 // Builds the AI Bar element (model selector, input, buttons) and
@@ -130,22 +131,13 @@ export function createBarElement(
   inputWrap.appendChild(phOverlay);
 
   // Send to terminal button (Enter)
-  const termBtn = document.createElement('button');
-  termBtn.className = 'ai-bar-btn ai-bar-btn-term';
-  termBtn.title = `${t('aiSendCommand')} (Enter)`;
-  termBtn.innerHTML = uiIcon('terminal', 16);
+  const termBtn = uiIconButton('ai-bar-btn ai-bar-btn-term', uiIcon('terminal', 16), `${t('aiSendCommand')} (Enter)`);
 
   // Send to LLM button (Ctrl+Enter)
-  const llmBtn = document.createElement('button');
-  llmBtn.className = 'ai-bar-btn ai-bar-btn-llm';
-  llmBtn.title = `${t('aiSendPrompt')} (Ctrl+Enter)`;
-  llmBtn.innerHTML = uiIcon('arrowUp', 16);
+  const llmBtn = uiIconButton('ai-bar-btn ai-bar-btn-llm', uiIcon('arrowUp', 16), `${t('aiSendPrompt')} (Ctrl+Enter)`);
 
   // LLM chat history button
-  const chatHistBtn = document.createElement('button');
-  chatHistBtn.className = 'ai-bar-btn ai-bar-btn-chat-history';
-  chatHistBtn.title = t('aiChatHistory');
-  chatHistBtn.innerHTML = uiIcon('recent', 16);
+  const chatHistBtn = uiIconButton('ai-bar-btn ai-bar-btn-chat-history', uiIcon('recent', 16), t('aiChatHistory'));
 
   // LLM chat history panel (hidden by default)
   const chatHistPanel = document.createElement('div');
@@ -153,10 +145,7 @@ export function createBarElement(
   chatHistPanel.style.display = 'none';
 
   // History button
-  const histBtn = document.createElement('button');
-  histBtn.className = 'ai-bar-btn ai-bar-btn-history';
-  histBtn.title = t('aiHistory');
-  histBtn.innerHTML = uiIcon('listRestart', 16);
+  const histBtn = uiIconButton('ai-bar-btn ai-bar-btn-history', uiIcon('listRestart', 16), t('aiHistory'));
 
   // History panel (hidden by default)
   const histPanel = document.createElement('div');
@@ -168,10 +157,7 @@ export function createBarElement(
   // happens in wireImageAttachmentHandlers (image-attach.ts).
   // The SVG fills the full 16×16 viewBox so it visually matches
   // the other AI bar buttons.
-  const attachBtn = document.createElement('button');
-  attachBtn.className = 'ai-bar-btn ai-bar-btn-attach';
-  attachBtn.title = t('aiAttachBtnTitle');
-  attachBtn.innerHTML = ATTACH_ICON_SVG;
+  const attachBtn = uiIconButton('ai-bar-btn ai-bar-btn-attach', ATTACH_ICON_SVG, t('aiAttachBtnTitle'));
 
   bar.appendChild(modelSelect);
   bar.appendChild(inputWrap);
@@ -192,10 +178,7 @@ export function createBarElement(
   bar.appendChild(thinkingToggle);
 
   // Hide AI bar button (always last)
-  const hideBtn = document.createElement('button');
-  hideBtn.className = 'ai-bar-btn ai-bar-btn-hide';
-  hideBtn.title = t('aiBarHide');
-  hideBtn.innerHTML = uiIcon('chevronDown', 16);
+  const hideBtn = uiIconButton('ai-bar-btn ai-bar-btn-hide', uiIcon('chevronDown', 16), t('aiBarHide'));
   hideBtn.addEventListener('click', () => cb.hideBar());
   bar.appendChild(hideBtn);
 

@@ -1,3 +1,4 @@
+import { labelDrawerDialog } from './ui-controls';
 import { icon as uiIcon } from './icons';
 /**
  * file-details-dialog.ts — 文件/文件夹"详情"模态弹窗
@@ -149,6 +150,7 @@ export function showFileDetailsDialog(
     </div>
   `;
 
+  labelDrawerDialog(overlay);
   container.appendChild(overlay);
 
   // ── 自定义滚动条 ──

@@ -28,6 +28,7 @@ import './styles/misc.css';
 import './styles/fullscreen-mac.css';
 import '@xterm/xterm/css/xterm.css';
 import './styles/fusion.css';
+import './styles/controls.css';
 
 import { TabManager } from './tabs';
 import { releaseSession } from './session-manager';

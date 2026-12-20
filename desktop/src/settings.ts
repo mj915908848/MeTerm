@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 import { isWindowsPlatform, isMacPlatform } from './app-state';
 import { setupSettingsDiscovery } from './settings-discovery';
 import { AppSettings, updateSettings } from './themes';
@@ -58,8 +59,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
   const sidebar = document.createElement('nav');
   sidebar.className = 'settings-sidebar';
 
-  const search = document.createElement('input');
-  search.type = 'search';
+  const search = uiInput('search');
   search.id = 'settings-search';
   search.className = 'settings-search';
   search.placeholder = t('settingsSearchPlaceholder');
@@ -69,9 +69,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
 
   const navButtons: HTMLButtonElement[] = [];
   for (const page of pages) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'settings-nav-item';
+    const btn = uiButton('settings-nav-item');
     btn.dataset.tab = page.key;
     btn.innerHTML = `<span class="settings-nav-icon">${page.icon}</span><span class="settings-nav-label"></span>`;
     btn.querySelector('.settings-nav-label')!.textContent = page.label;

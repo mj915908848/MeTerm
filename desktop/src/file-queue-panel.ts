@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { getLanguage } from './i18n';
 import type { TransferRecord } from './file-transfer-history';
 import type { DownloadSelection } from './file-download-batch';
@@ -91,7 +92,7 @@ export class SessionQueue {
       if (!this.held) this.host.drain();
       this.refresh();
     };
-    const hold = document.createElement('button');
+    const hold = uiButton();
     hold.title = zh ? '仅控制本连接的新任务，已开始的传输继续运行' :
       'Only affects new starts on this connection. Running transfers continue.';
     hold.onclick = () => {
@@ -99,7 +100,7 @@ export class SessionQueue {
       if (!this.held) this.host.drain();
       this.refresh();
     };
-    const retry = document.createElement('button');
+    const retry = uiButton();
     retry.title = zh ? '将本连接失败的普通文件下载到新文件夹' :
       'Retry failed file downloads from this connection in a new folder';
     retry.onclick = () => void this.retryFailed();

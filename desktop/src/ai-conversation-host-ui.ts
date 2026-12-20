@@ -1,3 +1,4 @@
+import { uiButton } from './ui-controls';
 import { DrawerManager } from './drawer';
 import { TabManager } from './tabs';
 import { t } from './i18n';
@@ -61,10 +62,10 @@ export function previewHostConversation(conv: ChatConversation, instance: AICaps
   const notice = document.createElement('p'); notice.textContent = conv.hostBinding
     ? t('aiChatPreviewNoticeBound')
     : t('aiChatPreviewNoticeUnbound');
-  const close = document.createElement('button'); close.textContent = inline ? t('aiChatPreviewBack') : t('aiChatPreviewClose');
+  const close = uiButton(); close.textContent = inline ? t('aiChatPreviewBack') : t('aiChatPreviewClose');
   close.className = 'ai-history-preview-back';
   if (inline) close.textContent = '← ' + t('aiChatPreviewBack');
-  const copy = document.createElement('button'); copy.textContent = t('aiChatCopyConversation');
+  const copy = uiButton(); copy.textContent = t('aiChatCopyConversation');
   copy.onclick = async () => {
     const text = conv.messages.map(message => message.type === 'tool_call'
       ? `${message.toolName}\n${JSON.stringify(message.args, null, 2)}\n${message.result ?? ''}`
@@ -87,7 +88,7 @@ export function previewHostConversation(conv: ChatConversation, instance: AICaps
   });
   dialog.append(close, heading, notice, copy);
   if (!conv.hostBinding && bind) {
-    const button = document.createElement('button'); button.textContent = t('aiChatBindCurrentHost');
+    const button = uiButton(); button.textContent = t('aiChatBindCurrentHost');
     const status = document.createElement('p'); status.setAttribute('role', 'status');
     button.onclick = async () => {
       if (button.disabled) return;

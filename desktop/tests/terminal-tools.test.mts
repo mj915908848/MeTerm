@@ -1,3 +1,4 @@
+import { withControls } from './ui-fixture.mts';
 import * as symbols from '../src/icons.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { hostNotesKey, LOCAL_HOST_KEY } from '../src/ai-host-notes.ts';
 
-const js = ts.transpile(readFileSync(new URL('../src/terminal-tools.ts', import.meta.url), 'utf8'),
+const js = ts.transpile(withControls(readFileSync(new URL('../src/terminal-tools.ts', import.meta.url), 'utf8')),
   { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
 
 class El {

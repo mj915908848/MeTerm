@@ -1,3 +1,4 @@
+import { uiButton, uiInput } from './ui-controls';
 // Settings › Terminal › Snippets: the commands the snippet palette
 // (Cmd/Ctrl+Shift+S, snippets.ts) sends to the terminal.
 
@@ -24,9 +25,7 @@ export function createSnippetRows(
     const form = document.createElement('div');
     form.className = 'snippet-editor';
 
-    const name = document.createElement('input');
-    name.type = 'text';
-    name.className = 'settings-input snippet-editor-name';
+    const name = uiInput('text', 'settings-input snippet-editor-name');
     name.placeholder = t('snippetNamePlaceholder');
     name.value = snippet?.name ?? '';
 
@@ -39,21 +38,16 @@ export function createSnippetRows(
 
     const runLabel = document.createElement('label');
     runLabel.className = 'snippet-editor-run';
-    const run = document.createElement('input');
-    run.type = 'checkbox';
+    const run = uiInput('checkbox');
     run.checked = snippet?.run ?? true;
     runLabel.append(run, document.createTextNode(` ${t('snippetRunOnSend')}`));
 
     const actions = document.createElement('div');
     actions.className = 'snippet-editor-actions';
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.className = 'settings-select settings-test-btn';
+    const cancel = uiButton('settings-select settings-test-btn');
     cancel.textContent = t('snippetCancel');
     cancel.onclick = render;
-    const ok = document.createElement('button');
-    ok.type = 'button';
-    ok.className = 'settings-select settings-test-btn snippet-editor-save';
+    const ok = uiButton('settings-select settings-test-btn snippet-editor-save');
     ok.textContent = t('snippetSave');
     const sync = () => { ok.disabled = !command.value.trim(); };
     command.addEventListener('input', sync);
@@ -99,9 +93,7 @@ export function createSnippetRows(
       text.append(title, cmd);
 
       const btn = (label: string, onClick: () => void, extra = '') => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `snippet-settings-btn ${extra}`.trim();
+        const b = uiButton(`snippet-settings-btn ${extra}`.trim());
         b.textContent = label;
         b.onclick = onClick;
         return b;
@@ -135,9 +127,7 @@ export function createSnippetRows(
       container.appendChild(row);
     });
 
-    const add = document.createElement('button');
-    add.type = 'button';
-    add.className = 'settings-select settings-test-btn snippet-settings-add';
+    const add = uiButton('settings-select settings-test-btn snippet-settings-add');
     add.textContent = t('snippetAdd');
     add.onclick = () => add.replaceWith(editor(null));
     container.appendChild(add);
