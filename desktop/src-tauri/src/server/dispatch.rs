@@ -153,7 +153,7 @@ pub async fn dispatch_message(
     session.touch_client_generation(client_id, conn_gen);
     match msg_type {
         protocol::MSG_INPUT => {
-            session.handle_authorized_input(&authority, payload);
+            session.handle_authorized_input(&authority, payload).await;
         }
         protocol::MSG_RESIZE => {
             if let Some((cols, rows)) = protocol::decode_resize(payload) {

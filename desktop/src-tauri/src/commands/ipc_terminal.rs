@@ -135,7 +135,9 @@ pub async fn ipc_session_input(
         .get(&session_id)
         .ok_or("session not found")?;
     let authority = require_current_connection(&session, &client_id, conn_gen)?;
-    session.handle_authorized_input(&authority, &data);
+    if !session.handle_authorized_input(&authority, &data).await {
+        return Err("terminal input unavailable".into());
+    }
     Ok(())
 }
 
