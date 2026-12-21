@@ -2,14 +2,10 @@ use super::client::{Client, ClientSecurityContext};
 use super::{Session, TermCtrl};
 use crate::server::protocol;
 use crate::server::session::state::{ClientRole, SessionState};
-use std::collections::VecDeque;
 use std::sync::Arc;
 
-#[derive(Default)]
-pub(super) struct InputQueue {
-    pending: VecDeque<Vec<u8>>,
-    draining: bool,
-}
+// 256 channel slots x 16 KiB limits queued terminal input to 4 MiB.
+const INPUT_CHUNK: usize = 16 * 1024;
 
 /// Immutable authority snapshot for exactly one admitted inbound frame.
 ///
@@ -96,7 +92,7 @@ impl Session {
 
     /// Enqueue terminal input using the immutable admission decision captured
     /// for this frame. Never resolve master status again from stable client_id.
-    pub(crate) fn handle_authorized_input(
+    pub(crate) async fn handle_authorized_input(
         &self,
         authority: &DispatchAuthority,
         data: &[u8],
@@ -109,39 +105,17 @@ impl Session {
             );
             return false;
         }
-        // Admission and ordering happen before returning to the WebSocket
-        // reader. Only one drain task may consume this queue at a time.
-        let start_drain = {
-            let mut queue = self.input_queue.lock().unwrap();
-            queue.pending.push_back(data.to_vec());
-            if queue.draining {
-                false
-            } else {
-                queue.draining = true;
-                true
-            }
+        // The WS reader and IPC input chain both await admission. Hold only
+        // the FIFO writer lock across chunks, never a client or role lock.
+        let guard = self.input_tx.lock().await;
+        let Some(tx) = guard.as_ref() else {
+            return false;
         };
-        if start_drain {
-            let input_queue = self.input_queue.clone();
-            let input_tx = self.input_tx.clone();
-            tokio::spawn(async move {
-                loop {
-                    let data = {
-                        let mut queue = input_queue.lock().unwrap();
-                        match queue.pending.pop_front() {
-                            Some(data) => data,
-                            None => {
-                                queue.draining = false;
-                                break;
-                            }
-                        }
-                    };
-                    let guard = input_tx.lock().await;
-                    if let Some(ref tx) = *guard {
-                        let _ = tx.send(data).await;
-                    }
-                }
-            });
+        for chunk in data.chunks(INPUT_CHUNK) {
+            let Ok(slot) = tx.reserve().await else {
+                return false;
+            };
+            slot.send(chunk.to_vec());
         }
         true
     }
@@ -376,19 +350,47 @@ mod ordered_input_tests {
         let mut input_rx = session.install_input_channel_for_test().await;
 
         const COUNT: u32 = 4096;
-        for sequence in 0..COUNT {
-            assert!(session.handle_authorized_input(&authority, &sequence.to_be_bytes()));
-        }
-        for expected in 0..COUNT {
-            let actual = tokio::time::timeout(Duration::from_secs(10), input_rx.recv())
+        // A paused writer must block admission at capacity, then resume
+        // the same frame without replaying the prefix.
+        let paste = vec![42; 256 * INPUT_CHUNK + 1];
+        let admission = session.handle_authorized_input(&authority, &paste);
+        tokio::pin!(admission);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), &mut admission)
                 .await
-                .unwrap()
-                .unwrap();
-            assert_eq!(
-                actual,
-                expected.to_be_bytes(),
-                "input frame {expected} arrived out of order"
-            );
+                .is_err()
+        );
+        assert_eq!(input_rx.len(), 256);
+        assert_eq!(input_rx.recv().await.unwrap(), vec![42; INPUT_CHUNK]);
+        assert!(admission.await);
+        for _ in 1..256 {
+            assert_eq!(input_rx.recv().await.unwrap(), vec![42; INPUT_CHUNK]);
         }
+        assert_eq!(input_rx.recv().await.unwrap(), vec![42]);
+        let writer = async {
+            for sequence in 0..COUNT {
+                assert!(
+                    session
+                        .handle_authorized_input(&authority, &sequence.to_be_bytes())
+                        .await
+                );
+            }
+        };
+        let reader = async {
+            for expected in 0..COUNT {
+                let actual = tokio::time::timeout(Duration::from_secs(10), input_rx.recv())
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(
+                    actual,
+                    expected.to_be_bytes(),
+                    "input frame {expected} arrived out of order"
+                );
+            }
+        };
+        tokio::join!(writer, reader);
+        drop(input_rx);
+        assert!(!session.handle_authorized_input(&authority, b"x").await);
     }
 }
