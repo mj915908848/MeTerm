@@ -6,10 +6,10 @@ import * as protocol from '../src/protocol.ts';
 
 const source = readFileSync(new URL('../src/terminal-transport.ts', import.meta.url), 'utf8');
 function makeTransport(invokeInput?: () => Promise<void>) {
-  const calls: Array<{ command: string; args: Record<string, unknown> }> = [];
+  const calls: Array<{ command: string; args: Record<string, unknown>; headers?: Record<string,string> }> = [];
   class Channel<T> { onmessage: ((payload: T) => void) | null = null; }
-  const invoke = async (command: string, args: Record<string, unknown>) => {
-    calls.push({ command, args });
+  const invoke = async (command: string, args: Record<string, unknown>, options?: {headers:Record<string,string>}) => {
+    calls.push({ command, args, headers: options?.headers });
     if (command === 'ipc_connect_session') return JSON.stringify({ client_id: 'owner-id', conn_gen: 2, role: 'viewer', cols: 80, rows: 24 });
     if (command === 'ipc_session_input') return invokeInput?.();
     return undefined;
@@ -44,6 +44,11 @@ test('IPC reconnect carries the original owner ID and every action is generation
 
   assert.equal(h.calls[0].args.clientId, 'owner-id');
   for (const call of h.calls.filter((call) => call.command !== 'ipc_connect_session')) {
+    if (call.command === 'ipc_session_input') {
+      assert.deepEqual(call.headers, { 'x-client-id': 'owner-id', 'x-session-id': 'session-1', 'x-conn-gen': '2' });
+      assert.deepEqual(call.args, new Uint8Array([protocol.MsgInput, 65]));
+      continue;
+    }
     assert.equal(call.args.clientId, 'owner-id');
     assert.equal(call.args.connGen, 2, `${call.command} must not borrow a replacement connection`);
   }
@@ -73,4 +78,16 @@ test('queued file controls never run with cleared ownership after close', async 
   transport.close();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.calls.some(c => c.command === 'ipc_session_control'), false);
+});
+
+test('binary control queues release completed transfers and preserve the queued byte range', async () => {
+  const h = makeTransport();
+  const transport = new h.Type('session-1', null);
+  await transport.connect();
+  const bytes = new Uint8Array([99, 0x0d, 0, 0, 0, 7, 255, 99]);
+  transport.send(bytes.subarray(1, 7));
+  bytes.fill(0);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(h.calls.at(-1)?.args, new Uint8Array([0x0d, 0, 0, 0, 7, 255]));
+  assert.equal((transport as any)._controlQueues.size, 0);
 });

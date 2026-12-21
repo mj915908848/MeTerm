@@ -1101,6 +1101,10 @@ export class FileManager {
     } catch (err) { console.error('Upload failed:', err); }
   }
 
+  async uploadDroppedPath(path: string): Promise<void> {
+    await _uploadLocalFile(this._transferCtx(), path, undefined, true);
+  }
+
   async uploadFile(filename: string, content: Uint8Array, targetDir?: string, skipConflictCheck?: boolean): Promise<void> {
     await _uploadFile(this._transferCtx(), filename, content, targetDir, skipConflictCheck);
   }

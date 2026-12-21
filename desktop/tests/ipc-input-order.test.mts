@@ -38,10 +38,10 @@ test('IPC input invokes are submitted in the same order as send calls', async ()
   transport.send(new Uint8Array([1, 65]));
   transport.send(new Uint8Array([1, 66]));
   await Promise.resolve();
-  assert.deepEqual(calls.filter((call) => call.command === 'ipc_session_input').map((call) => call.args.data),
-    [[65]], 'the second native invoke must wait for the first');
+  assert.deepEqual(calls.filter((call) => call.command === 'ipc_session_input').map((call) => Array.from(call.args as unknown as Uint8Array)),
+    [[1,65]], 'the second native invoke must wait for the first');
   releaseFirst();
   await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.deepEqual(calls.filter((call) => call.command === 'ipc_session_input').map((call) => call.args.data),
-    [[65], [66]]);
+  assert.deepEqual(calls.filter((call) => call.command === 'ipc_session_input').map((call) => Array.from(call.args as unknown as Uint8Array)),
+    [[1,65], [1,66]]);
 });

@@ -121,15 +121,46 @@ pub async fn ipc_disconnect_session(
     Ok(())
 }
 
+fn frame_header(request: &tauri::ipc::Request<'_>, key: &str) -> Result<String, String> {
+    request
+        .headers()
+        .get(key)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| urlencoding::decode(v).ok())
+        .filter(|v| !v.is_empty())
+        .map(|v| v.into_owned())
+        .ok_or_else(|| format!("missing or invalid {key}"))
+}
+
+fn raw_frame<'a>(
+    request: &'a tauri::ipc::Request<'_>,
+) -> Result<(String, String, u64, u8, &'a [u8]), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected binary terminal frame".into());
+    };
+    let (&kind, payload) = bytes.split_first().ok_or("empty terminal frame")?;
+    Ok((
+        frame_header(request, "x-session-id")?,
+        frame_header(request, "x-client-id")?,
+        frame_header(request, "x-conn-gen")?
+            .parse()
+            .map_err(|_| "invalid connection generation")?,
+        kind,
+        payload,
+    ))
+}
+
 /// Send terminal input data to a session.
 #[tauri::command]
 pub async fn ipc_session_input(
     state: State<'_, Arc<ServerState>>,
-    session_id: String,
-    client_id: String,
-    conn_gen: u64,
-    data: Vec<u8>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<(), String> {
+    let (session_id, client_id, conn_gen, msg_type, payload) = raw_frame(&request)?;
+    if msg_type != crate::server::protocol::MSG_INPUT {
+        return Err("invalid input frame".into());
+    }
+    let data = payload.to_vec();
     let session = state
         .session_manager
         .get(&session_id)
@@ -189,19 +220,16 @@ pub async fn ipc_session_ping(
 #[tauri::command]
 pub async fn ipc_session_control(
     state: State<'_, Arc<ServerState>>,
-    session_id: String,
-    client_id: String,
-    conn_gen: u64,
-    msg_type: u8,
-    payload: Vec<u8>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<(), String> {
+    let (session_id, client_id, conn_gen, msg_type, payload) = raw_frame(&request)?;
     let session = state
         .session_manager
         .get(&session_id)
         .ok_or("session not found")?;
     require_current_connection(&session, &client_id, conn_gen)?;
     crate::server::dispatch::dispatch_message(
-        &session, &client_id, conn_gen, msg_type, &payload, &state,
+        &session, &client_id, conn_gen, msg_type, payload, &state,
     )
     .await;
     Ok(())

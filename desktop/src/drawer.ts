@@ -681,17 +681,21 @@ class DrawerManagerClass {
       const fileList = Array.from(files);
       const fm = instance.fileManager;
       void (async () => {
-        const { readFile } = await import('@tauri-apps/plugin-fs');
         for (const file of fileList) {
           try {
             const localPath = (file as any).path as string | undefined;
-            let content: Uint8Array;
             if (localPath) {
-              content = await readFile(localPath);
-            } else {
-              content = new Uint8Array(await file.arrayBuffer());
+              await fm.uploadDroppedPath(localPath);
+              continue;
             }
-            await fm.uploadFile(file.name, content, undefined, true);
+            if (file.size > 50 * 1024 * 1024) {
+              const { showToast } = await import('./notify');
+              const { getLanguage } = await import('./i18n');
+              showToast({ title: file.name, body: getLanguage() === 'zh'
+                ? '请使用上传按钮选择大文件' : 'Use the Upload button for large files.' });
+              continue;
+            }
+            await fm.uploadFile(file.name, new Uint8Array(await file.arrayBuffer()), undefined, true);
           } catch (err) {
             console.error(`上传 ${file.name} 失败:`, err);
           }
