@@ -32,7 +32,7 @@ test('the AI page is laid out as searchable card groups', () => {
   }
   // Advanced folds away at the end of Replies instead of being its own group.
   assert.match(ai, /createGroup\(t\('aiGroupReply'\), \[\.\.\.createReplyRows\(current, update\), \.\.\.createAdvancedRows\(current, update\)\]\)/);
-  assert.match(read('styles/ai-settings.css'), /aria-expanded="false"\]\) > \.ai-advanced-row \{ display: none; \}/);
+  assert.match(read('styles/settings.css'), /aria-expanded="false"\]\) > \.settings-advanced-row \{ display: none; \}/);
   assert.match(read('settings.ts'), /key: 'ai'.*createAIPage\(current, update\), searchable: true/);
 });
 

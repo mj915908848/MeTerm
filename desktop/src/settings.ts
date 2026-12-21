@@ -1,3 +1,4 @@
+import { navigateSettings } from './settings-navigation';
 import { uiButton, uiInput } from './ui-controls';
 import { isWindowsPlatform, isMacPlatform } from './app-state';
 import { setupSettingsDiscovery } from './settings-discovery';
@@ -17,9 +18,6 @@ export interface SettingsPanelOptions {
   onSettingsChange: (settings: AppSettings) => void;
   onLanguageChange: () => void;
 }
-
-/** Old tab names that links or callers may still pass. */
-const LEGACY_TABS: Record<string, string> = { general: 'appearance' };
 
 export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivElement {
   const { onSettingsChange, onLanguageChange } = options;
@@ -67,14 +65,13 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
   search.spellcheck = false;
   sidebar.appendChild(search);
 
-  const navButtons: HTMLButtonElement[] = [];
   for (const page of pages) {
     const btn = uiButton('settings-nav-item');
     btn.dataset.tab = page.key;
     btn.innerHTML = `<span class="settings-nav-icon">${page.icon}</span><span class="settings-nav-label"></span>`;
     btn.querySelector('.settings-nav-label')!.textContent = page.label;
     sidebar.appendChild(btn);
-    navButtons.push(btn);
+    btn.onclick = () => activateTab(page.key);
 
     page.el.classList.add('settings-tab-content');
     page.el.dataset.tab = page.key;
@@ -93,17 +90,10 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
   createOverlayScrollbar({ viewport: contentWrapper, container: contentWrapper });
   panel.appendChild(contentWrapper);
 
-  let activeKey = pages[0].key;
   function activateTab(key: string): void {
-    activeKey = key;
     panel.dataset.tab = key;
-    if (discovery) {
-      search.value = '';
-      discovery.filter();
-    } else {
-      if (search.value) { search.value = ''; applySearch(); }
-      navButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === key));
-    }
+    search.value = '';
+    discovery?.filter();
     for (const page of pages) {
       const on = page.key === key;
       page.el.classList.toggle('active', on);
@@ -112,51 +102,8 @@ export function createSettingsPanel(options: SettingsPanelOptions): HTMLDivEleme
     contentWrapper.scrollTop = 0;
   }
 
-  sidebar.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.settings-nav-item');
-    if (btn?.dataset.tab && navButtons.includes(btn)) activateTab(btn.dataset.tab);
-  });
-
-  // Search filters the card rows of every page at once. About is not laid
-  // out as rows, so it only shows up when its own name matches.
-  function applySearch(): void {
-    const q = search.value.trim().toLowerCase();
-    panel.classList.toggle('settings-searching', !!q);
-    let anyShown = false;
-    for (const page of pages) {
-      const pageHit = !!q && page.label.toLowerCase().includes(q);
-      let pageShown = false;
-      for (const group of page.el.querySelectorAll<HTMLElement>('.settings-group')) {
-        const groupHit = pageHit || (!!q && (group.querySelector('.settings-group-title')?.textContent ?? '').toLowerCase().includes(q));
-        let groupShown = false;
-        for (const row of group.querySelectorAll<HTMLElement>('.settings-card > *')) {
-          const hit = !q || groupHit || (row.textContent ?? '').toLowerCase().includes(q);
-          row.classList.toggle('settings-search-miss', !hit);
-          if (hit && row.style.display !== 'none') groupShown = true;
-        }
-        group.classList.toggle('settings-search-miss', !groupShown);
-        pageShown ||= groupShown;
-      }
-      if (!page.searchable) pageShown = pageHit;
-      page.el.classList.toggle('settings-search-hit', !!q && pageShown);
-      anyShown ||= pageShown;
-    }
-    navButtons.forEach((b) => b.classList.toggle('active', !q && b.dataset.tab === activeKey));
-    noResults.hidden = !q || anyShown;
-    contentWrapper.scrollTop = 0;
-  }
-  if (isWindowsPlatform || isMacPlatform) {
-    discovery = setupSettingsDiscovery(panel, pages, () => current, activateTab);
-  } else {
-    search.addEventListener('input', applySearch);
-    search.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && search.value) { e.preventDefault(); search.value = ''; applySearch(); }
-    });
-  }
-
-  const wanted = options.initialTab ? (LEGACY_TABS[options.initialTab] ?? options.initialTab) : '';
-  const shortcut = discovery && ['common', 'modified'].includes(wanted);
-  activateTab(shortcut || pages.some(p => p.key === wanted) ? wanted : pages[0].key);
+  discovery = setupSettingsDiscovery(panel, pages, () => current, activateTab);
+  if (!options.initialTab || !navigateSettings(panel, options.initialTab)) activateTab(pages[0].key);
 
   return panel;
 }

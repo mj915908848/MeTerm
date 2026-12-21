@@ -1,3 +1,4 @@
+import { settingLabel } from './settings-layout';
 import { uiButton, uiInput } from './ui-controls';
 import { icon as uiIcon } from './icons';
 // ─── Settings UI: Agent Permission & Audit ────────────────
@@ -40,19 +41,6 @@ export function createPermissionModeRow(
   select.onchange = () => update({ aiPermissionMode: select.value as PermissionMode });
   row.appendChild(select.el);
   return row;
-}
-
-/** A row's name, with an optional line of explanation under it. */
-export function settingLabel(text: string, hint?: string): HTMLLabelElement {
-  const label = document.createElement('label');
-  label.textContent = text;
-  if (hint) {
-    const small = document.createElement('small');
-    small.className = 'settings-row-hint';
-    small.textContent = hint;
-    label.appendChild(small);
-  }
-  return label;
 }
 
 // ─── Permission Rules Editor ───────────────────────────────

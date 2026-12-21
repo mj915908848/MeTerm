@@ -11,7 +11,7 @@ import { readTextFile } from '@tauri-apps/plugin-fs';
 import { exportConnectionsToFile, formatSSHExportResult, importConnectionsFromJSON } from './ssh';
 import { createSettingsSelect } from './custom-select';
 import { escapeHtml } from './status-bar';
-import { createGroup, createPage, switchRow, SETTINGS_ICONS, type SettingsPage } from './settings-layout';
+import { advancedRows, createGroup, createPage, rangeRow, switchRow, SETTINGS_ICONS, type SettingsPage } from './settings-layout';
 import { createCommandAssistRows } from './settings-command-assist';
 import { createTerminalInputRows } from './settings-terminal-input';
 import { createSnippetRows } from './settings-snippets';
@@ -161,101 +161,22 @@ export function createGeneralPages(
   hint(bgImageSection, t('backgroundImageHint'));
 
   // --- Background Image Strength (only with an image) ---
-  const bgStrengthSection = document.createElement('div');
-  bgStrengthSection.className = 'settings-section settings-inline settings-row-sub';
-  bgStrengthSection.innerHTML = `
-    <label for="bg-strength-slider">${t('backgroundImageStrength')}</label>
-    <div class="settings-range">
-      <input type="range" class="settings-slider" id="bg-strength-slider" min="20" max="100" value="${current.backgroundImageStrength}">
-      <output for="bg-strength-slider" id="bg-strength-value">${current.backgroundImageStrength}%</output>
-    </div>
-  `;
-  const bgStrengthSlider = bgStrengthSection.querySelector('#bg-strength-slider') as HTMLInputElement;
-  const bgStrengthValue = bgStrengthSection.querySelector('#bg-strength-value') as HTMLSpanElement;
-  bgStrengthSlider.oninput = () => {
-    const backgroundImageStrength = parseInt(bgStrengthSlider.value, 10);
-    bgStrengthValue.textContent = `${backgroundImageStrength}%`;
-    update({ backgroundImageStrength });
-  };
+  const percent = (value: number) => value + '%';
+  const pixels = (value: number) => value + 'px';
+  const bgStrengthSection = rangeRow(t('backgroundImageStrength'), 'bg-strength-slider', 20, 100, 1,
+    current.backgroundImageStrength, percent, backgroundImageStrength => update({ backgroundImageStrength }));
+  bgStrengthSection.classList.add('settings-row-sub');
   show(bgStrengthSection, !!current.backgroundImage);
+  const opacitySection = rangeRow(t('opacity'), 'opacity-slider', 20, 100, 1,
+    current.opacity, percent, opacity => update({ opacity }), t('opacityHint'));
+  const aiBarOpacitySection = rangeRow(t('aiBarOpacity'), 'ai-bar-opacity-slider', 20, 100, 1,
+    current.aiBarOpacity, percent, aiBarOpacity => update({ aiBarOpacity }), t('aiBarOpacityHint'));
+  const vibrancySection = switchRow('vibrancy-toggle', t('enableVibrancy'), current.enableVibrancy,
+    enableVibrancy => update({ enableVibrancy }), t('vibrancyHint'));
 
-  // --- Opacity ---
-  const opacitySection = document.createElement('div');
-  opacitySection.className = 'settings-section settings-inline';
-  opacitySection.innerHTML = `
-    <label for="opacity-slider">${t('opacity')}</label>
-    <div class="settings-range">
-      <input type="range" class="settings-slider" id="opacity-slider" min="20" max="100" value="${current.opacity}">
-      <output for="opacity-slider" id="opacity-value">${current.opacity}%</output>
-    </div>
-  `;
-  const opacitySlider = opacitySection.querySelector('#opacity-slider') as HTMLInputElement;
-  const opacityValue = opacitySection.querySelector('#opacity-value') as HTMLSpanElement;
-  function paintRange(input: HTMLInputElement) {
-    const percent = 100 * (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min));
-    input.style.setProperty('--position', percent + '%');
-  }
-  opacitySlider.oninput = () => {
-    const opacity = parseInt(opacitySlider.value, 10);
-    opacityValue.textContent = `${opacity}%`;
-    update({ opacity });
-  };
-  hint(opacitySection, t('opacityHint'));
-
-  // --- AI Bar Opacity ---
-  const aiBarOpacitySection = document.createElement('div');
-  aiBarOpacitySection.className = 'settings-section settings-inline';
-  aiBarOpacitySection.innerHTML = `
-    <label for="ai-bar-opacity-slider">${t('aiBarOpacity')}</label>
-    <div class="settings-range">
-      <input type="range" class="settings-slider" id="ai-bar-opacity-slider" min="20" max="100" value="${current.aiBarOpacity}">
-      <output for="ai-bar-opacity-slider" id="ai-bar-opacity-value">${current.aiBarOpacity}%</output>
-    </div>
-  `;
-  const aiBarOpacitySlider = aiBarOpacitySection.querySelector('#ai-bar-opacity-slider') as HTMLInputElement;
-  const aiBarOpacityValue = aiBarOpacitySection.querySelector('#ai-bar-opacity-value') as HTMLSpanElement;
-  aiBarOpacitySlider.oninput = () => {
-    const val = parseInt(aiBarOpacitySlider.value, 10);
-    aiBarOpacityValue.textContent = `${val}%`;
-    update({ aiBarOpacity: val });
-  };
-  hint(aiBarOpacitySection, t('aiBarOpacityHint'));
-
-  // --- Vibrancy (Background Blur) Toggle ---
-  const vibrancySection = document.createElement('div');
-  vibrancySection.className = 'settings-section settings-inline';
-  vibrancySection.innerHTML = `
-    <label>${t('enableVibrancy')}</label>
-    <label class="settings-toggle">
-      <input type="checkbox" id="vibrancy-toggle" ${current.enableVibrancy ? 'checked' : ''}>
-      <span class="settings-toggle-slider"></span>
-    </label>
-  `;
-  const vibrancyToggle = vibrancySection.querySelector('#vibrancy-toggle') as HTMLInputElement;
-  vibrancyToggle.onchange = () => {
-    update({ enableVibrancy: vibrancyToggle.checked });
-  };
-  for (const slider of [opacitySlider, aiBarOpacitySlider, bgStrengthSlider]) {
-    paintRange(slider);
-    slider.addEventListener('input', () => paintRange(slider));
-  }
-  hint(vibrancySection, t('vibrancyHint'));
-
-  // --- Font Size ---
-  const fontSection = document.createElement('div');
-  fontSection.className = 'settings-section settings-inline';
-  fontSection.innerHTML = `
-    <label>${t('fontSize')}: <span id="font-value">${current.fontSize}px</span></label>
-    <input type="range" class="settings-slider" id="font-slider" min="10" max="24" value="${current.fontSize}">
-  `;
-  const fontSlider = fontSection.querySelector('#font-slider') as HTMLInputElement;
-  const fontValue = fontSection.querySelector('#font-value') as HTMLSpanElement;
-  fontSlider.oninput = () => {
-    const fontSize = parseInt(fontSlider.value, 10);
-    fontValue.textContent = `${fontSize}px`;
-    update({ fontSize });
-  };
-  hint(fontSection, t('fontSizeHint'));
+  const fontSection = rangeRow(t('fontSize'), 'font-slider', 10, 24, 1,
+    current.fontSize, pixels, fontSize => update({ fontSize }), t('fontSizeHint'));
+  const fontSlider = fontSection.querySelector('input')!;
 
   // --- Font Family ---
   const fontFamilySection = document.createElement('div');
@@ -341,22 +262,9 @@ export function createGeneralPages(
   fontWeightSelect.onchange = () => { update({ fontWeight: Number(fontWeightSelect.value) }); };
 
   // --- Font Options (Nerd Font / Ligatures) ---
-  const fontOptsSection = document.createElement('div');
-  fontOptsSection.className = 'settings-section';
-  const fontOptsGroup = document.createElement('div');
-  fontOptsGroup.className = 'settings-checkbox-group';
-  fontOptsGroup.innerHTML = `
-    <label><input type="checkbox" id="nerd-font-toggle" ${current.enableNerdFont ? 'checked' : ''}> ${t('enableNerdFont')}</label>
-    <label><input type="checkbox" id="ligatures-toggle" ${current.enableLigatures ? 'checked' : ''}> ${t('enableLigatures')}</label>
-    <label><input type="checkbox" id="sharpness-toggle" ${current.fontSharpness ? 'checked' : ''}> ${t('fontSharpness')}</label>
-  `;
-  fontOptsSection.appendChild(fontOptsGroup);
-  const nerdToggle = fontOptsGroup.querySelector('#nerd-font-toggle') as HTMLInputElement;
-  const ligToggle = fontOptsGroup.querySelector('#ligatures-toggle') as HTMLInputElement;
-  const sharpnessToggle = fontOptsGroup.querySelector('#sharpness-toggle') as HTMLInputElement;
-  nerdToggle.onchange = () => { update({ enableNerdFont: nerdToggle.checked }); };
-  ligToggle.onchange = () => { update({ enableLigatures: ligToggle.checked }); };
-  sharpnessToggle.onchange = () => { update({ fontSharpness: sharpnessToggle.checked }); };
+  const ligatures = switchRow('ligatures-toggle', t('enableLigatures'), current.enableLigatures,
+    enableLigatures => update({ enableLigatures }), t('fontFeatureHint'));
+  const ligToggle = ligatures.querySelector('input')!;
 
   // --- Encoding ---
   const encodingSection = document.createElement('div');
@@ -417,49 +325,33 @@ export function createGeneralPages(
   updateFontToggles();
 
   // --- Context Menu Integration ---
-  const ctxMenuSection = document.createElement('div');
-  ctxMenuSection.className = 'settings-section settings-inline';
-  ctxMenuSection.innerHTML = `
-    <label>${t(isMacPlatform ? 'contextMenuIntegrationMac' : 'contextMenuIntegrationWin')}</label>
-    <label class="settings-toggle">
-      <input type="checkbox" id="context-menu-toggle">
-      <span class="settings-toggle-slider"></span>
-    </label>
-  `;
-  const ctxMenuToggle = ctxMenuSection.querySelector('#context-menu-toggle') as HTMLInputElement;
-
-  // Check initial state
-  invoke<boolean>('is_context_menu_registered').then((registered) => {
-    ctxMenuToggle.checked = registered;
-  }).catch(() => { /* ignore */ });
-
-  ctxMenuToggle.onchange = async () => {
-    try {
-      if (ctxMenuToggle.checked) {
-        await invoke('register_context_menu');
-      } else {
-        await invoke('unregister_context_menu');
+  const ctxMenuSection = switchRow('context-menu-toggle',
+    t(isMacPlatform ? 'contextMenuIntegrationMac' : 'contextMenuIntegrationWin'), false, async enabled => {
+      ctxMenuToggle.disabled = true;
+      status.textContent = '';
+      try {
+        await invoke(enabled ? 'register_context_menu' : 'unregister_context_menu');
+      } catch {
+        ctxMenuToggle.checked = !enabled;
+        status.textContent = t('settingsIntegrationError');
+      } finally {
+        ctxMenuToggle.disabled = false;
       }
-    } catch (err) {
-      console.error('Context menu toggle failed:', err);
-      ctxMenuToggle.checked = !ctxMenuToggle.checked; // revert on failure
-    }
-  };
+    });
+  const status = document.createElement('small');
+  status.className = 'settings-row-hint';
+  status.setAttribute('role', 'status');
+  ctxMenuSection.querySelector('.settings-switch-text')!.append(status);
+  const ctxMenuToggle = ctxMenuSection.querySelector('input')!;
+  ctxMenuToggle.disabled = true;
+  invoke<boolean>('is_context_menu_registered').then(registered => {
+    ctxMenuToggle.checked = registered;
+    ctxMenuToggle.disabled = false;
+  }).catch(() => { status.textContent = t('settingsIntegrationUnavailable'); });
 
   // --- File Manager Font Size ---
-  const fileManagerFontSection = document.createElement('div');
-  fileManagerFontSection.className = 'settings-section settings-inline';
-  fileManagerFontSection.innerHTML = `
-    <label>${t('fileManagerFontSize')}: <span id="fm-font-value">${current.fileManagerFontSize}px</span></label>
-    <input type="range" class="settings-slider" id="fm-font-slider" min="10" max="18" value="${current.fileManagerFontSize}">
-  `;
-  const fmFontSlider = fileManagerFontSection.querySelector('#fm-font-slider') as HTMLInputElement;
-  const fmFontValue = fileManagerFontSection.querySelector('#fm-font-value') as HTMLSpanElement;
-  fmFontSlider.oninput = () => {
-    const fileManagerFontSize = parseInt(fmFontSlider.value, 10);
-    fmFontValue.textContent = `${fileManagerFontSize}px`;
-    update({ fileManagerFontSize });
-  };
+  const fileManagerFontSection = rangeRow(t('fileManagerFontSize'), 'fm-font-slider', 10, 18, 1,
+    current.fileManagerFontSize, pixels, fileManagerFontSize => update({ fileManagerFontSize }));
 
   // --- File Manager Mode (drawer / sidebar) ---
   const fmModeSection = document.createElement('div');
@@ -493,14 +385,6 @@ export function createGeneralPages(
   hint(fileOpenSection, t('fileOpenPreferenceHint'));
 
   // --- Thumbnail Toggle + Preview Refresh Rate ---
-  const thumbSection = document.createElement('div');
-  thumbSection.className = 'settings-section';
-  const thumbGroup = document.createElement('div');
-  thumbGroup.className = 'settings-checkbox-group';
-  thumbGroup.innerHTML = `<label><input type="checkbox" id="enable-thumbnail-toggle" ${current.enableThumbnail ? 'checked' : ''}> ${t('enableThumbnail')}</label>`;
-  thumbSection.appendChild(thumbGroup);
-  const thumbCheckbox = thumbGroup.querySelector('#enable-thumbnail-toggle') as HTMLInputElement;
-
   const rateSection = document.createElement('div');
   rateSection.className = 'settings-section';
   rateSection.innerHTML = `<label>${t('previewRefreshRate')}</label>`;
@@ -519,13 +403,12 @@ export function createGeneralPages(
     const previewRefreshRate = parseInt(rateSelect.value, 10);
     update({ previewRefreshRate });
   };
-  // Show/hide refresh rate based on thumbnail toggle
-  const updateRateVisibility = () => { rateSection.style.display = thumbCheckbox.checked ? '' : 'none'; };
-  updateRateVisibility();
-  thumbCheckbox.addEventListener('change', () => {
-    update({ enableThumbnail: thumbCheckbox.checked });
-    updateRateVisibility();
-  });
+  show(rateSection, current.enableThumbnail);
+  const thumbnails = switchRow('enable-thumbnail-toggle', t('enableThumbnail'), current.enableThumbnail,
+    enableThumbnail => {
+      show(rateSection, enableThumbnail);
+      update({ enableThumbnail });
+    }, t('enableThumbnailHint'));
 
   // --- SSH tab title ---
   const titleSection = document.createElement('div');
@@ -544,37 +427,19 @@ export function createGeneralPages(
   hint(titleSection, t('sshTabTitleHint'));
 
   // --- Remember Options ---
-  const rememberSection = document.createElement('div');
-  rememberSection.className = 'settings-section';
-  const rememberGroup = document.createElement('div');
-  rememberGroup.className = 'settings-checkbox-group';
-  rememberGroup.innerHTML = `
-    <label><input type="checkbox" id="remember-window-size" ${current.rememberWindowSize ? 'checked' : ''}> ${t('rememberWindowSize')}</label>
-    <label><input type="checkbox" id="remember-drawer-layout" ${current.rememberDrawerLayout ? 'checked' : ''}> ${t('rememberDrawerLayout')}</label>
-    <label><input type="checkbox" id="terminal-notifications-toggle" ${current.enableTerminalNotifications ? 'checked' : ''}> ${t('enableTerminalNotifications')}</label>
-    <label><input type="checkbox" id="file-link-confirm-toggle" ${!current.fileLinkSkipConfirm ? 'checked' : ''}> ${t('fileLinkSkipConfirmSetting')}</label>
-    <label><input type="checkbox" id="auto-new-session-toggle" ${current.autoNewSession ? 'checked' : ''}> ${t('autoNewSession')}</label>
-    <label><input type="checkbox" id="auto-open-ai-toggle" ${current.autoOpenAiOnConnect ? 'checked' : ''}> ${t('autoOpenAiOnConnect')}</label>
-    <label><input type="checkbox" id="auto-restore-ai-history-toggle" ${current.autoRestoreAiHistoryOnConnect ? 'checked' : ''}> ${t('autoRestoreAiHistoryOnConnect')}</label>
-  `;
-  rememberSection.appendChild(rememberGroup);
-  const windowSizeCheckbox = rememberGroup.querySelector('#remember-window-size') as HTMLInputElement;
-  const drawerLayoutCheckbox = rememberGroup.querySelector('#remember-drawer-layout') as HTMLInputElement;
-  const termNotifToggle = rememberGroup.querySelector('#terminal-notifications-toggle') as HTMLInputElement;
-  const fileLinkConfirmToggle = rememberGroup.querySelector('#file-link-confirm-toggle') as HTMLInputElement;
-  windowSizeCheckbox.onchange = () => { update({ rememberWindowSize: windowSizeCheckbox.checked }); };
-  drawerLayoutCheckbox.onchange = () => { update({ rememberDrawerLayout: drawerLayoutCheckbox.checked }); };
-  termNotifToggle.onchange = () => { update({ enableTerminalNotifications: termNotifToggle.checked }); };
-  fileLinkConfirmToggle.onchange = () => { update({ fileLinkSkipConfirm: !fileLinkConfirmToggle.checked }); };
-  const autoNewSessionToggle = rememberGroup.querySelector('#auto-new-session-toggle') as HTMLInputElement;
-  autoNewSessionToggle.onchange = () => { update({ autoNewSession: autoNewSessionToggle.checked }); };
-  const autoOpenAiToggle = rememberGroup.querySelector('#auto-open-ai-toggle') as HTMLInputElement;
-  const autoRestoreAiToggle = rememberGroup.querySelector('#auto-restore-ai-history-toggle') as HTMLInputElement;
-  autoOpenAiToggle.onchange = () => {
-    update({ autoOpenAiOnConnect: autoOpenAiToggle.checked });
-    show(autoRestoreAiRow, autoOpenAiToggle.checked);
-  };
-  autoRestoreAiToggle.onchange = () => update({ autoRestoreAiHistoryOnConnect: autoRestoreAiToggle.checked });
+  const drawerLayoutRow = switchRow('remember-drawer-layout', t('rememberDrawerLayout'), current.rememberDrawerLayout,
+    rememberDrawerLayout => update({ rememberDrawerLayout }));
+  drawerLayoutRow.classList.add('settings-row-sub');
+  show(drawerLayoutRow, current.fileManagerMode === 'drawer');
+  const autoRestoreAiRow = switchRow('auto-restore-ai-history-toggle', t('autoRestoreAiHistoryOnConnect'),
+    current.autoRestoreAiHistoryOnConnect, autoRestoreAiHistoryOnConnect => update({ autoRestoreAiHistoryOnConnect }));
+  autoRestoreAiRow.classList.add('settings-row-sub');
+  show(autoRestoreAiRow, current.autoOpenAiOnConnect);
+  const autoOpenAi = switchRow('auto-open-ai-toggle', t('autoOpenAiOnConnect'), current.autoOpenAiOnConnect,
+    autoOpenAiOnConnect => {
+      show(autoRestoreAiRow, autoOpenAiOnConnect);
+      update({ autoOpenAiOnConnect });
+    }, t('autoOpenAiOnConnectHint'));
 
   // SSH Connections import/export
   const sshIoSection = document.createElement('div');
@@ -647,19 +512,6 @@ export function createGeneralPages(
   sshConfigStatus.setAttribute('role', 'status');
   sshConfigSection.append(sshConfigLabel, createOpenSshImportButton(sshConfigStatus), sshConfigStatus);
 
-  const check = (root: HTMLElement, id: string, hintText?: string) => {
-    const row = switchRow(root.querySelector<HTMLInputElement>('#' + id));
-    return hintText ? hint(row, hintText) : row;
-  };
-  // Rows that show or hide with another setting.
-  const drawerLayoutRow = check(rememberGroup, 'remember-drawer-layout');
-  drawerLayoutRow?.classList.add('settings-row-sub');
-  show(drawerLayoutRow, current.fileManagerMode === 'drawer');
-  const autoRestoreAiRow = check(rememberGroup, 'auto-restore-ai-history-toggle');
-  autoRestoreAiRow?.classList.add('settings-row-sub');
-  show(autoRestoreAiRow, current.autoOpenAiOnConnect);
-  const fontFeatureHint = t('fontFeatureHint');
-
   const page = (key: string, label: string, icon: string, groups: HTMLElement[]): SettingsPage =>
     ({ key, label, icon, el: createPage(label, groups), searchable: true });
 
@@ -671,34 +523,46 @@ export function createGeneralPages(
     ]),
     page('terminal', t('settingsPageTerminal'), SETTINGS_ICONS.terminal, [
       createGroup(t('settingsGroupFont'), [
-        fontSection, fontFamilySection, sample, cjkFontSection, fontWeightSection,
-        check(fontOptsGroup, 'nerd-font-toggle', fontFeatureHint), check(fontOptsGroup, 'ligatures-toggle', fontFeatureHint),
-        check(fontOptsGroup, 'sharpness-toggle', t('fontSharpnessHint')),
+        fontSection, fontFamilySection, sample,
+        ...advancedRows('font', t('settingsAdvanced'), t('settingsFontAdvanced'), [
+          cjkFontSection, fontWeightSection,
+          switchRow('nerd-font-toggle', t('enableNerdFont'), current.enableNerdFont,
+            enableNerdFont => {
+              current.enableNerdFont = enableNerdFont;
+              previewFont();
+              update({ enableNerdFont });
+            }, t('fontFeatureHint')),
+          ligatures,
+          switchRow('sharpness-toggle', t('fontSharpness'), current.fontSharpness,
+            fontSharpness => update({ fontSharpness }), t('fontSharpnessHint')),
+        ]),
       ]),
       createGroup(t('settingsGroupShell'), [shellSection, encodingSection]),
       createGroup(t('settingsGroupTerminalBehavior'), [
         ...createTerminalInputRows(current, update),
-        check(rememberGroup, 'terminal-notifications-toggle', t('terminalNotificationsHint')),
-        check(rememberGroup, 'file-link-confirm-toggle', t('fileLinkConfirmHint')),
+        switchRow('terminal-notifications-toggle', t('enableTerminalNotifications'), current.enableTerminalNotifications,
+          enableTerminalNotifications => update({ enableTerminalNotifications }), t('terminalNotificationsHint')),
+        switchRow('file-link-confirm-toggle', t('fileLinkSkipConfirmSetting'), !current.fileLinkSkipConfirm,
+          confirm => update({ fileLinkSkipConfirm: !confirm }), t('fileLinkConfirmHint')),
       ]),
       createGroup(t('settingsGroupCommandAssist'), createCommandAssistRows(current, update)),
       createGroup(t('settingsGroupSnippets'), createSnippetRows(current, update)),
     ]),
-    page('files', t('settingsPageFileManager'), SETTINGS_ICONS.files, [
-      createGroup(t('settingsGroupFmDisplay'), [fmModeSection, drawerLayoutRow, fileManagerFontSection]),
-      createGroup(t('settingsGroupFmOpen'), [fileOpenSection]),
-    ]),
     page('window', t('settingsPageTabsWindows'), SETTINGS_ICONS.window, [
       createGroup(t('settingsGroupWindow'), [
-        check(rememberGroup, 'auto-new-session-toggle', t('autoNewSessionHint')),
-        check(rememberGroup, 'remember-window-size', t('rememberWindowSizeHint')),
+        switchRow('auto-new-session-toggle', t('autoNewSession'), current.autoNewSession,
+          autoNewSession => update({ autoNewSession }), t('autoNewSessionHint')),
+        switchRow('remember-window-size', t('rememberWindowSize'), current.rememberWindowSize,
+          rememberWindowSize => update({ rememberWindowSize }), t('rememberWindowSizeHint')),
       ]),
-      createGroup(t('settingsGroupTabs'), [titleSection, check(thumbGroup, 'enable-thumbnail-toggle', t('enableThumbnailHint')), rateSection]),
+      createGroup(t('settingsGroupTabs'), [titleSection, thumbnails, rateSection]),
       createGroup(t('settingsGroupSystem'), [ctxMenuSection]),
     ]),
     page('connections', t('settingsPageConnections'), SETTINGS_ICONS.connections, [
-      createGroup(t('settingsGroupOnConnect'), [check(rememberGroup, 'auto-open-ai-toggle', t('autoOpenAiOnConnectHint')), autoRestoreAiRow]),
+      createGroup(t('settingsGroupOnConnect'), [autoOpenAi, autoRestoreAiRow]),
       createGroup(t('settingsGroupImportExport'), [sshIoSection, sshConfigSection]),
+      createGroup(t('settingsPageFileManager'), [fmModeSection, drawerLayoutRow, fileManagerFontSection], 'settings-files'),
+      createGroup(t('settingsGroupFmOpen'), [fileOpenSection]),
     ]),
   ];
 }

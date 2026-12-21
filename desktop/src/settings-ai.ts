@@ -11,7 +11,7 @@ import { flushSettingsSecrets } from './settings-secrets';
 import { createSettingsSelect } from './custom-select';
 import { THINKING_BUDGET_TIERS } from './ai-thinking-budget';
 import { CHAT_HISTORY_LIMITS } from './ai-chat-history-store';
-import { createGroup, createPage } from './settings-layout';
+import { advancedRows, createGroup, createPage, rangeRow, settingLabel, switchRow } from './settings-layout';
 import { EXPERIENCE_SETTING, suggestionsEnabled } from './ai-experience';
 import { supportsHostMemory, supportsAgentStats } from './app-state';
 import { createPersonalPreferences } from './settings-ai-personal';
@@ -20,7 +20,6 @@ import {
   createPermissionModeRow,
   createPermissionRulesEditor,
   createAuditLogRow,
-  settingLabel,
 } from './settings-ai-permission';
 
 const EYE_ICON = uiIcon('eye', 14);
@@ -83,48 +82,6 @@ function settingRow(text: string, control: HTMLElement, hint?: string): HTMLDivE
   row.className = 'settings-section';
   row.appendChild(settingLabel(text, hint));
   row.appendChild(control);
-  return row;
-}
-
-/** A card row ending in a switch. */
-function switchRow(id: string, text: string, checked: boolean, onChange: (on: boolean) => void, hint?: string): HTMLLabelElement {
-  const row = document.createElement('label');
-  row.className = 'settings-switch-row';
-  const label = settingLabel(text, hint);
-  const span = document.createElement('span');
-  span.className = 'settings-switch-text';
-  span.append(...label.childNodes);
-  const input = uiInput('checkbox');
-  input.id = id;
-  input.checked = checked;
-  input.onchange = () => onChange(input.checked);
-  row.append(span, input);
-  return row;
-}
-
-/** A slider row whose current value is shown after its name. */
-function mkSliderRow(
-  label: string, id: string, min: number, max: number, step: number, value: number,
-  fmt: (v: number) => string, onChange: (v: number) => void, hint?: string,
-): HTMLDivElement {
-  const slider = uiInput('range', 'settings-slider');
-  slider.id = id;
-  slider.min = String(min);
-  slider.max = String(max);
-  slider.step = String(step);
-  slider.value = String(value);
-  const row = settingRow(label, slider, hint);
-  const valSpan = document.createElement('span');
-  valSpan.className = 'ai-slider-value';
-  valSpan.textContent = fmt(value);
-  const name = row.querySelector('label')!;
-  name.insertBefore(valSpan, name.firstChild!.nextSibling);
-  name.insertBefore(document.createTextNode(': '), valSpan);
-  slider.oninput = () => {
-    const v = parseFloat(slider.value);
-    valSpan.textContent = fmt(v);
-    onChange(v);
-  };
   return row;
 }
 
@@ -422,7 +379,7 @@ function createReplyRows(
   current: AppSettings,
   update: (patch: Partial<AppSettings>) => void,
 ): HTMLElement[] {
-  const maxTokensRow = mkSliderRow(t('aiMaxTokens'), 'ai-tokens-slider', 256, 16384, 256, current.aiMaxTokens,
+  const maxTokensRow = rangeRow(t('aiMaxTokens'), 'ai-tokens-slider', 256, 16384, 256, current.aiMaxTokens,
     (v) => `${v}`, (v) => update({ aiMaxTokens: v }), t('aiMaxTokensHint'));
 
   // Reasoning-token cap, paired with the thinking toggle. Sent as a
@@ -458,37 +415,28 @@ function createAgentRows(
 ): HTMLElement[] {
   // Max steps slider + Unlimited checkbox
   const isUnlimited = current.aiAgentMaxIterations === 0;
-  const iterRow = mkSliderRow(t('aiAgentMaxIterations'), 'ai-iter-slider', 1, 60, 1,
+  const iterRow = rangeRow(t('aiAgentMaxIterations'), 'ai-iter-slider', 1, 60, 1,
     isUnlimited ? 30 : current.aiAgentMaxIterations,
     (v) => `${v}`, (v) => update({ aiAgentMaxIterations: v }));
   const iterSlider = iterRow.querySelector('#ai-iter-slider') as HTMLInputElement;
-  const iterValSpan = iterRow.querySelector('.ai-slider-value') as HTMLSpanElement;
-
-  const iterControl = document.createElement('div');
-  iterControl.className = 'ai-iter-control';
-  iterSlider.replaceWith(iterControl);
-  iterControl.appendChild(iterSlider);
+  const iterControl = iterRow.querySelector<HTMLElement>('.settings-range')!;
+  iterControl.classList.add('ai-iter-control');
+  const iterValue = iterControl.querySelector('output')!;
   const unlimitedLabel = document.createElement('label');
   unlimitedLabel.className = 'ai-unlimited-label';
   unlimitedLabel.innerHTML = `<input type="checkbox" id="ai-iter-unlimited" ${isUnlimited ? 'checked' : ''}> ${t('aiAgentUnlimited')}`;
   iterControl.appendChild(unlimitedLabel);
 
   const unlimitedCb = unlimitedLabel.querySelector('#ai-iter-unlimited') as HTMLInputElement;
-  if (isUnlimited) {
-    iterSlider.disabled = true;
-    iterValSpan.textContent = '∞';
+  function showLimit() {
+    iterSlider.disabled = unlimitedCb.checked;
+    iterValue.value = unlimitedCb.checked ? '∞' : iterSlider.value;
+    iterSlider.setAttribute('aria-valuetext', unlimitedCb.checked ? t('aiAgentUnlimited') : iterSlider.value);
   }
+  showLimit();
   unlimitedCb.onchange = () => {
-    if (unlimitedCb.checked) {
-      iterSlider.disabled = true;
-      iterValSpan.textContent = '∞';
-      update({ aiAgentMaxIterations: 0 });
-    } else {
-      iterSlider.disabled = false;
-      const v = parseFloat(iterSlider.value);
-      iterValSpan.textContent = `${v}`;
-      update({ aiAgentMaxIterations: v });
-    }
+    showLimit();
+    update({ aiAgentMaxIterations: unlimitedCb.checked ? 0 : iterSlider.valueAsNumber });
   };
 
   return [
@@ -655,37 +603,21 @@ function createChatHistoryRows(
 
 // ─── Advanced (folded into Replies) ────────────────────────
 
-/** Survives panel rebuilds, so an outside settings change keeps it open. */
-let advancedOpen = false;
-
 function createAdvancedRows(
   current: AppSettings,
   update: (patch: Partial<AppSettings>) => void,
 ): HTMLElement[] {
   const rows = [
-    mkSliderRow(t('aiTemperature'), 'ai-temp-slider', 0, 20, 1, Math.round(current.aiTemperature * 10),
+    rangeRow(t('aiTemperature'), 'ai-temp-slider', 0, 20, 1, Math.round(current.aiTemperature * 10),
       (v) => (v / 10).toFixed(1), (v) => update({ aiTemperature: v / 10 }), t('aiTemperatureHint')),
     // Input side of the context split: how much conversation history to
     // carry before compaction. Paired with aiMaxTokens (the output
     // reservation) — both feed shouldAutoCompact. Step is 32k, so the
     // default 128k sits exactly 4 steps up from the floor.
-    mkSliderRow(t('aiHistoryBudget'), 'ai-history-budget-slider', 32 * 1024, 1024 * 1024, 32 * 1024, current.aiHistoryBudgetTokens,
+    rangeRow(t('aiHistoryBudget'), 'ai-history-budget-slider', 32 * 1024, 1024 * 1024, 32 * 1024, current.aiHistoryBudgetTokens,
       (v) => `${Math.round(v / 1024)}k`, (v) => update({ aiHistoryBudgetTokens: v }), t('aiHistoryBudgetHint')),
-    mkSliderRow(t('aiContextLines'), 'ai-context-slider', 10, 200, 10, current.aiContextLines,
+    rangeRow(t('aiContextLines'), 'ai-context-slider', 10, 200, 10, current.aiContextLines,
       (v) => `${v}`, (v) => update({ aiContextLines: v }), t('aiContextLinesHint')),
   ];
-  for (const row of rows) row.classList.add('ai-advanced-row');
-
-  const toggle = uiButton('ai-advanced-toggle');
-  toggle.innerHTML = `<span class="ai-advanced-chevron" aria-hidden="true"></span><span></span><small class="settings-row-hint"></small>`;
-  toggle.children[1].textContent = t('aiGroupAdvanced');
-  toggle.children[2].textContent = t('aiAdvancedSummary');
-  // Rows stay in the card so settings search can still reach them; CSS
-  // hides them while the toggle says it is folded.
-  toggle.setAttribute('aria-expanded', String(advancedOpen));
-  toggle.onclick = () => {
-    advancedOpen = !advancedOpen;
-    toggle.setAttribute('aria-expanded', String(advancedOpen));
-  };
-  return [toggle, ...rows];
+  return advancedRows('reply', t('settingsAdvanced'), t('aiAdvancedSummary'), rows);
 }

@@ -7,6 +7,7 @@ import {
   flushSettingsSecrets,
 } from './themes';
 import { createSettingsPanel } from './settings';
+import { navigateSettings } from './settings-navigation';
 import { suppressNativeContextMenu } from './context-menu';
 import { initLanguage, setLanguage, t } from './i18n';
 import { emit, listen } from '@tauri-apps/api/event';
@@ -149,10 +150,8 @@ export function initSettingsWindow(): void {
 
   renderPanel();
   function navigate({ tab, query }: { tab?: string; query?: string }) {
-    if (tab) {
-      const buttons = container.querySelectorAll<HTMLElement>('.settings-nav-item');
-      Array.from(buttons).find(btn => btn.dataset.tab === tab)?.click();
-    }
+    const panel = container.querySelector<HTMLElement>('.settings-panel');
+    if (tab && panel) navigateSettings(panel, tab);
     const search = container.querySelector<HTMLInputElement>('.settings-discovery .settings-search');
     if (search && query) {
       search.value = query;
