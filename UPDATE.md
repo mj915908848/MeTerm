@@ -1,5 +1,61 @@
 # MeTerm 更新记录
 
+## v0.10.0-rc.2
+
+### 升级前请注意
+
+本候选版未进行 macOS 和 Windows 真机验收。建议升级前备份配置。依赖工作区或 JumpServer 的用户请继续使用 v0.9.0。
+
+### 相比 rc.1 的变化
+
+- 左侧文件树或底部文件抽屉可以与右侧 AI、监控或备忘同时使用。减少切换面板时的终端闪烁，修复提示框等背景透明问题。
+- 截图编码与 AI 文件操作移至后台。剪贴板图片上限为 4000 万像素。
+- 限制终端输入积压，改用二进制 IPC 传输，按终端解析进度控制高速输出。共享会话有其他正常客户端时，持续满载 5 秒的慢客户端会断开。
+- 拖放大文件时优先使用流式上传。无法取得本地路径且文件超过 50 MiB 时，请使用上传按钮。
+
+---
+
+## Changelog (English)
+
+### Before upgrading
+
+This candidate has not been tested on physical macOS or Windows devices. Back up your settings first. Stay on v0.9.0 if you require workspaces or JumpServer.
+
+### Changes since rc.1
+
+- Keep the file tree or bottom drawer open alongside AI, monitoring or notes. Reduced terminal flicker and fixed transparent tooltips.
+- Moved screenshot encoding and AI file operations off the UI thread. Clipboard images are limited to 40 megapixels.
+- Bounded terminal input, switched to binary IPC and paced output by parser progress. In shared sessions with healthy peers, a client at capacity for five seconds is disconnected.
+- Stream large dropped files when a local path is available. Otherwise use Upload for files over 50 MiB.
+
+## v0.10.0-rc.1
+
+### 升级前请注意
+
+这是候选版，尚未进行 macOS 和 Windows 真机验收。工作区和 JumpServer 堡垒机入口已移除。依赖这些功能的用户请继续使用 v0.9.0。建议升级前备份配置，回退到旧版时部分新偏好可能不会显示。
+
+### 桌面与连接
+
+- 统一工具栏图标、菜单、表单和弹窗。点击终端标签栏的「+」可选择新建连接的方式。
+- 重新整理设置分类，支持按组恢复默认值。返回连接列表时保留滚动位置和选择。
+- 优化 SSH 失败后的重连、编辑和诊断操作，减少切换文件侧栏时的终端重绘。
+- MeAgent 历史记录移至标题栏，精简权限提示，按需加载模型菜单，关闭会话时释放监听器。
+
+---
+
+## Changelog (English)
+
+### Before upgrading
+
+This release candidate has not been tested on physical macOS or Windows devices. Workspaces and JumpServer integration have been removed. Stay on v0.9.0 if you rely on either feature. Back up your configuration before upgrading. Older versions may not display preferences saved in this release.
+
+### Desktop and connections
+
+- Standardized toolbar icons, menus, forms and dialogs. Use **+** in the tab bar to choose how to start a session.
+- Reorganized settings and added per-group resets. Returning to the connection list preserves selection and scroll position.
+- Clarified reconnect, edit and diagnostic actions after SSH failures. Reduced terminal redraws when switching the file sidebar.
+- Moved MeAgent history to the header, simplified permission notices, loaded model menus on demand and released listeners when sessions close.
+
 ## v0.9.0
 
 ### 桌面界面与终端
