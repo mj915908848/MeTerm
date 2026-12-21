@@ -978,6 +978,7 @@ pub fn run() {
             commands::ipc_terminal::ipc_disconnect_session,
             commands::ipc_terminal::ipc_session_input,
             commands::ipc_terminal::ipc_session_resize,
+            commands::ipc_terminal::ipc_session_output_ack,
             commands::ipc_terminal::ipc_session_ping,
             commands::ipc_terminal::ipc_session_control,
             // ai

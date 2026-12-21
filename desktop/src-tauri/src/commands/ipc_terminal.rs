@@ -191,6 +191,25 @@ pub async fn ipc_session_resize(
     Ok(())
 }
 
+/// Acknowledge xterm parser consumption, including initial replay frames.
+#[tauri::command]
+pub async fn ipc_session_output_ack(
+    state: State<'_, Arc<ServerState>>,
+    session_id: String,
+    client_id: String,
+    conn_gen: u64,
+    total: u64,
+) -> Result<(), String> {
+    let session = state
+        .session_manager
+        .get(&session_id)
+        .ok_or("session not found")?;
+    if !session.ack_output(&client_id, conn_gen, total) {
+        return Err(IPC_CLIENT_STALE.into());
+    }
+    Ok(())
+}
+
 /// Ping a session (measures SSH RTT if applicable).
 #[tauri::command]
 pub async fn ipc_session_ping(

@@ -35,6 +35,38 @@ export class IpcTransport implements TerminalTransport {
   get connected(): boolean { return this._connected; }
   get clientId(): string | null { return this._clientId; }
 
+  // Count parser completions, not channel deliveries. Initial replay can
+  // finish before the connect invoke returns its generation.
+  private consumed = 0;
+  private reported = 0;
+  private reporting = false;
+
+  outputConsumed(frameBytes: number): void {
+    this.consumed += Math.max(1024, frameBytes);
+    this.flushConsumption();
+  }
+
+  private flushConsumption(): void {
+    if (this.reporting || !this._connected || this.consumed - this.reported < 128 * 1024) return;
+    const total = this.consumed;
+    this.reporting = true;
+    void invoke('ipc_session_output_ack', {
+      sessionId: this._sessionId, clientId: this._clientId, connGen: this._connGen, total,
+    }).then(() => {
+      this.reported = total;
+      this.reporting = false;
+      this.flushConsumption();
+    }, error => {
+      this.handleInvokeError('Output acknowledgement failed:', error);
+      if (!this._connected) return;
+      // Cumulative reports can be retried even if only the response was lost.
+      setTimeout(() => {
+        this.reporting = false;
+        this.flushConsumption();
+      }, 250);
+    });
+  }
+
   async connect(): Promise<{ client_id: string; role: string; cols: number; rows: number }> {
     // The backend sends raw bytes (`InvokeResponseBody::Raw`), which arrive as
     // an ArrayBuffer. Accept the old number[] shape too, defensively.
@@ -60,6 +92,7 @@ export class IpcTransport implements TerminalTransport {
     this._clientId = hello.client_id;
     this._connGen = hello.conn_gen;
     this._connected = true;
+    this.flushConsumption();
     return hello;
   }
 
