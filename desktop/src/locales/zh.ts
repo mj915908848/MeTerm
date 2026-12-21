@@ -335,8 +335,6 @@ export const zh = {
   aiPlaceholderCmd: '命令 ',
   aiPlaceholderAgent: ' 询问 MeAgent... ',
   aiCollapse: '收起',
-  aiLayoutSide: '侧边栏',
-  aiLayoutBottom: '底部',
   aiHistory: '历史',
   aiHistoryEmpty: '暂无命令历史',
   aiSearchHistory: '搜索命令历史...',

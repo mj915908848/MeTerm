@@ -763,35 +763,7 @@ html.vibrancy-active .tldr-popup {
   display: none;
 }
 
-/* Layout toggle button in chat header */
-.ai-chat-layout-toggle {
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  transition: color 0.15s, background 0.15s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-}
-.ai-chat-layout-toggle:hover {
-  color: var(--text-primary);
-  background: var(--fill);
-}
-[data-theme="light"] .ai-chat-layout-toggle:hover {
-  background: rgba(0, 0, 0, 0.06);
-}
-
-/* Hide minimize and layout toggle in side mode (toolbar has its own) */
-.ai-chat-panel--side .ai-chat-minimize,
-.ai-chat-panel--side .ai-chat-layout-toggle {
-  display: none;
-}
+.ai-chat-panel--side .ai-chat-minimize { display: none; }
 
 /* ============================================
    AI Side Input Area — bottom of side panel
@@ -1117,38 +1089,6 @@ html.vibrancy-active .ai-side-model-dropdown {
   max-width: 220px;
 }
 
-/* ── Tip row ── */
-.ai-empty-tip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 2px 0;
-  font-size: 11.5px;
-  color: var(--text-secondary, rgba(230, 230, 230, 0.5));
-  line-height: 1.5;
-}
-.ai-empty-tip-label {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  background: var(--fill-subtle);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  color: rgba(200, 200, 255, 0.7);
-  flex: 0 0 auto;
-}
-[data-theme="light"] .ai-empty-tip-label {
-  background: rgba(0, 0, 0, 0.05);
-  color: rgba(60, 60, 120, 0.7);
-}
-.ai-empty-tip-text {
-  flex: 1;
-  min-width: 0;
-}
-
 /* ── Compact mode (narrow panels / AI Bar compact) ── */
 @media (max-width: 480px) {
   .ai-empty-state {
@@ -1168,13 +1108,6 @@ html.vibrancy-active .ai-side-model-dropdown {
   .ai-empty-ctx-cwd {
     max-width: 140px;
   }
-}
-
-/* Chat is sidebar-only — the side/bottom layout toggle is retired (both the
-   chat-header toggle and the side-input toggle). */
-.ai-chat-layout-toggle,
-.ai-side-btn-layout {
-  display: none !important;
 }
 
 /* ── Light-theme overrides: white-on-light bubbles/code lose all contrast; use black. ── */
@@ -1466,3 +1399,30 @@ html.vibrancy-active .ai-host-notes-popover {
   flex: none;
 }
 :is(.platform-windows, .platform-macos) .ai-confirm-card.resolved :is(.ai-confirm-buttons, .ai-confirm-editor button) { display: none; }
+
+/* Native composer buttons share the toolbar's type and focus treatment. */
+.ai-model-trigger {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+:where(.ai-model-trigger, .ai-trust-item, .ai-bar-model-option) {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: start;
+  font-family: inherit;
+}
+#main-content :is(.ai-model-trigger, .ai-trust-item, .ai-bar-model-option):focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: -2px;
+}
+.ai-side-input-toolbar { position: relative; }
+.ai-side-input-toolbar .ai-bar-trust-switcher { position: static; }
+.ai-side-input-toolbar .ai-trust-dropdown { right: 0; max-width: 100%; box-sizing: border-box; }

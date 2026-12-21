@@ -1,3 +1,4 @@
+import { dismissComposerMenu } from './ai-composer-menu';
 import { uiButton } from './ui-controls';
 import { claimConversation, type ReleaseConversation } from './ai-conversation-owner';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -60,7 +61,7 @@ hideAgentPulse as hideAgentPulseFn,sinkAgentPulse as sinkAgentPulseFn,
 beginAssistantMessage as beginAssistantMessageFn,
 collapseActiveThinking as collapseActiveThinkingFn,
 finalizeMessage as finalizeMessageFn,
-appendSystemNotice as appendSystemNoticeFn,buildAgentCallbacks as buildAgentCallbacksFn,
+buildAgentCallbacks as buildAgentCallbacksFn,
 } from './ai-capsule-chat-ui';
 import {
 PopupResizeState,
@@ -265,8 +266,8 @@ class AICapsuleManagerClass {
 
     this.capsules.set(sessionId, instance);
     this.setupInput(instance);
-    this.setupHistory(instance);
-    this.setupChatHistory(instance);
+    instance.element.querySelector('.ai-bar-btn-history')?.addEventListener('click', () => this.toggleHistory(instance));
+    instance.element.querySelector('.ai-bar-btn-chat-history')?.addEventListener('click', () => this.toggleChatHistory(instance));
     this.startTerminalCapture(instance);
     wireImageAttachmentHandlers(instance);
     this.syncBarPlaceholder(instance);
@@ -621,13 +622,9 @@ class AICapsuleManagerClass {
     return showConfirmCardFn(instance, toolName, args);
   }
 
-  private appendSystemNotice(instance: AICapsuleInstance, text: string): void {
-    appendSystemNoticeFn(instance, text);
-  }
-
   /** Create the trust-level quick switcher button for the AI bar (delegated). */
   private createTrustSwitcher(): HTMLDivElement {
-    return createTrustSwitcherFn(this.capsules, (inst, text) => this.appendSystemNotice(inst, text));
+    return createTrustSwitcherFn();
   }
 
   /** Create the thinking-mode quick-toggle button (delegated). */
@@ -788,6 +785,7 @@ class AICapsuleManagerClass {
       this.minimizeChat(instance);
     }
     instance.historyOpen = true;
+    this.watchHistory(instance);
     const panel = instance.element.querySelector('.ai-bar-history-panel') as HTMLDivElement;
     const btn = instance.element.querySelector('.ai-bar-btn-history') as HTMLButtonElement;
     if (panel) {
@@ -807,6 +805,7 @@ class AICapsuleManagerClass {
   private closeHistory(instance: AICapsuleInstance): void {
     if (!instance.historyOpen) return;
     instance.historyOpen = false;
+    this.outsideClicks.get(instance)?.abort();
     instance.filteredHistory = undefined;
     const panel = instance.element.querySelector('.ai-bar-history-panel') as HTMLDivElement;
     const btn = instance.element.querySelector('.ai-bar-btn-history') as HTMLButtonElement;
@@ -838,18 +837,7 @@ class AICapsuleManagerClass {
     scrollChatToEnd(container, true);
   }
 
-  private setupHistory(instance: AICapsuleInstance): void {
-    const histBtn = instance.element.querySelector('.ai-bar-btn-history') as HTMLButtonElement;
-    histBtn.addEventListener('click', () => this.toggleHistory(instance));
-
-    document.addEventListener('click', (e) => {
-      if (!instance.historyOpen) return;
-      const target = e.target as HTMLElement;
-      if (!instance.element.contains(target)) {
-        this.closeHistory(instance);
-      }
-    });
-  }
+  private outsideClicks = new WeakMap<AICapsuleInstance, AbortController>();
 
   // ─── Chat Persistence (delegated to ai-capsule-chat-persistence.ts) ──
 
@@ -871,14 +859,19 @@ class AICapsuleManagerClass {
 
   // ─── Chat History Panel ──────────────────────────────────────
 
-  private setupChatHistory(instance: AICapsuleInstance): void {
-    const btn = instance.element.querySelector('.ai-bar-btn-chat-history') as HTMLButtonElement;
-    if (!btn) return;
-    btn.addEventListener('click', () => this.toggleChatHistory(instance));
-
+  // Command and conversation history are mutually exclusive.
+  private watchHistory(instance: AICapsuleInstance): void {
+    this.outsideClicks.get(instance)?.abort();
+    if (!instance.historyOpen && !instance.chatHistoryOpen) return;
+    const controller = new AbortController();
+    this.outsideClicks.set(instance, controller);
     document.addEventListener('click', (e) => {
-      if (!instance.chatHistoryOpen) return;
       const target = e.target as HTMLElement;
+      if (instance.historyOpen) {
+        if (!instance.element.contains(target)) this.closeHistory(instance);
+        return;
+      }
+      if (!instance.chatHistoryOpen) return;
       // Don't close if click is inside AI Bar, side panel, or side input area
       // Scope switches replace the clicked node before this handler runs.
       // The event path still retains the owning history panel.
@@ -893,7 +886,7 @@ class AICapsuleManagerClass {
       if (instance.sidePanel?.contains(target)) return;
       if (instance.sideInputArea?.contains(target)) return;
       this.closeChatHistory(instance);
-    });
+    }, { signal: controller.signal });
   }
 
   /** Build the host contract used by the extracted chat-history popup helpers. */
@@ -921,9 +914,12 @@ class AICapsuleManagerClass {
 
   private toggleChatHistory(instance: AICapsuleInstance, fromSidePanel = false): void {
     toggleChatHistoryFn(instance, this.getChatHistoryPopupHost(), fromSidePanel);
+    this.watchHistory(instance);
   }
 
   private closeChatHistory(instance: AICapsuleInstance): void {
+    if (!instance.chatHistoryOpen) return;
+    this.outsideClicks.get(instance)?.abort();
     closeChatHistoryFn(instance, this.getChatHistoryPopupHost());
   }
 
@@ -1026,8 +1022,13 @@ class AICapsuleManagerClass {
     } else {
       inst.element.style.display = '';
       if (this._floatingBtn) this._floatingBtn.style.display = 'none';
-      const label = inst.element.querySelector('.ai-bar-model-label') as HTMLSpanElement;
-      if (label) updateModelLabelFn(label);
+    }
+    const barLabel = !this._barHidden && inst.element.querySelector<HTMLSpanElement>('.ai-bar-model-label');
+    const sideLabel = inst.sidePanel?.querySelector<HTMLSpanElement>('.ai-side-model-label');
+    if (barLabel || sideLabel) {
+      const settings = loadSettings();
+      if (barLabel) updateModelLabelFn(barLabel, settings);
+      if (sideLabel) updateModelLabelFn(sideLabel, settings);
     }
 
     // 2) Chat side panel visibility is driven purely by chatOpen (chat is
@@ -1076,6 +1077,17 @@ class AICapsuleManagerClass {
   destroy(sessionId: string): void {
     const inst = this.capsules.get(sessionId);
     if (!inst) return;
+    this.outsideClicks.get(inst)?.abort();
+    inst.historyOpen = false;
+    dismissComposerMenu(inst.element);
+    if (this._popupState.activePopup?.aiBar === inst.element) {
+      this.unobservePopupResize();
+      this._popupState.manualHeight = false;
+    }
+    this._savedPlaceholder.delete(sessionId);
+    this._savedInputValue.delete(sessionId);
+    this._filterListener.delete(sessionId);
+    this._cachedConversations.delete(sessionId);
     if (inst.unsubInput) inst.unsubInput();
     if (inst.unsubShellIdle) inst.unsubShellIdle();
 
@@ -1096,6 +1108,8 @@ class AICapsuleManagerClass {
       return;
     }
 
+    inst.chatHistoryOpen = false;
+    if (inst.sidePanel) dismissComposerMenu(inst.sidePanel);
     this.tabStates.destroy(tabId);
     // The run (if any) dies with the tab; its own "finished" event may never
     // arrive, so drop the tab from the status bar's running set here.

@@ -333,8 +333,6 @@ export const en = {
   aiPlaceholderCmd: 'Command ',
   aiPlaceholderAgent: ' Ask MeAgent... ',
   aiCollapse: 'Collapse',
-  aiLayoutSide: 'Sidebar',
-  aiLayoutBottom: 'Bottom',
   aiHistory: 'History',
   aiHistoryEmpty: 'No command history',
   aiSearchHistory: 'Search command history...',

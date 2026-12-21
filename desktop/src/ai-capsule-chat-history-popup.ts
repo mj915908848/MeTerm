@@ -73,15 +73,15 @@ export function openChatHistory(
 
   if (fromSidePanel && instance.chatPanel) {
     // Side panel: show chat history inline inside the chat messages area
-    const btn = instance.sideInputArea?.querySelector('.ai-side-btn-chat-history') as HTMLButtonElement;
-    if (btn) btn.classList.add('active');
+    const btn = instance.chatPanel?.querySelector('.ai-side-btn-chat-history') as HTMLButtonElement;
+    btn?.setAttribute('aria-pressed', 'true');
 
     let panel = instance.chatPanel.querySelector('.ai-side-chat-history-view') as HTMLDivElement;
     if (!panel) {
       panel = document.createElement('div');
       panel.className = 'ai-side-chat-history-view';
       instance.chatPanel.appendChild(panel);
-      createOverlayScrollbar({ viewport: panel, container: panel });
+      instance.state.disposeHistory = createOverlayScrollbar({ viewport: panel, container: panel }).destroy;
     }
     const msgs = instance.chatPanel.querySelector('.ai-chat-messages') as HTMLElement;
     if (msgs) msgs.style.display = 'none';
@@ -132,10 +132,10 @@ export function closeChatHistory(
 
   if (isSideInline) {
     const msgs = instance.chatPanel?.querySelector('.ai-chat-messages') as HTMLElement;
-    const btn = instance.sideInputArea?.querySelector('.ai-side-btn-chat-history') as HTMLButtonElement;
+    const btn = instance.chatPanel?.querySelector('.ai-side-btn-chat-history') as HTMLButtonElement;
     sideHistView.style.display = 'none';
     if (msgs) msgs.style.display = '';
-    if (btn) btn.classList.remove('active');
+    btn?.setAttribute('aria-pressed', 'false');
   } else {
     const panel = instance.element.querySelector('.ai-bar-chat-history-panel') as HTMLDivElement;
     const btn = instance.element.querySelector('.ai-bar-btn-chat-history') as HTMLButtonElement;
@@ -168,6 +168,7 @@ export async function renderChatHistoryList(
   }
 
   const convs = await host.loadConversations();
+  if (!instance.chatHistoryOpen) return;
   host.setCachedConversations(instance.sessionId, convs);
   host.renderListFromCache(instance, convs);
 }
@@ -195,6 +196,7 @@ export async function reloadChatHistoryWithFilter(
   host: ChatHistoryPopupHost,
 ): Promise<void> {
   const convs = await host.loadConversations();
+  if (!instance.chatHistoryOpen) return;
   host.setCachedConversations(instance.sessionId, convs);
   const query = instance.chatHistoryPanel?.dataset.historyQuery ?? '';
   host.renderListFromCache(instance, convs, query || undefined);

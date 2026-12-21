@@ -5,6 +5,8 @@ export type AIChatLayoutMode = 'bottom' | 'side';
 
 /** The conversation and its UI belong to one tab across reconnects. */
 export interface TabState {
+  disposeMessages?: () => void;
+  disposeHistory?: () => void;
   restoringFile?: boolean;
   resumingTask?: boolean;
   tabId: string;

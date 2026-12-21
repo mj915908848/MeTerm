@@ -45,7 +45,7 @@ isImageFile,
 //     so wiring a per-instance listener at create() time misses it.
 //   • Drag-and-drop on the AI bar div works fine without registry.
 
-const _instanceRoots: Array<{ root: HTMLElement; instance: AICapsuleInstance }> = [];
+const _instanceRoots = new WeakMap<Node, AICapsuleInstance>();
 let _globalPasteWired = false;
 
 function wireGlobalPasteOnce(): void {
@@ -252,24 +252,15 @@ export async function pickImageFiles(
 function findOwningInstance(target: Node): AICapsuleInstance | null {
   for (let cur: Node | null = target; cur; cur = cur.parentNode) {
     if (cur.nodeType !== 1) continue;
-    for (const entry of _instanceRoots) {
-      if (entry.root === cur) return entry.instance;
-    }
+    const instance = _instanceRoots.get(cur);
+    if (instance) return instance;
   }
   return null;
 }
 
 /** Register a DOM root as belonging to an AICapsuleInstance for paste routing. */
 export function registerInstanceRoot(root: HTMLElement, instance: AICapsuleInstance): void {
-  if (!_instanceRoots.some(e => e.root === root)) {
-    _instanceRoots.push({ root, instance });
-  }
-}
-
-/** Remove a previously-registered DOM root. Idempotent. */
-export function unregisterInstanceRoot(root: HTMLElement): void {
-  const idx = _instanceRoots.findIndex(e => e.root === root);
-  if (idx >= 0) _instanceRoots.splice(idx, 1);
+  _instanceRoots.set(root, instance);
 }
 
 const ALLOWED_MIMES = new Set<string>(ALLOWED_IMAGE_MIMES);
