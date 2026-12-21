@@ -104,13 +104,15 @@ html.vibrancy-active .navigate-confirm-dialog {
   position: fixed;
   z-index: 99999;
   display: none;
-  padding: 3px 8px;
+  padding: 4px 9px;
   font-size: 11px;
-  color: var(--text-secondary, #a6adc8);
-  background: var(--bg-primary, #1e1e2e);
-  border: none;
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  line-height: 1.4;
+  color: var(--text-primary, #e6e6e6);
+  /* --bg-settings is an "r, g, b" triplet — it must be wrapped in rgba() */
+  background: rgba(var(--bg-settings, 45, 45, 45), 0.98);
+  border: 1px solid var(--border-primary, rgba(128, 128, 128, 0.45));
+  border-radius: 5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
   pointer-events: none;
   white-space: nowrap;
   max-width: 400px;

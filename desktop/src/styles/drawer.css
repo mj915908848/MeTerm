@@ -639,7 +639,7 @@ html.vibrancy-active .drawer-modal {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--bg-input);
+  background: rgba(var(--bg-input), 1);
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
   padding: 4px 6px;
