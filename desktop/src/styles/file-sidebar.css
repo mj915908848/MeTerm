@@ -107,7 +107,7 @@ html.vibrancy-active .file-sidebar {
 /* Inline path input (replaces breadcrumb on double-click) */
 .sidebar-path-input {
   width: 100%;
-  background: var(--bg-input, rgba(255,255,255,0.06));
+  background: rgba(var(--bg-input, 30, 30, 30), 1);
   color: var(--text-primary);
   border: 1px solid var(--accent, #6aa4ff);
   border-radius: var(--radius-md);
