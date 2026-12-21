@@ -1,10 +1,10 @@
 import { uiButton } from './ui-controls';
-import { icon as uiIcon } from './icons';
+import { createModelSelector } from './ai-capsule-model-ui';
+import { dismissComposerMenu } from './ai-composer-menu';
 /**
  * ai-capsule-layout.ts — AI chat panel layout mode management
  *
- * Handles switching between bottom panel mode and side panel mode.
- * In side mode, the chat panel moves to a right-side panel in #main-content.
+ * Mounts the conversation in a right-side panel in #main-content.
  * The AI Bar stays in #terminal-panel (agent buttons hidden via CSS class),
  * and the side panel has its own independent input area for LLM chat.
  */
@@ -19,7 +19,6 @@ import type { AICapsuleInstance, AIChatLayoutMode } from './ai-capsule-types';
 
 // ── Constants ──
 
-const LS_LAYOUT_KEY = 'meterm-ai-layout-mode';
 const LS_SIDE_WIDTH_KEY = 'meterm-ai-side-width';
 const DEFAULT_SIDE_WIDTH = 360;
 const SIDE_MIN_WIDTH = 280;
@@ -27,21 +26,12 @@ const SIDE_MAX_WIDTH = 600;
 const SIDE_MIN_RATIO = 0.20;
 const SIDE_MAX_RATIO = 0.45;
 
-// ── SVG icons ──
-
-export const SVG_LAYOUT_SIDE = uiIcon('panelRight', 14);
-export const SVG_LAYOUT_BOTTOM = uiIcon('panelBottom', 14);
-
 // ── Persistence ──
 
 export function getSavedLayoutMode(): AIChatLayoutMode {
   // Chat is sidebar-only now — the bottom-panel mode has been retired, so the
   // chat always opens as the right-side panel regardless of any saved value.
   return 'side';
-}
-
-export function saveLayoutMode(mode: AIChatLayoutMode): void {
-  localStorage.setItem(LS_LAYOUT_KEY, mode);
 }
 
 export function getSavedSideWidth(): number {
@@ -122,15 +112,11 @@ function setupSideResize(handle: HTMLDivElement, panel: HTMLDivElement): void {
 
 export interface SideInputCallbacks {
   sendToLLM: (instance: AICapsuleInstance, text: string) => boolean;
-  buildModelDropdown: (dropdown: HTMLDivElement, label: HTMLSpanElement) => void;
-  updateModelLabel: (label: HTMLSpanElement) => void;
   createTrustSwitcher: () => HTMLDivElement;
   createThinkingToggle: () => HTMLDivElement;
-  toggleSideChatHistory: (instance: AICapsuleInstance) => void;
-  toggleLayout: (instance: AICapsuleInstance) => void;
   /**
    * Resolve the instance that should own the *current* action
-   * (send / abort / chat history / layout toggle). Used by side
+   * (send / abort / attach). Used by side
    * panel callbacks because the side panel is tab-scoped: it lives
    * longer than any single pane and must operate on whichever
    * pane has the live focus right now — not the pane that created
@@ -141,7 +127,7 @@ export interface SideInputCallbacks {
 
 /**
  * Create the side panel input area with model selector, trust switcher,
- * chat history button, textarea, and send button.
+ * attachments, textarea, and send button.
  */
 export function createSideInputArea(
   instance: AICapsuleInstance,
@@ -150,47 +136,11 @@ export function createSideInputArea(
   const area = document.createElement('div');
   area.className = 'ai-side-input-area';
 
-  // ── Top toolbar row: model selector + trust + chat history ──
+  // Composer controls
   const toolbar = document.createElement('div');
   toolbar.className = 'ai-side-input-toolbar';
 
-  // Model selector
-  const modelSelect = document.createElement('div');
-  modelSelect.className = 'ai-side-model-select';
-
-  const modelLabel = document.createElement('span');
-  modelLabel.className = 'ai-side-model-label';
-  callbacks.updateModelLabel(modelLabel);
-
-  const modelArrow = document.createElement('span');
-  modelArrow.className = 'ai-side-model-arrow';
-  modelArrow.innerHTML = uiIcon('chevronDown', 12);
-
-  const modelDropdown = document.createElement('div');
-  modelDropdown.className = 'ai-side-model-dropdown styled-scrollbar';
-  modelDropdown.style.display = 'none';
-  callbacks.buildModelDropdown(modelDropdown, modelLabel);
-
-  modelSelect.appendChild(modelLabel);
-  modelSelect.appendChild(modelArrow);
-  modelSelect.appendChild(modelDropdown);
-
-  modelSelect.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isOpen = modelDropdown.style.display !== 'none';
-    if (isOpen) {
-      modelDropdown.style.display = 'none';
-      modelSelect.classList.remove('open');
-    } else {
-      callbacks.buildModelDropdown(modelDropdown, modelLabel);
-      modelDropdown.style.display = '';
-      modelSelect.classList.add('open');
-    }
-  });
-  document.addEventListener('click', () => {
-    modelDropdown.style.display = 'none';
-    modelSelect.classList.remove('open');
-  });
+  const modelSelect = createModelSelector('side');
 
   // Trust switcher
   const trustSwitcher = callbacks.createTrustSwitcher();
@@ -198,24 +148,8 @@ export function createSideInputArea(
   // Thinking-mode toggle — per-request flag, safe to flip mid-conversation.
   const thinkingToggle = callbacks.createThinkingToggle();
 
-  // Chat history button
-  const chatHistBtn = uiButton('ai-side-btn ai-side-btn-chat-history');
-  chatHistBtn.title = t('aiChatHistory');
-  chatHistBtn.innerHTML = uiIcon('recent', 16);
-  chatHistBtn.addEventListener('click', () => {
-    callbacks.toggleSideChatHistory(callbacks.resolveCurrentInstance(instance));
-  });
-
   // Notes for the host of the focused pane (see ai-host-notes-popover.ts).
   const hostNotesBtn = createHostNotesButton(() => callbacks.resolveCurrentInstance(instance).sessionId);
-
-  // Layout toggle button (switch back to bottom mode)
-  const layoutBtn = uiButton('ai-side-btn ai-side-btn-layout');
-  layoutBtn.title = t('aiLayoutBottom');
-  layoutBtn.innerHTML = SVG_LAYOUT_BOTTOM;
-  layoutBtn.addEventListener('click', () => {
-    callbacks.toggleLayout(callbacks.resolveCurrentInstance(instance));
-  });
 
   // Attach image button — same UX as the bottom-mode AI Bar attach
   // button: left click opens a file picker (after first trying the
@@ -223,6 +157,7 @@ export function createSideInputArea(
   // tries the clipboard.
   const attachBtn = uiButton('ai-side-btn ai-side-btn-attach');
   attachBtn.title = t('aiAttachBtnTitle');
+  attachBtn.setAttribute('aria-label', attachBtn.title);
   // Reuse the same SVG used by the bottom-mode AI bar so the visual
   // weight matches.  Imported lazily to avoid a circular dep at the
   // module-loading layer.
@@ -253,6 +188,7 @@ export function createSideInputArea(
 
   const sendBtn = uiButton('ai-side-btn ai-side-btn-send');
   sendBtn.title = `${t('aiSendPrompt')} (Enter)`;
+  sendBtn.setAttribute('aria-label', sendBtn.title);
   sendBtn.innerHTML = LLM_SEND_SVG;
 
   // Wire up send — resolve the *current* instance each invocation
@@ -332,9 +268,7 @@ export function createSideInputArea(
   toolbar.appendChild(modelSelect);
   toolbar.appendChild(trustSwitcher);
   toolbar.appendChild(thinkingToggle);
-  toolbar.appendChild(chatHistBtn);
   toolbar.appendChild(hostNotesBtn);
-  toolbar.appendChild(layoutBtn);
   toolbar.appendChild(attachBtn);
   const toolbarSpacer = document.createElement('div');
   toolbarSpacer.style.flex = '1';
@@ -359,7 +293,7 @@ export function createSideInputArea(
 
 /** Update the side panel send button to show send/stop icon */
 export function updateSideSendButton(btn: HTMLButtonElement | null, isStreaming: boolean): void {
-  if (!btn) return;
+  if (!btn || btn.classList.contains('streaming-active') === isStreaming) return;
   if (isStreaming) {
     btn.innerHTML = stopIcon(16);
     btn.classList.add('streaming-active');
@@ -369,6 +303,7 @@ export function updateSideSendButton(btn: HTMLButtonElement | null, isStreaming:
     btn.classList.remove('streaming-active');
     btn.title = `${t('aiSendPrompt')} (Enter)`;
   }
+  btn.setAttribute('aria-label', btn.title);
 }
 
 /** Get the side send button from instance */
@@ -407,12 +342,13 @@ export function switchToSideMode(instance: AICapsuleInstance, callbacks: SideInp
   }
 
   // Ensure correct DOM order: chatPanel first, then sideInputArea
-  // Always re-append to guarantee order even after mode switches
   if (instance.chatPanel) {
     instance.chatPanel.classList.add('ai-chat-panel--side');
-    instance.sidePanel.appendChild(instance.chatPanel);
+    if (instance.chatPanel.parentElement !== instance.sidePanel) {
+      instance.sidePanel.insertBefore(instance.chatPanel, instance.sidePanel.firstChild);
+    }
   }
-  if (instance.sideInputArea) {
+  if (instance.sideInputArea && instance.sideInputArea.parentElement !== instance.sidePanel) {
     instance.sidePanel.appendChild(instance.sideInputArea);
   }
 
@@ -429,7 +365,6 @@ export function switchToSideMode(instance: AICapsuleInstance, callbacks: SideInp
   instance.sideResizeHandle.style.display = '';
   instance.sidePanel.style.display = '';
   instance.layoutMode = 'side';
-  saveLayoutMode('side');
 
   // Re-render any pending images so they move from the AI bar
   // chip strip into the side panel thumbnail strip (or vice
@@ -442,43 +377,11 @@ export function switchToSideMode(instance: AICapsuleInstance, callbacks: SideInp
   TerminalRegistry.resizeAll();
 }
 
-/**
- * Switch back to bottom mode.
- * Moves chatPanel back to #terminal-panel, removes ai-bar--side-active.
- */
-export function switchToBottomMode(instance: AICapsuleInstance): void {
-  const terminalPanel = document.getElementById('terminal-panel');
-  if (!terminalPanel) return;
-
-  // Move chat panel back to terminal-panel (before AI bar)
-  if (instance.chatPanel) {
-    instance.chatPanel.classList.remove('ai-chat-panel--side');
-    terminalPanel.insertBefore(instance.chatPanel, instance.element);
-    instance.chatPanel.style.height = '';
-    instance.chatPanel.style.flex = '';
-  }
-
-  // Remove side-active class from AI Bar (restore all buttons)
-  instance.element.classList.remove('ai-bar--side-active');
-
-  // Hide side panel and resize handle
-  if (instance.sidePanel) instance.sidePanel.style.display = 'none';
-  if (instance.sideResizeHandle) instance.sideResizeHandle.style.display = 'none';
-
-  instance.layoutMode = 'bottom';
-  saveLayoutMode('bottom');
-
-  // Re-render pending images into the AI bar chip strip.
-  void import('./ai-capsule-image-attach').then(({ renderPendingStrip }) => {
-    renderPendingStrip(instance);
-  });
-
-  TerminalRegistry.resizeAll();
-}
-
 /** Hide the side panel (chat closed/minimized). AI Bar not affected. */
 export function hideSidePanel(instance: AICapsuleInstance): void {
-  if (instance.sidePanel) instance.sidePanel.style.display = 'none';
+  if (!instance.sidePanel || instance.sidePanel.style.display === 'none') return;
+  dismissComposerMenu(instance.sidePanel);
+  instance.sidePanel.style.display = 'none';
   if (instance.sideResizeHandle) instance.sideResizeHandle.style.display = 'none';
   TerminalRegistry.resizeAll();
 }

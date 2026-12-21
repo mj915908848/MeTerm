@@ -126,23 +126,35 @@ export function createOverlayScrollbar(opts: OverlayScrollbarOptions): OverlaySc
   sync();
 
   // --- drag support ---
-  let dragging = false;
+  // Only the scrollbar currently being dragged needs global pointer events.
+  let endDrag: (() => void) | undefined;
+  function startDrag(target: HTMLElement, move: (event: MouseEvent) => void) {
+    endDrag?.();
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    target.classList.add('dragging');
+    endDrag = () => {
+      controller.abort();
+      target.classList.remove('dragging');
+      endDrag = undefined;
+    };
+    document.addEventListener('mousemove', move, options);
+    document.addEventListener('mouseup', endDrag, options);
+    window.addEventListener('blur', endDrag, options);
+  }
+
   let dragStartY = 0;
   let dragStartScroll = 0;
 
   thumb.addEventListener('mousedown', (e: MouseEvent) => {
-    dragging = true;
+    startDrag(bar, moveY);
     dragStartY = e.clientY;
     dragStartScroll = viewport.scrollTop;
-    bar.classList.add('dragging');
     e.preventDefault();
     e.stopPropagation();
   });
 
-  const ac = new AbortController();
-
-  document.addEventListener('mousemove', (e: MouseEvent) => {
-    if (!dragging) return;
+  function moveY(e: MouseEvent) {
     const ch = viewport.clientHeight;
     const sh = viewport.scrollHeight;
     const topOff = typeof opts.topOffset === 'function'
@@ -155,13 +167,7 @@ export function createOverlayScrollbar(opts: OverlayScrollbarOptions): OverlaySc
     const maxScroll = sh - ch;
     const dy = e.clientY - dragStartY;
     viewport.scrollTop = dragStartScroll + (dy / trackH) * maxScroll;
-  }, { signal: ac.signal });
-
-  document.addEventListener('mouseup', () => {
-    if (!dragging) return;
-    dragging = false;
-    bar.classList.remove('dragging');
-  }, { signal: ac.signal });
+  }
 
   // --- click-on-track to jump ---
   track.addEventListener('mousedown', (e: MouseEvent) => {
@@ -186,7 +192,6 @@ export function createOverlayScrollbar(opts: OverlayScrollbarOptions): OverlaySc
   // --- Horizontal scrollbar (optional) ---
   let hBar: HTMLDivElement | null = null;
   let hThumb: HTMLDivElement | null = null;
-  let hDragging = false;
   let hDragStartX = 0;
   let hDragStartScroll = 0;
 
@@ -232,31 +237,23 @@ export function createOverlayScrollbar(opts: OverlayScrollbarOptions): OverlaySc
     syncH();
 
     hThumb.addEventListener('mousedown', (e: MouseEvent) => {
-      hDragging = true;
+      startDrag(hBarRef, moveX);
       hDragStartX = e.clientX;
       hDragStartScroll = viewport.scrollLeft;
-      hBarRef.classList.add('dragging');
       e.preventDefault();
       e.stopPropagation();
     });
 
-    document.addEventListener('mousemove', (e: MouseEvent) => {
-      if (!hDragging) return;
+    function moveX(e: MouseEvent) {
       const cw = viewport.clientWidth;
       const sw = viewport.scrollWidth;
       const ratio = cw / sw;
       const thumbW = Math.max(20, ratio * cw);
-      const trackW = cw - thumbW;
+      const trackW = Math.max(1, cw - thumbW);
       const maxScroll = sw - cw;
       const dx = e.clientX - hDragStartX;
       viewport.scrollLeft = hDragStartScroll + (dx / trackW) * maxScroll;
-    }, { signal: ac.signal });
-
-    document.addEventListener('mouseup', () => {
-      if (!hDragging) return;
-      hDragging = false;
-      hBarRef.classList.remove('dragging');
-    }, { signal: ac.signal });
+    }
 
     hTrack.addEventListener('mousedown', (e: MouseEvent) => {
       if (e.target === hThumbRef) return;
@@ -281,7 +278,8 @@ export function createOverlayScrollbar(opts: OverlayScrollbarOptions): OverlaySc
   }
 
   function destroy(): void {
-    ac.abort();
+    endDrag?.();
+    viewport.removeEventListener('scroll', syncAll);
     ro.disconnect();
     mo.disconnect();
     cleanupObs.disconnect();

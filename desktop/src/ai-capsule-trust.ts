@@ -5,16 +5,33 @@ import { t } from './i18n';
 import { permissionModeIcon } from './ai-icons';
 import { effectivePermissionMode, PERMISSION_MODES } from './ai-permission-rules';
 import { permissionModeLabel } from './ai-permission-labels';
-import type { AICapsuleInstance } from './ai-capsule-types';
+import { bindComposerMenu } from './ai-composer-menu';
+import { showToast } from './notify';
 
 /**
  * The permission-mode quick switcher in the AI bar. It edits the same
  * setting as the mode select in Settings › AI, so the two never disagree.
  */
-export function createTrustSwitcher(
-  capsules: Map<string, AICapsuleInstance>,
-  appendSystemNotice: (inst: AICapsuleInstance, text: string) => void,
-): HTMLDivElement {
+function syncButton(btn: HTMLButtonElement, mode: ReturnType<typeof effectivePermissionMode>) {
+  if (btn.dataset.mode !== mode) btn.innerHTML = permissionModeIcon(mode, 16);
+  btn.title = `${t('aiPermissionMode')}: ${permissionModeLabel(mode)}`;
+  btn.setAttribute('aria-label', btn.title);
+  btn.dataset.mode = mode;
+}
+
+function syncPermissionButtons() {
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.ai-bar-btn-trust');
+  if (!buttons.length) return;
+  const mode = effectivePermissionMode(loadSettings());
+  buttons.forEach(btn => syncButton(btn, mode));
+}
+
+let watchingFocus = false;
+export function createTrustSwitcher(): HTMLDivElement {
+  if (!watchingFocus) {
+    window.addEventListener('focus', syncPermissionButtons);
+    watchingFocus = true;
+  }
   const wrapper = document.createElement('div');
   wrapper.className = 'ai-bar-trust-switcher';
 
@@ -24,59 +41,26 @@ export function createTrustSwitcher(
   dropdown.className = 'ai-trust-dropdown';
   dropdown.style.display = 'none';
 
-  const syncButton = () => {
-    const mode = effectivePermissionMode(loadSettings());
-    btn.innerHTML = permissionModeIcon(mode, 16);
-    btn.title = `${t('aiPermissionMode')}: ${permissionModeLabel(mode)}`;
-    btn.dataset.mode = mode;
-  };
-
-  const close = () => {
-    dropdown.style.display = 'none';
-    wrapper.classList.remove('open');
-  };
-
-  const buildDropdown = () => {
+  bindComposerMenu(wrapper, btn, dropdown, close => {
     const currentMode = effectivePermissionMode(loadSettings());
-    dropdown.innerHTML = '';
+    syncButton(btn, currentMode);
     for (const mode of PERMISSION_MODES) {
-      const item = document.createElement('div');
+      const item = uiButton();
+      item.setAttribute('aria-pressed', String(mode === currentMode));
       item.className = `ai-trust-item ${mode === currentMode ? 'active' : ''}`;
       item.innerHTML = `${permissionModeIcon(mode, 14)} <span>${escapeHtml(permissionModeLabel(mode))}</span>`;
       item.addEventListener('click', (e) => {
         e.stopPropagation();
-        updateSettings({ aiPermissionMode: mode });
-        syncButton();
         close();
-        const notice = t('aiPermissionModeChanged').replace('{mode}', permissionModeLabel(mode));
-        for (const [, inst] of capsules) appendSystemNotice(inst, notice);
+        if (mode === currentMode) return;
+        updateSettings({ aiPermissionMode: mode });
+        syncPermissionButtons();
+        showToast({ title: t('aiPermissionModeChanged').replace('{mode}', permissionModeLabel(mode)), body: '' });
       });
       dropdown.appendChild(item);
     }
-  };
-
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (dropdown.style.display !== 'none') {
-      close();
-    } else {
-      syncButton();
-      buildDropdown();
-      dropdown.style.display = '';
-      wrapper.classList.add('open');
-    }
   });
-
-  document.addEventListener('click', close);
-  // The mode can also change in the settings window; pick it up when the
-  // user comes back to this one.
-  const onFocus = () => {
-    if (!wrapper.isConnected) { window.removeEventListener('focus', onFocus); return; }
-    syncButton();
-  };
-  window.addEventListener('focus', onFocus);
-
-  syncButton();
+  syncButton(btn, effectivePermissionMode(loadSettings()));
   wrapper.appendChild(btn);
   wrapper.appendChild(dropdown);
   return wrapper;

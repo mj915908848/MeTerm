@@ -7,7 +7,7 @@ import { icon as uiIcon } from './icons';
 
 import { t } from './i18n';
 import { loadSettings } from './themes';
-import { updateModelLabel, buildModelDropdown } from './ai-capsule-model-ui';
+import { createModelSelector } from './ai-capsule-model-ui';
 import type { AICapsuleInstance } from './ai-capsule-types';
 import {
   PopupResizeState,
@@ -56,52 +56,11 @@ export function createBarElement(
   bar.className = 'ai-bar';
   bar.dataset.sessionId = sessionId;
 
-  // Model selector (clickable dropdown)
-  const modelSelect = document.createElement('div');
-  modelSelect.className = 'ai-bar-model-select';
-
-  const modelLabel = document.createElement('span');
-  modelLabel.className = 'ai-bar-model-label';
-  updateModelLabel(modelLabel);
-
-  const modelArrow = document.createElement('span');
-  modelArrow.className = 'ai-bar-model-arrow';
-  modelArrow.innerHTML = uiIcon('chevronDown', 8);
-
-  const modelDropdown = document.createElement('div');
-  modelDropdown.className = 'ai-bar-model-dropdown styled-scrollbar';
-  modelDropdown.style.display = 'none';
-  buildModelDropdown(modelDropdown, modelLabel);
-
-  modelSelect.appendChild(modelLabel);
-  modelSelect.appendChild(modelArrow);
-  modelSelect.appendChild(modelDropdown);
-
-  // Toggle dropdown on click
-  modelSelect.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isOpen = modelDropdown.style.display !== 'none';
-    if (isOpen) {
-      modelDropdown.style.display = 'none';
-      modelSelect.classList.remove('open');
-      unobservePopupResize(popupState);
-      popupState.manualHeight = false;
-    } else {
-      buildModelDropdown(modelDropdown, modelLabel);
-      modelDropdown.style.display = '';
-      modelSelect.classList.add('open');
-      const aiBar = modelSelect.closest('.ai-bar') as HTMLElement;
-      if (aiBar) {
-        adjustPopupMaxHeight(popupState, modelDropdown, aiBar);
-        observePopupResize(popupState, modelDropdown, aiBar);
-      }
-    }
-  });
-
-  // Close dropdown on outside click
-  document.addEventListener('click', () => {
-    modelDropdown.style.display = 'none';
-    modelSelect.classList.remove('open');
+  const modelSelect = createModelSelector('bar', list => {
+    adjustPopupMaxHeight(popupState, list, bar);
+    observePopupResize(popupState, list, bar);
+  }, list => {
+    if (popupState.activePopup?.panel !== list) return;
     unobservePopupResize(popupState);
     popupState.manualHeight = false;
   });

@@ -5,13 +5,11 @@ import { icon, type IconName } from './icons';
 // when the conversation has no messages yet. Shows:
 //
 //   1) Context header — a single line with connection type,
-//      working directory, (git branch), shell and hook status.
+//      working directory, Git branch and hook status.
 //   2) Quick-prompt pills — 2-4 buttons whose content depends on
 //      the terminal state (error in recent output → "explain it",
 //      git repo → "git status", package.json → "npm scripts", etc.).
 //      Number of slots adapts to panel width.
-//   3) A single-line rotating tip that teaches a keyboard shortcut
-//      or hidden feature.
 //
 // On click, a quick prompt is sent directly via the caller-supplied
 // onSend callback. The empty-state element is auto-removed when the
@@ -59,8 +57,17 @@ interface AgentReadResult {
  * session (remote paths can't be read by the local Rust command).
  * Every probe is wrapped in a try/catch — missing files are normal.
  */
-async function detectProjectHints(cwd: string, isSSH: boolean): Promise<ProjectHints> {
-  if (!cwd || isSSH) return EMPTY_HINTS;
+function detectProjectHints(cwd: string, isSSH: boolean): Promise<ProjectHints> {
+  if (!cwd || isSSH) return Promise.resolve(EMPTY_HINTS);
+  const pending = probes.get(cwd);
+  if (pending) return pending;
+  const request = readProjectHints(cwd).finally(() => probes.delete(cwd));
+  probes.set(cwd, request);
+  return request;
+}
+
+const probes = new Map<string, Promise<ProjectHints>>();
+async function readProjectHints(cwd: string): Promise<ProjectHints> {
 
   const tryRead = async (rel: string): Promise<string | null> => {
     try {
@@ -202,7 +209,6 @@ function fmt(tpl: string, ...args: string[]): string {
 
 interface Strings {
   greeting: string;
-  tipLabel: string;
   hookOk: string;
   hookMissing: string;
   // Quick-prompt labels
@@ -249,7 +255,6 @@ interface Strings {
 
 const STRINGS_EN: Strings = {
   greeting: 'Quick actions',
-  tipLabel: 'Tip',
   hookOk: 'shell hook active',
   hookMissing: 'no shell hook',
   explainError: 'Explain the last error',
@@ -293,7 +298,6 @@ const STRINGS_EN: Strings = {
 
 const STRINGS_ZH: Strings = {
   greeting: '快捷操作',
-  tipLabel: '小提示',
   hookOk: 'Shell hook 已生效',
   hookMissing: 'Shell hook 未注入',
   explainError: '解释刚才的错误',
@@ -509,13 +513,14 @@ function shortenPath(cwd: string): string {
 function buildContextHeader(
   sessionId: string,
   hints: ProjectHints,
+  ctx: ReturnType<typeof gatherContext>,
 ): HTMLElement {
   const S = pick();
   const row = document.createElement('div');
   row.className = 'ai-empty-context';
 
   const mt = TerminalRegistry.get(sessionId);
-  const ctx = gatherContext(sessionId, 0);
+
 
   const parts: string[] = [];
 
@@ -536,14 +541,6 @@ function buildContextHeader(
     parts.push(`<span class="ai-empty-ctx-sep">·</span><span class="ai-empty-ctx-git">${icon('gitBranch', 13)} ${escapeHtml(hints.gitBranch)}</span>`);
   }
 
-  // Shell name — default to 'shell' if not known. (`phase` used to be ANDed in
-  // here, but it is hook-scoped state whose truthiness is always true; the
-  // question this line actually asks is "is the hook alive".)
-  const shellName = mt?.shellState.hookInjected
-    ? (detectShellName() || 'shell')
-    : 'shell';
-  parts.push(`<span class="ai-empty-ctx-sep">·</span><span>${escapeHtml(shellName)}</span>`);
-
   // Shell hook badge (✓ / ✗)
   const hookOk = !!mt?.shellState.hookInjected;
   const badge = hookOk
@@ -553,26 +550,6 @@ function buildContextHeader(
 
   row.innerHTML = parts.join('');
   return row;
-}
-
-/**
- * Try to read the shell name from the Tauri settings. This is a best
- * effort — if we can't determine it, the caller falls back to 'shell'.
- */
-function detectShellName(): string {
-  try {
-    // Pull from settings if available (shell configured in user settings).
-    const raw = localStorage.getItem('meterm-settings');
-    if (raw) {
-      const s = JSON.parse(raw);
-      if (typeof s.shell === 'string') {
-        // Extract just the basename (e.g. /bin/zsh → zsh)
-        const m = s.shell.match(/([^/\\]+)$/);
-        return m ? m[1] : s.shell;
-      }
-    }
-  } catch { /* ignore */ }
-  return '';
 }
 
 function buildGreeting(): HTMLElement {
@@ -596,293 +573,6 @@ function buildQuickPromptsRow(
     btn.addEventListener('click', () => onSend(p.prompt));
     row.appendChild(btn);
   }
-  return row;
-}
-
-// ─── Smart tip system ───────────────────────────────────────
-//
-// Tips are condition-driven, weighted, and deduplicated via a small
-// localStorage ring buffer so the same tip doesn't appear twice in
-// quick succession. A tip whose `when(ctx)` returns false is filtered
-// out before the weighted pick — so e.g. the "enable shell hook"
-// tip only shows up when the hook is actually missing.
-
-interface TipContext {
-  isSSH: boolean;
-  hookInjected: boolean;
-  layoutMode: 'bottom' | 'side';
-  hasRecentError: boolean;
-  hasGit: boolean;
-  hasRecentOutput: boolean;
-  hasProject: boolean;
-}
-
-interface SmartTip {
-  id: string;
-  en: string;
-  zh: string;
-  /** Filter: tip is eligible only when this returns true. */
-  when?: (c: TipContext) => boolean;
-  /** Random selection weight (default 1). Higher = more likely. */
-  weight?: number;
-}
-
-const SMART_TIPS: SmartTip[] = [
-  // ── Feature discovery ─────────────────────────
-  {
-    id: 'paste-image',
-    en: 'Paste a screenshot into the input box to ask the agent about it.',
-    zh: '把截图直接粘贴到输入框，agent 能直接看图回答。',
-    weight: 3,
-  },
-  {
-    id: 'attach-file',
-    en: 'The paperclip button attaches files — the agent can read them directly without scoping issues.',
-    zh: '回形针按钮可以附加文件——agent 能直接读，不受 Tauri scope 限制。',
-    weight: 2,
-  },
-  {
-    id: 'ctrl-enter-opposite',
-    en: 'In the AI Bar, Ctrl/Cmd+Enter always sends to the "other side" — if Enter goes to the terminal, Ctrl+Enter sends to the agent (and vice versa). Swap the default in Settings → AI.',
-    zh: '在 AI Bar 输入框里，Ctrl/Cmd+Enter 永远发送到"另一侧"——Enter 发到终端时它就发给 agent，反之亦然。默认方向在 设置 → AI 里改。',
-    // Side mode: AI Bar's Ctrl+Enter focuses the side textarea instead
-    // of sending, so this tip doesn't apply there.
-    when: (c) => c.layoutMode === 'bottom',
-    weight: 2,
-  },
-  {
-    id: 'esc-clear',
-    en: 'Press Esc to clear the input box instantly.',
-    zh: '按 Esc 可以秒清空输入框。',
-    weight: 1,
-  },
-  {
-    id: 'ime-safe-enter',
-    en: 'While typing with an IME, Enter picks the candidate — it won\'t accidentally send.',
-    zh: '使用输入法打字时，Enter 只是选候选词，不会误发送消息。',
-    weight: 1,
-  },
-  {
-    id: 'inject-while-running',
-    en: 'You can type another message while the agent is working — it\'ll be picked up on the next iteration.',
-    zh: 'Agent 工作中你可以继续发消息，下一轮迭代时会被处理。',
-    weight: 2,
-  },
-
-  // ── Layout / workflow ─────────────────────────
-  {
-    id: 'dock-side',
-    en: 'Click the layout icon in the chat header to dock the panel on the side.',
-    zh: '点击聊天面板标题栏的布局图标可以把面板贴到侧边栏。',
-    when: (c) => c.layoutMode === 'bottom',
-    weight: 2,
-  },
-  {
-    id: 'dock-bottom',
-    en: 'Click the layout icon again to move the chat panel back to the bottom.',
-    zh: '再点一次布局图标可以把面板挪回底部。',
-    when: (c) => c.layoutMode === 'side',
-    weight: 2,
-  },
-  {
-    id: 'new-chat-btn',
-    en: 'The "New chat" button starts a fresh conversation and saves the current one to history.',
-    zh: '"新对话" 按钮开一个新会话，当前会话会自动存到历史里。',
-    weight: 1,
-  },
-  {
-    id: 'chat-history',
-    en: 'Open the chat history drawer to jump back into any previous conversation.',
-    zh: '打开聊天历史抽屉可以回到之前任何一次对话继续聊。',
-    weight: 1,
-  },
-  {
-    id: 'minimize-chat',
-    en: 'Clicking the send button with an empty input minimizes the chat — the conversation stays alive.',
-    zh: '输入框为空时点发送按钮会最小化聊天窗口，对话本身还在。',
-    weight: 1,
-  },
-
-  // ── Configuration / settings ──────────────────
-  {
-    id: 'permission-rules',
-    en: 'Permission rules in Settings let the agent auto-approve safe commands without asking every time.',
-    zh: '设置里的权限规则能让 agent 对安全命令自动放行，不用每次确认。',
-    weight: 2,
-  },
-  {
-    id: 'trust-level',
-    en: 'Adjust the trust level to switch between "confirm each" and "full autonomy".',
-    zh: '信任级别可以调——从每步确认到完全自主一键切换。',
-    weight: 1,
-  },
-  {
-    id: 'model-switch',
-    en: 'Click the model name at the bottom of the chat to switch between configured LLMs.',
-    zh: '点击聊天底部的模型名字可以快速切换已配置的 LLM。',
-    weight: 1,
-  },
-  {
-    id: 'enable-hook',
-    en: 'Shell hook isn\'t injected. Enable it in Settings → AI to get accurate command-completion detection.',
-    zh: '当前未注入 shell hook。在 设置 → AI 里打开它，agent 能更准确判断命令何时完成。',
-    when: (c) => !c.hookInjected,
-    weight: 4,
-  },
-
-  // ── Agent capabilities ────────────────────────
-  {
-    id: 'read-screen',
-    en: 'Ask the agent to look at a TUI — it\'ll use read_screen to capture what\'s actually displayed.',
-    zh: '让 agent 看 TUI 界面时，它会用 read_screen 抓取真实屏幕内容。',
-    weight: 1,
-  },
-  {
-    id: 'wait-for-password',
-    en: 'When the agent hits a password prompt, it pauses and lets you type directly into the terminal.',
-    zh: 'Agent 遇到密码提示会暂停，让你直接在终端里输密码——不会进对话历史。',
-    weight: 2,
-  },
-  {
-    id: 'non-interactive-default',
-    en: 'The agent prefers flag-driven commands (gh --json, git commit -m) over interactive wizards.',
-    zh: 'Agent 默认倾向 flag 形式的命令（gh --json, git commit -m），避免进交互向导。',
-    weight: 1,
-  },
-  {
-    id: 'no-repl',
-    en: 'The agent never enters python/node/psql REPLs — it uses `-c` / `-e` one-liners instead.',
-    zh: 'Agent 永远不进 python/node/psql 这些 REPL，改用 -c / -e 单次执行。',
-    weight: 1,
-  },
-
-  // ── Context-specific ──────────────────────────
-  {
-    id: 'git-context',
-    en: 'You\'re in a git repo — try asking about recent commits, the diff, or who last touched a file.',
-    zh: '你现在在一个 git 仓库里——可以问问最近的提交、diff、或者某个文件是谁改的。',
-    when: (c) => c.hasGit,
-    weight: 2,
-  },
-  {
-    id: 'ssh-context',
-    en: 'Running over SSH — the agent can read remote files via the terminal. Local shortcuts are disabled.',
-    zh: '当前是 SSH 会话——agent 会通过终端读远程文件，本地文件快捷方式在这会禁用。',
-    when: (c) => c.isSSH,
-    weight: 2,
-  },
-  {
-    id: 'error-autosuggest',
-    en: 'When you hit an error, reopen this panel — the empty state suggests a fix tailored to that specific error.',
-    zh: '命令出错后再打开本面板，空状态会自动给出针对那个错误的修复建议。',
-    when: (c) => c.hasRecentError,
-    weight: 3,
-  },
-  {
-    id: 'project-aware',
-    en: 'The panel detects your project type (git/npm/cargo/go/python/docker) and tailors the quick prompts.',
-    zh: '面板会自动识别项目类型（git/npm/cargo/go/python/docker）并给出对应的快捷操作。',
-    when: (c) => c.hasProject,
-    weight: 1,
-  },
-  {
-    id: 'delegate-agent-cli',
-    en: 'To delegate to claude/codex/gemini/opencode CLIs, the agent uses their non-interactive modes (--print, exec, run).',
-    zh: '让 agent 去问 claude/codex/gemini/opencode CLI 时，它会自动用非交互模式（--print, exec, run）。',
-    weight: 1,
-  },
-];
-
-// Ring buffer of recently-shown tip IDs, persisted so tips don't
-// repeat across successive panel opens within the same session.
-const SHOWN_TIPS_KEY = 'meterm-empty-state-shown-tips';
-const SHOWN_TIPS_WINDOW = 6;
-
-function getShownTipIds(): string[] {
-  try {
-    const raw = localStorage.getItem(SHOWN_TIPS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function recordShownTip(id: string): void {
-  const shown = getShownTipIds();
-  // Remove any existing entry so re-shown tips move to the front.
-  const idx = shown.indexOf(id);
-  if (idx >= 0) shown.splice(idx, 1);
-  shown.unshift(id);
-  while (shown.length > SHOWN_TIPS_WINDOW) shown.pop();
-  try {
-    localStorage.setItem(SHOWN_TIPS_KEY, JSON.stringify(shown));
-  } catch { /* quota, private mode, etc — not worth handling */ }
-}
-
-/**
- * Weighted-random pick of a smart tip eligible in the given context.
- * Recently-shown tips are excluded. If that filter leaves nothing
- * (e.g. we have 3 tips and all were recently shown), the exclusion
- * is dropped and we pick from the unfiltered pool.
- */
-function pickSmartTip(context: TipContext): SmartTip | null {
-  const eligible = SMART_TIPS.filter((t) => (t.when ? t.when(context) : true));
-  if (eligible.length === 0) return null;
-
-  const recentlyShown = new Set(getShownTipIds());
-  let candidates = eligible.filter((t) => !recentlyShown.has(t.id));
-  if (candidates.length === 0) candidates = eligible;
-
-  const total = candidates.reduce((s, t) => s + (t.weight ?? 1), 0);
-  let r = Math.random() * total;
-  for (const c of candidates) {
-    r -= c.weight ?? 1;
-    if (r <= 0) return c;
-  }
-  return candidates[candidates.length - 1];
-}
-
-function buildTipContext(
-  ctx: { recentOutput: string; isSSH: boolean },
-  hints: ProjectHints,
-  layoutMode: 'bottom' | 'side',
-  hookInjected: boolean,
-): TipContext {
-  const recent = ctx.recentOutput ?? '';
-  return {
-    isSSH: ctx.isSSH,
-    hookInjected,
-    layoutMode,
-    hasRecentError: classifyRecentActivity(recent).kind !== 'none',
-    hasGit: hints.isGit,
-    hasRecentOutput: recent.trim().length > 0,
-    hasProject:
-      hints.isGit ||
-      hints.hasPackageJson ||
-      hints.hasCargoToml ||
-      hints.hasGoMod ||
-      hints.hasPyproject ||
-      hints.hasDockerfile ||
-      hints.hasCompose,
-  };
-}
-
-function buildTipRow(context: TipContext): HTMLElement {
-  const S = pick();
-  const row = document.createElement('div');
-  row.className = 'ai-empty-tip';
-
-  const tip = pickSmartTip(context);
-  if (!tip) {
-    row.style.display = 'none';
-    return row;
-  }
-
-  recordShownTip(tip.id);
-  const text = getLanguage() === 'zh' ? tip.zh : tip.en;
-  row.innerHTML = `<span class="ai-empty-tip-label">${escapeHtml(S.tipLabel)}</span><span class="ai-empty-tip-text">${escapeHtml(text)}</span>`;
   return row;
 }
 
@@ -927,7 +617,7 @@ export async function renderEmptyState(
   // need project detection, so it can show immediately.
   const headerHost = document.createElement('div');
   headerHost.className = 'ai-empty-header-host';
-  headerHost.appendChild(buildContextHeader(instance.sessionId, EMPTY_HINTS));
+  headerHost.appendChild(buildContextHeader(instance.sessionId, EMPTY_HINTS, ctx));
   wrapper.appendChild(headerHost);
 
   const greeting = buildGreeting();
@@ -938,15 +628,9 @@ export async function renderEmptyState(
   promptsHost.className = 'ai-empty-prompts-host';
   wrapper.appendChild(promptsHost);
 
-  // Tip row placeholder — filled in after project hints resolve so
-  // the tip context has accurate hasGit / hasProject flags.
-  const tipHost = document.createElement('div');
-  tipHost.className = 'ai-empty-tip-host';
-  wrapper.appendChild(tipHost);
-
   container.appendChild(wrapper);
 
-  // Phase 2: async project hint detection + pills + tip.
+  // Phase 2: async project hint detection and quick actions.
   detectProjectHints(ctx.cwd, ctx.isSSH)
     .then((hints) => {
       // If the empty state was removed while we were probing
@@ -954,8 +638,7 @@ export async function renderEmptyState(
       if (!wrapper.isConnected) return;
 
       // Refresh the context header now that we know the git branch.
-      headerHost.innerHTML = '';
-      headerHost.appendChild(buildContextHeader(instance.sessionId, hints));
+      if (hints.gitBranch) headerHost.replaceChildren(buildContextHeader(instance.sessionId, hints, ctx));
 
       // Populate quick prompts.
       const panelW = panel.offsetWidth || window.innerWidth * 0.5;
@@ -972,17 +655,6 @@ export async function renderEmptyState(
         onSend(text);
       }));
 
-      // Now that we know the project shape, pick a smart tip that
-      // matches the actual environment (hook status, layout, git, etc.).
-      const mt = TerminalRegistry.get(instance.sessionId);
-      const tipCtx = buildTipContext(
-        ctx,
-        hints,
-        instance.layoutMode,
-        !!mt?.shellState.hookInjected,
-      );
-      tipHost.innerHTML = '';
-      tipHost.appendChild(buildTipRow(tipCtx));
     })
     .catch(() => { /* ignore — empty prompts is a fine fallback */ });
 }

@@ -100,6 +100,8 @@ export class TabStateRegistry {
     if (!state) return;
     state.agentAbort?.();
     state.agent.abort();
+    state.disposeMessages?.();
+    state.disposeHistory?.();
     state.sidePanel?.remove();
     state.sideResizeHandle?.remove();
     state.chatPanel?.remove();

@@ -18,15 +18,13 @@ import { buildSystemNotice } from './ai-system-notice';
 import { resolveActiveModel } from './ai-provider';
 import { thinkingIcon } from './ai-icons';
 import {
-  SVG_LAYOUT_SIDE, SVG_LAYOUT_BOTTOM,
-  switchToSideMode, switchToBottomMode,
+  switchToSideMode,
   hideSidePanel, showSidePanel,
   updateSideSendButton, getSideSendButton,
   type SideInputCallbacks,
 } from './ai-capsule-layout';
 import type { AICapsuleInstance, ConvEntry, ChatConversation } from './ai-capsule-types';
 import { syncBarPlaceholder } from './ai-capsule-bar-dom';
-import { buildModelDropdown, updateModelLabel } from './ai-capsule-model-ui';
 import { runAgentWithCallbacks } from './ai-agent-runner';
 import { clearPendingImages } from './ai-capsule-image-attach';
 import { clearPendingAttachments } from './ai-capsule-file-attach';
@@ -266,11 +264,12 @@ export function createChatPanel(
     maybeRenderEmptyState(inst, host);
   });
 
-  // Layout toggle button
-  const layoutBtn = uiButton('ai-chat-header-btn ai-chat-layout-toggle');
-  layoutBtn.innerHTML = instance.layoutMode === 'bottom' ? SVG_LAYOUT_SIDE : SVG_LAYOUT_BOTTOM;
-  layoutBtn.title = instance.layoutMode === 'bottom' ? t('aiLayoutSide') : t('aiLayoutBottom');
-  layoutBtn.addEventListener('click', () => toggleLayout(currentInstance(), layoutBtn, host));
+  const historyBtn = uiButton('ai-chat-header-btn ai-side-btn-chat-history');
+  historyBtn.innerHTML = uiIcon('recent', 14);
+  historyBtn.title = t('aiChatHistory');
+  historyBtn.setAttribute('aria-label', historyBtn.title);
+  historyBtn.setAttribute('aria-pressed', 'false');
+  historyBtn.onclick = () => host.toggleChatHistory(currentInstance(), true);
 
   // Minimize button
   const minimizeBtn = uiButton('ai-chat-header-btn ai-chat-minimize');
@@ -314,9 +313,9 @@ export function createChatPanel(
     };
     header.appendChild(skills);
   }
+  header.appendChild(historyBtn);
   header.appendChild(newChatBtn);
   header.appendChild(clearBtn);
-  header.appendChild(layoutBtn);
   header.appendChild(minimizeBtn);
   header.appendChild(closeBtn);
 
@@ -328,7 +327,7 @@ export function createChatPanel(
   panel.appendChild(resizeHandle);
   panel.appendChild(header);
   panel.appendChild(messages);
-  createOverlayScrollbar({ viewport: messages, container: messages });
+  instance.state.disposeMessages = createOverlayScrollbar({ viewport: messages, container: messages }).destroy;
   installChatScrollFollow(messages, panel);
   bindMessageActions(messages, currentInstance, host);
 
@@ -499,27 +498,6 @@ export function closeChatAndSave(instance: AICapsuleInstance, host: ChatOpsHost)
   TerminalRegistry.resizeAll();
 }
 
-/** Toggle between bottom and side panel layout */
-export function toggleLayout(
-  instance: AICapsuleInstance,
-  layoutBtn: HTMLButtonElement,
-  host: ChatOpsHost,
-): void {
-  if (instance.layoutMode === 'bottom') {
-    switchToSideMode(instance, getSideInputCallbacks(host));
-    layoutBtn.innerHTML = SVG_LAYOUT_BOTTOM;
-    layoutBtn.title = t('aiLayoutBottom');
-  } else {
-    switchToBottomMode(instance);
-    layoutBtn.innerHTML = SVG_LAYOUT_SIDE;
-    layoutBtn.title = t('aiLayoutSide');
-  }
-  // layoutMode is tab-scoped via the delegating accessors, so
-  // changing it on `instance` already propagates to every other
-  // capsule in the same tab. No per-instance sync loop needed.
-  syncBarPlaceholder(instance);
-}
-
 /**
  * Build callbacks for the side panel input area.
  * Exported so ai-capsule.ts can reuse it (mountTo / show need to wire
@@ -528,15 +506,8 @@ export function toggleLayout(
 export function getSideInputCallbacks(host: ChatOpsHost): SideInputCallbacks {
   return {
     sendToLLM: (instance, text) => sendToLLMFrom(instance, text, host),
-    buildModelDropdown: (dropdown, label) => buildModelDropdown(dropdown, label),
-    updateModelLabel: (label) => updateModelLabel(label),
     createTrustSwitcher: () => host.createTrustSwitcher(),
     createThinkingToggle: () => host.createThinkingToggle(),
-    toggleSideChatHistory: (instance) => host.toggleChatHistory(instance, true),
-    toggleLayout: (instance) => {
-      const layoutBtn = instance.chatPanel?.querySelector('.ai-chat-layout-toggle') as HTMLButtonElement;
-      if (layoutBtn) toggleLayout(instance, layoutBtn, host);
-    },
     // Side panel is tab-scoped and outlives individual panes within
     // the tab. When its buttons fire, route the action to whichever
     // pane currently has user focus (tracked by the manager's

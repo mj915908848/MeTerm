@@ -238,8 +238,13 @@ function writeStreamText(content: Element, text: string, sessionId: string): voi
     content.insertBefore(node, content.querySelector('.ai-cursor'));
   }
   if (text.length > LIVE_MARKDOWN_MAX_CHARS) {
-    node.classList.add('ai-stream-plain');
-    node.textContent = text;
+    const previous = node.firstChild;
+    if (node.classList.contains('ai-stream-plain') && previous instanceof Text && text.startsWith(previous.data)) {
+      previous.appendData(text.slice(previous.length));
+    } else {
+      node.classList.add('ai-stream-plain');
+      node.textContent = text;
+    }
     return;
   }
   node.classList.remove('ai-stream-plain');

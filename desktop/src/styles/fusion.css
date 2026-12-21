@@ -639,7 +639,7 @@ html[data-theme][data-accent=blue] { --action: #0068dc; --on-accent: white; }
   color: var(--text-heading);
   font-weight: 600;
 }
-#main-content :is(.ai-chat-title,.ai-side-input,.ai-side-input-toolbar,.ai-empty-state,.ai-empty-context,.ai-empty-tip) {
+#main-content :is(.ai-chat-title,.ai-side-input,.ai-side-input-toolbar,.ai-empty-state,.ai-empty-context) {
   font-family: var(--ui-font-stack);
 }
 /* Keep controls opaque and apply the user's opacity once, behind the terminal grid. */
@@ -671,7 +671,8 @@ html[data-theme] #main-content:has(> #terminal-panel) {
   background: transparent; font: 13px var(--ui-font-stack); text-align: left;
 }
 #main-content .ai-empty-prompt-ico { color: var(--text-secondary); }
-#main-content .ai-side-panel .ai-empty-tip-host { display: none; }
+#main-content .ai-chat-header-btn[aria-pressed="true"] { color: var(--action); background: var(--accent-bg); }
+#main-content .ai-chat-panel:is(:not(:has(.ai-msg, .ai-tool-card)), :has(.ai-side-btn-chat-history[aria-pressed="true"])) .ai-chat-clear { display: none; }
 #main-content .ai-side-input-area:focus-within { border-color: var(--action); }
 #main-content .ai-side-input { padding: 0 4px; box-sizing: border-box; font: 14px/1.5 var(--ui-font-stack); }
 #main-content .ai-side-input::placeholder { opacity: 1; color: var(--text-secondary); }
