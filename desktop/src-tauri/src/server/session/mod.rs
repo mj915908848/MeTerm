@@ -186,6 +186,7 @@ pub struct Session {
     pub id: String,
     pub state: Mutex<SessionState>,
     pub clients: Mutex<HashMap<String, Arc<Client>>>,
+    output_ready: tokio::sync::Notify,
     pub master_id: Mutex<String>,
     pub owner_id: Mutex<String>,
     pub private: Mutex<bool>,
@@ -274,6 +275,7 @@ impl Session {
             id,
             state: Mutex::new(SessionState::Created),
             clients: Mutex::new(HashMap::new()),
+            output_ready: tokio::sync::Notify::new(),
             master_id: Mutex::new(String::new()),
             owner_id: Mutex::new(String::new()),
             private: Mutex::new(false),
@@ -614,8 +616,10 @@ impl Session {
         tokio::spawn(async move {
             let _stop_input = stop.clone().drop_guard();
             let mut buf = vec![0u8; 32768];
+            let mut stalls = HashMap::new();
 
             loop {
+                let paused = session.output_blocked(&mut stalls, Instant::now());
                 tokio::select! {
                     _ = stop.cancelled() => return,
 
@@ -640,7 +644,11 @@ impl Session {
                     }
 
                     // Read terminal output → broadcast to clients
-                    result = term.read(&mut buf) => {
+                    // Keep cancellation and resize active while xterm catches up.
+                    // Recheck periodically in case a saturated client detached.
+                    _ = session.output_ready.notified(), if paused => {}
+                    _ = tokio::time::sleep(std::time::Duration::from_millis(100)), if paused => {}
+                    result = term.read(&mut buf), if !paused => {
                         match result {
                             Ok(0) => {
                                 eprintln!("[session {}] terminal read returned 0 (EOF)", session.id);
@@ -684,6 +692,62 @@ impl Session {
                 }
             }
         });
+    }
+
+    // A lone background tab can wait indefinitely without losing data. In
+    // shared sessions give a stalled consumer time to catch up, then use
+    // the same disconnect/replay policy as a full WebSocket send queue.
+    fn output_blocked(&self, stalls: &mut HashMap<(String, u64), Instant>, now: Instant) -> bool {
+        let clients = self.clients.lock().unwrap();
+        if !clients.values().any(|c| c.output_full()) {
+            stalls.clear();
+            return false;
+        }
+        let shared = clients
+            .values()
+            .any(|c| c.is_connected() && !c.output_full());
+        if !shared {
+            stalls.clear();
+            return true;
+        }
+        stalls.retain(|(id, generation), _| {
+            clients
+                .get(id)
+                .is_some_and(|c| c.conn_gen() == *generation && c.output_full())
+        });
+        let mut disconnected = false;
+        for client in clients.values().filter(|c| c.output_full()) {
+            let since = stalls
+                .entry((client.id.clone(), client.conn_gen()))
+                .or_insert(now);
+            if now.duration_since(*since) >= std::time::Duration::from_secs(5) {
+                client.disconnect();
+                disconnected = true;
+            }
+        }
+        if disconnected {
+            Self::reconcile_master_locked(
+                &clients,
+                &mut self.master_id.lock().unwrap(),
+                false,
+                true,
+            );
+            self.reconcile_state_locked(&clients);
+        }
+        clients.values().any(|c| c.output_full())
+    }
+
+    pub(crate) fn ack_output(&self, id: &str, generation: u64, total: u64) -> bool {
+        let accepted = self
+            .clients
+            .lock()
+            .unwrap()
+            .get(id)
+            .is_some_and(|c| c.ack_output(generation, total));
+        if accepted {
+            self.output_ready.notify_one();
+        }
+        accepted
     }
 
     /// M6 测试 seam:直接装上 input channel(绕过 `start_terminal` 的真实 PTY),
@@ -1411,6 +1475,78 @@ mod tests {
         }
         assert!(seen, "output must be drained while input is stalled");
         session.cancel();
+    }
+
+    #[tokio::test]
+    async fn slow_ipc_pauses_reads_until_current_generation_consumes_output() {
+        let session = ring_session("slow-output", 4096);
+        let channel = || tauri::ipc::Channel::<tauri::ipc::InvokeResponseBody>::new(|_| Ok(()));
+        let client = Arc::new(Client::new_ipc(
+            "desktop".into(),
+            "ipc://local".into(),
+            ClientRole::Viewer,
+            channel(),
+        ));
+        session.add_client(client.clone()).unwrap();
+        for _ in 0..2048 {
+            assert!(client.send(vec![protocol::MSG_OUTPUT, b'a']));
+        }
+        assert!(session.output_blocked(&mut HashMap::new(), Instant::now()));
+        assert!(!session.ack_output("desktop", 1, 1024));
+        assert!(!session.ack_output("desktop", 0, u64::MAX));
+        let (tx, rx) = mpsc::channel(1);
+        let term = StalledInputTerminal {
+            output: tokio::sync::Mutex::new(rx),
+            writes_started: Default::default(),
+            done: CancellationToken::new(),
+        };
+        Session::start_terminal(session.clone(), Box::new(term)).await;
+        tx.send(b"first".to_vec()).await.unwrap();
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(30), tx.reserve())
+                .await
+                .is_err()
+        );
+        assert!(session.ack_output("desktop", 0, 1024));
+        tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            tx.send(b"second".to_vec()),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(session.ack_output("desktop", 0, 1024));
+        assert!(session.output_blocked(&mut HashMap::new(), Instant::now()));
+        assert_eq!(session.ring_buf.lock().unwrap().read_all(), b"first");
+        session.reconnect_ipc_client("desktop", channel()).unwrap();
+        assert!(!session.ack_output("desktop", 0, 1024));
+        assert!(!session.output_blocked(&mut HashMap::new(), Instant::now()));
+        session.cancel();
+    }
+
+    #[test]
+    fn stalled_ipc_does_not_block_a_healthy_peer_indefinitely() {
+        let session = ring_session("shared", 4096);
+        let (peer, _rx) = ws_client(&session, "peer");
+        let channel = tauri::ipc::Channel::<tauri::ipc::InvokeResponseBody>::new(|_| Ok(()));
+        let client = Arc::new(Client::new_ipc(
+            "desktop".into(),
+            "ipc://local".into(),
+            ClientRole::Viewer,
+            channel,
+        ));
+        session.add_client(client.clone()).unwrap();
+        let mut frame = vec![0; 32768];
+        frame[0] = protocol::MSG_OUTPUT;
+        for _ in 0..64 {
+            assert!(client.send(frame.clone()));
+        }
+        let now = Instant::now();
+        let mut stalls = HashMap::new();
+        assert!(session.output_blocked(&mut stalls, now));
+        assert!(!session.output_blocked(&mut stalls, now + std::time::Duration::from_secs(5)));
+        assert!(peer.is_connected());
+        assert!(!client.is_connected());
     }
 
     struct TokenTerminal {

@@ -44,6 +44,7 @@ export function handleIncomingMessage(
   data: ArrayBuffer,
   callbacks: WsCallbacks,
   closeFn?: () => void,
+  source?: IpcTransport,
 ): void {
   const decoded = decodeMessage(data);
   const type = decoded.type;
@@ -82,8 +83,12 @@ export function handleIncomingMessage(
       outListeners.forEach(cb => cb(text));
     }
 
-    if (mt.shellState.promptOpen) mt.terminal.write(outData, () => trackPromptEnd(mt));
-    else mt.terminal.write(outData);
+    const track = mt.shellState.promptOpen;
+    const frameBytes = data.byteLength;
+    mt.terminal.write(outData, () => {
+      source?.outputConsumed(frameBytes);
+      if (track) trackPromptEnd(mt);
+    });
     feedThumbnail(mt, outData);
 
     if (!mt.hasOscTitle) {
@@ -216,7 +221,7 @@ async function connectIpc(mt: ManagedTerminal, callbacks: WsCallbacks, recoverin
   let pending = true;
   transport.onmessage = (data) => {
     if (mt.ended || (!pending && mt.transport !== transport)) return;
-    handleIncomingMessage(mt, data, callbacks, () => transport.close());
+    handleIncomingMessage(mt, data, callbacks, () => transport.close(), transport);
   };
   transport.onclose = () => {
     transport.onmessage = null;

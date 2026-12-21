@@ -92,6 +92,9 @@ pub struct Client {
     downstream: Mutex<Option<DownStream>>,
     /// Connection generation — incremented on each reconnect.
     conn_gen: AtomicU64,
+    // Cumulative counters scope retries and reordered ACKs to one connection.
+    sent: AtomicU64,
+    consumed: AtomicU64,
 }
 
 impl Client {
@@ -117,6 +120,8 @@ impl Client {
                 bulk_tx,
             }))),
             conn_gen: AtomicU64::new(0),
+            sent: AtomicU64::new(0),
+            consumed: AtomicU64::new(0),
         };
         (
             client,
@@ -144,6 +149,8 @@ impl Client {
             last_seen: Mutex::new(Instant::now()),
             downstream: Mutex::new(Some(DownStream::IpcChannel(channel))),
             conn_gen: AtomicU64::new(0),
+            sent: AtomicU64::new(0),
+            consumed: AtomicU64::new(0),
         }
     }
 
@@ -201,8 +208,30 @@ impl Client {
             .unwrap_or_default()
     }
 
+    pub(super) fn output_full(&self) -> bool {
+        self.is_ipc
+            && self.is_connected()
+            && self
+                .sent
+                .load(Ordering::Relaxed)
+                .saturating_sub(self.consumed.load(Ordering::Relaxed))
+                >= 2 * 1024 * 1024
+    }
+
+    // Called under the session clients lock, just like reconnect_ipc.
+    pub(super) fn ack_output(&self, generation: u64, total: u64) -> bool {
+        if !self.is_ipc
+            || !self.is_current_connection(generation)
+            || total > self.sent.load(Ordering::Relaxed)
+        {
+            return false;
+        }
+        self.consumed.fetch_max(total, Ordering::Relaxed);
+        true
+    }
+
     /// Non-blocking send. If the mpsc channel is full, the client is considered
-    /// a slow consumer and will be disconnected. IPC Channel has no backpressure.
+    /// a slow consumer and will be disconnected. The PTY loop gates IPC output before reading.
     pub fn send(&self, data: Vec<u8>) -> bool {
         if !self.is_connected() {
             return false;
@@ -223,6 +252,11 @@ impl Client {
                 }
             },
             Some(DownStream::IpcChannel(ch)) => {
+                if data.first() == Some(&protocol::MSG_OUTPUT) {
+                    // Charge small frames at least 1 KiB to bound queued callbacks too.
+                    self.sent
+                        .fetch_add(data.len().max(1024) as u64, Ordering::Relaxed);
+                }
                 if ch.send(tauri::ipc::InvokeResponseBody::Raw(data)).is_err() {
                     drop(guard);
                     self.disconnect();
@@ -344,6 +378,8 @@ impl Client {
             let mut guard = self.downstream.lock().unwrap();
             *guard = Some(DownStream::IpcChannel(channel));
         }
+        self.sent.store(0, Ordering::Relaxed);
+        self.consumed.store(0, Ordering::Relaxed);
         let conn_gen = self.conn_gen.fetch_add(1, Ordering::SeqCst) + 1;
         self.connected.store(true, Ordering::SeqCst);
         self.touch();

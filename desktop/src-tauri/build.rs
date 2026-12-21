@@ -47,6 +47,7 @@ const APP_COMMANDS: &[&str] = &[
     "ipc_disconnect_session",
     "ipc_session_input",
     "ipc_session_resize",
+    "ipc_session_output_ack",
     "ipc_session_ping",
     "ipc_session_control",
     "initialize_settings_secrets",
