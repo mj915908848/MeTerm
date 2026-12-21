@@ -66,21 +66,24 @@ export class IpcTransport implements TerminalTransport {
   send(data: Uint8Array): void {
     if (!this._connected || !this._clientId || this._connGen === null) return;
     const msgType = data[0];
-    const payload = Array.from(data.slice(1));
+    // Snapshot queued frames, including the message type. A full backing
+    // buffer avoids sending unrelated bytes from a caller's subarray.
+    const frame = data.slice();
+    const payload = frame.subarray(1);
 
     // A queued invoke may outlive its owner during wake or pane teardown.
     const clientId = this._clientId;
     const connGen = this._connGen;
     const isCurrent = () => this._connected && this._clientId === clientId && this._connGen === connGen;
 
+    const headers = {
+      'x-session-id': encodeURIComponent(this._sessionId),
+      'x-client-id': encodeURIComponent(clientId),
+      'x-conn-gen': String(connGen),
+    };
     if (msgType === MsgInput) {
       this._inputQueue = this._inputQueue.then(() =>
-        !isCurrent() ? undefined : invoke('ipc_session_input', {
-          sessionId: this._sessionId,
-          clientId,
-          connGen,
-          data: payload,
-        }) as Promise<void>
+        !isCurrent() ? undefined : invoke('ipc_session_input', frame, { headers }) as Promise<void>
       ).catch((error) => this.handleInvokeError('IPC input error:', error));
     } else if (msgType === MsgResize) {
       if (payload.length >= 4) {
@@ -105,7 +108,7 @@ export class IpcTransport implements TerminalTransport {
         } else {
           // JSON payloads: try parse transferId
           try {
-            const json = JSON.parse(new TextDecoder().decode(new Uint8Array(payload)));
+            const json = JSON.parse(new TextDecoder().decode(payload));
             queueKey = json.transferId || 0;
           } catch { queueKey = 0; }
         }
@@ -113,15 +116,12 @@ export class IpcTransport implements TerminalTransport {
 
       let queue = this._controlQueues.get(queueKey) || Promise.resolve();
       queue = queue.then(() =>
-        !isCurrent() ? undefined : invoke('ipc_session_control', {
-          sessionId: this._sessionId,
-          clientId,
-          connGen,
-          msgType,
-          payload,
-        }) as Promise<void>
+        !isCurrent() ? undefined : invoke('ipc_session_control', frame, { headers }) as Promise<void>
       ).catch(err => this.handleInvokeError('IPC control error:', err));
       this._controlQueues.set(queueKey, queue);
+      void queue.then(() => {
+        if (this._controlQueues.get(queueKey) === queue) this._controlQueues.delete(queueKey);
+      });
     }
   }
 
