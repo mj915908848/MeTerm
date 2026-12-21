@@ -55,3 +55,23 @@ export function watchTerminalPaint(mt: ManagedTerminal) {
     },
   };
 }
+
+// CanvasAddon resets the text bitmap again in its device-pixel resize
+// observer, after fit() has already painted. Attribute mutations are delivered
+// before compositing, including when a settings change replaces the canvas.
+export function watchCanvasSize(mt: ManagedTerminal) {
+  const screen = mt.container.querySelector?.('.xterm-screen');
+  if (!screen || typeof MutationObserver === 'undefined') return;
+  const observer = new MutationObserver(records => {
+    if (mt.ended || !mt.canvasAddon || !mt.container.classList.contains('active') ||
+        !records.some(({ target }) => (target as Element).classList.contains('xterm-text-layer'))) return;
+    try {
+      const service = resumeVisibleRenderer(mt);
+      if (!service?._isPaused) service?._renderRows?.(0, mt.terminal.rows - 1);
+    } catch {
+      // The addon can be disposed mid-switch. xterm still queues its own refresh.
+    }
+  });
+  observer.observe(screen, { subtree: true, attributeFilter: ['width', 'height'] });
+  return observer;
+}

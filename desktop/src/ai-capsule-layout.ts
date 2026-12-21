@@ -86,7 +86,7 @@ function setupSideResize(handle: HTMLDivElement, panel: HTMLDivElement): void {
     e.preventDefault();
     handle.setPointerCapture(e.pointerId);
     const startX = e.clientX;
-    const startWidth = sideWidth;
+    const startWidth = panel.offsetWidth || sideWidth;
     const mainContent = document.getElementById('main-content');
     if (mainContent) mainContent.classList.add('ai-side-resizing');
 

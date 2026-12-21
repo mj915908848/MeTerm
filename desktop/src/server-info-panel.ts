@@ -1,15 +1,5 @@
 /**
- * server-info-panel.ts — Standalone, left-docked server info panel.
- *
- * The server info used to live inside the file drawer's sidebar. It is now its
- * own panel so:
- *   - the drawer is purely files + processes, and
- *   - it can take turns with the connection list in the left dock.
- *
- * It is one of the left-dock panels (see dock-panel.ts): it mounts as the
- * leftmost child of #main-content, pushes the terminal aside rather than
- * covering it, and shares the dock with the connection list and the file
- * sidebar — opening one closes the others.
+ * Server monitor in the right tool area. Files can stay open alongside it.
  *
  * Data path: the session's FileManager (already owned by DrawerManager) speaks
  * the same MsgServerInfo channel the drawer used, so sysinfo arrives over the
@@ -155,11 +145,6 @@ class ServerInfoPanelClass {
     this.openTabs.add(tabId);
     this._open = true;
 
-    // Single left dock: the file sidebar (sidebar mode) has to give way.
-    void import('./file-manager-toggle').then((m) => {
-      if (TabManager.activeTabId === tabId && this.isOpen()) m.closeFileSidebarForDockSwap();
-    });
-
     const previous = this.sessionId;
     this.syncToActiveSession();
     if (previous === this.sessionId) this.requestSysInfo(true);
@@ -226,14 +211,7 @@ class ServerInfoPanelClass {
     }
     if (this.panel && this.panel.style.display === 'none') {
       this.panel.style.display = '';
-        TerminalRegistry.resizeAll();
-    }
-    // A tab can have its file sidebar open while this tab's server-info dock
-    // was hidden. Reclaim the single left dock when switching back.
-    if (changed) {
-      void import('./file-manager-toggle').then((m) => {
-        if (this.isOpen()) m.closeFileSidebarForDockSwap();
-      });
+      TerminalRegistry.resizeAll();
     }
     // Unconditional on purpose: startPolling() is a no-op while the timer is
     // already running, and calling it only on `changed` left the timer stopped

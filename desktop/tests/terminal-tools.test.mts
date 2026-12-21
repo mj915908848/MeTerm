@@ -75,14 +75,14 @@ function harness() {
   return { search: (tool: string) => api.toggleTerminalTool('web', tool), refresh, state, active, visible, button, editor, intermediate, click: (tool: string) => button(tool)!.onclick!() };
 }
 
-test('rail opens one tool at a time and follows an external AI or file toggle', () => {
+test('rail keeps files independent when an inspector opens externally', () => {
   const h = harness();
   h.click('monitor');
   h.click('ai');
   assert.deepEqual(h.visible, { ai: true, files: false, monitor: false });
   h.visible.files = true;
   h.refresh();
-  assert.equal(h.visible.ai, false);
+  assert.equal(h.visible.ai, true);
   assert.equal(h.button('files')!.attrs['aria-pressed'], 'true');
   h.click('files');
   assert.equal(h.visible.files, false);
@@ -136,10 +136,27 @@ test('home and gallery hide the rail and stale buttons cannot open a tool on ano
   assert.equal(h.button('files'), undefined);
 });
 
-test('rail closes AI and opens files inside the same layout change', () => {
+test('files stay active across all inspector switches and do not reset notes', () => {
   const h = harness();
-  for (const tool of ['ai', 'files', 'files', 'files', 'ai']) h.click(tool);
-  assert.deepEqual(h.visible, { ai: true, files: false, monitor: false });
+  h.click('files');
+  for (const tool of ['ai', 'monitor', 'notes']) {
+    h.click(tool);
+    assert.equal(h.visible.files, true);
+    assert.equal(h.button('files')!.attrs['aria-pressed'], 'true');
+    for (const other of ['ai', 'monitor', 'notes']) {
+      assert.equal(h.button(other)!.attrs['aria-pressed'], String(tool === other));
+    }
+  }
+  const editor = h.editor();
+  assert.ok(editor);
+  for (let i = 0; i < 10; i++) {
+    h.click('files');
+    assert.equal(h.editor(), editor);
+    assert.equal(h.visible.files, i % 2 === 1);
+  }
+  h.click('notes');
+  assert.equal(h.editor(), undefined);
+  assert.equal(h.visible.files, true);
   assert.deepEqual(h.intermediate, []);
 });
 
@@ -187,9 +204,9 @@ test('search and rail share one layout transaction and ignore commands for the p
   const h = harness();
   h.click('ai');
   h.search('files');
-  assert.deepEqual(h.visible, { ai: false, files: true, monitor: false });
+  assert.deepEqual(h.visible, { ai: true, files: true, monitor: false });
   h.active.id = 'other';
   h.search('ai');
-  assert.equal(h.visible.ai, false);
+  assert.equal(h.visible.ai, true);
   assert.deepEqual(h.intermediate, []);
 });

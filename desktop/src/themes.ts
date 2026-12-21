@@ -391,6 +391,8 @@ export interface AppSettings {
   cjkFontFamily: string;
   /** File manager display mode: bottom drawer or left sidebar (tree view) */
   fileManagerMode: 'drawer' | 'sidebar';
+  /** Inspector width, falling back to the previous shared width until resized. */
+  inspectorWidth: number;
   /** Left sidebar width in pixels */
   sidebarWidth: number;
   /** Default file open method for editable files: built-in editor or system default */
@@ -507,6 +509,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   cjkFontFamily: '',
   fileManagerMode: typeof navigator !== 'undefined' && /windows|macintosh|mac os/i.test(navigator.userAgent) ? 'sidebar' : 'drawer',
   sidebarWidth: 360,
+  inspectorWidth: 0,
   fileOpenPreference: 'builtin',
   terminalScrollback: 5000,
   terminalCursorStyle: 'block',

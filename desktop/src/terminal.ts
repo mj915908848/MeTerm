@@ -1,4 +1,4 @@
-import { resumeVisibleRenderer,watchTerminalPaint } from './terminal-paint';
+import { resumeVisibleRenderer,watchCanvasSize,watchTerminalPaint } from './terminal-paint';
 import type { Terminal } from '@xterm/xterm';
 import { createTerminalView,openTerminalView } from './terminal-view';
 import { CommandTracker } from './command-tracker';
@@ -320,6 +320,7 @@ class TerminalRegistryClass {
   private openView(mt: ManagedTerminal): void {
     const { terminal, id: sessionId } = mt;
     openTerminalView(mt, this.settings);
+    mt.canvasSizeWatch = watchCanvasSize(mt);
     if (isMacPlatform) mt.paintWatch = watchTerminalPaint(mt);
     setupPasteListener(terminal);
     if (!isWindowsPlatform) applyWKWebViewIMEFix(terminal);
@@ -934,6 +935,7 @@ class TerminalRegistryClass {
     for (const release of [
       () => mt.observer?.disconnect(),
       () => mt._resetScrollFloor?.(),
+      () => mt.canvasSizeWatch?.disconnect(),
       () => mt.paintWatch?.dispose(),
       () => mt.disposeClickFocus?.(),
       () => mt.inlineCompletion?.detach(),

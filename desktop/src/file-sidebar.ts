@@ -333,7 +333,7 @@ class SidebarManagerClass {
     const willOpen = !instance.isOpen;
     instance.isOpen = willOpen;
     if (willOpen) {
-      // Re-read the SHARED width (the connection sidebar may have changed it).
+      // The file tree and right inspector have independent widths.
       const sw = loadSettings().sidebarWidth;
       if (sw > 0) {
         instance.width = Math.max(this.MIN_WIDTH, Math.min(560, sw));
@@ -346,16 +346,6 @@ class SidebarManagerClass {
       instance.element.classList.remove('open');
       instance.element.style.display = 'none';
     }
-    TerminalRegistry.resizeAll();
-  }
-
-  /** Hide instantly — used when switching to the connection sidebar. */
-  closeImmediate(sessionId: string): void {
-    const instance = this.sidebars.get(sessionId);
-    if (!instance) return;
-    instance.element.classList.remove('open');
-    instance.element.style.display = 'none';
-    instance.isOpen = false;
     TerminalRegistry.resizeAll();
   }
 
@@ -700,13 +690,12 @@ class SidebarManagerClass {
     const handle = instance.resizeHandle;
 
     let startX = 0;
-    const direction = document.documentElement.matches('.platform-windows, .platform-macos') ? -1 : 1;
     let startWidth = 0;
     let isResizing = false;
 
     const onMouseMove = (e: MouseEvent) => {
       if (!isResizing) return;
-      const delta = direction * (e.clientX - startX);
+      const delta = e.clientX - startX;
       const maxWidth = Math.min(560, window.innerWidth * this.MAX_WIDTH_RATIO);
       const newWidth = Math.min(maxWidth, Math.max(this.MIN_WIDTH, startWidth + delta));
       instance.width = newWidth;
@@ -732,7 +721,7 @@ class SidebarManagerClass {
       e.preventDefault();
       isResizing = true;
       startX = e.clientX;
-      startWidth = instance.width;
+      startWidth = instance.element.offsetWidth || instance.width;
       document.body.style.cursor = 'ew-resize';
       document.body.style.userSelect = 'none';
       instance.element.classList.add('resizing');

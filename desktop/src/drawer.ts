@@ -1,3 +1,4 @@
+import { TerminalRegistry } from './terminal';
 import { icon as uiIcon } from './icons';
 import { FileManager } from './file-manager';
 import { type SysInfoResponse,type ProcessInfo,type ServerInfoResponse,type NetIfaceInfo } from './protocol';
@@ -386,7 +387,7 @@ class DrawerManagerClass {
   private setupToggleButton(instance: DrawerInstance): void {
     const toggleBtn = instance.element.querySelector('.drawer-toggle') as HTMLButtonElement;
     toggleBtn.onclick = () => {
-      this.toggle(instance.sessionId);
+      TerminalRegistry.withToolLayout(() => this.toggle(instance.sessionId));
       document.dispatchEvent(new Event('file-panel-toggled'));
     };
   }
@@ -895,8 +896,8 @@ class DrawerManagerClass {
     if (!instance) return;
 
     // Check if sidebar mode is active
-    const { loadSettings } = await import('./themes');
-    const mode = loadSettings().fileManagerMode;
+    const { fileManagerModeFor } = await import('./file-manager-toggle');
+    const mode = fileManagerModeFor(sessionId);
     if (mode === 'sidebar') {
       // Delegate to SidebarManager
       const { SidebarManager } = await import('./file-sidebar');
@@ -906,7 +907,7 @@ class DrawerManagerClass {
         if (mainContent) SidebarManager.mountTo(sessionId, mainContent);
       }
       if (!SidebarManager.isOpen(sessionId)) {
-        SidebarManager.toggle(sessionId);
+        TerminalRegistry.withToolLayout(() => SidebarManager.toggle(sessionId));
       }
       document.dispatchEvent(new Event('file-panel-toggled'));
       // Navigate sidebar tree
@@ -919,7 +920,7 @@ class DrawerManagerClass {
     if (instance.isOpen) {
       instance.fileManager?.loadDirectory(dirPath);
     } else {
-      this.toggle(sessionId);
+      TerminalRegistry.withToolLayout(() => this.toggle(sessionId));
       document.dispatchEvent(new Event('file-panel-toggled'));
       const filesTab = instance.element.querySelector('[data-tab="files"]') as HTMLElement;
       if (filesTab) filesTab.click();
