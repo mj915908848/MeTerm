@@ -28,7 +28,13 @@ pub struct ClipboardImageResult {
 /// image, returns an empty result instead of an error so the caller can
 /// quietly fall through to the file picker.
 #[tauri::command]
-pub fn read_clipboard_image() -> Result<ClipboardImageResult, String> {
+pub async fn read_clipboard_image() -> Result<ClipboardImageResult, String> {
+    tokio::task::spawn_blocking(read_image_blocking)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn read_image_blocking() -> Result<ClipboardImageResult, String> {
     use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 
     let mut clipboard =
@@ -47,8 +53,9 @@ pub fn read_clipboard_image() -> Result<ClipboardImageResult, String> {
         Err(e) => return Err(format!("clipboard read failed: {}", e)),
     };
 
-    let width = img.width as u32;
-    let height = img.height as u32;
+    drop(clipboard);
+    let width = u32::try_from(img.width).map_err(|_| "image too wide")?;
+    let height = u32::try_from(img.height).map_err(|_| "image too tall")?;
     if width == 0 || height == 0 {
         return Ok(ClipboardImageResult {
             data: None,
@@ -81,6 +88,9 @@ pub fn read_clipboard_image() -> Result<ClipboardImageResult, String> {
 /// implementation. We avoid pulling in the `png` crate to keep the
 /// dependency tree small. Compresses with miniz_oxide.
 fn encode_rgba_to_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+    if u64::from(width) * u64::from(height) > 40_000_000 {
+        return Err("clipboard image exceeds 40 megapixels".into());
+    }
     let stride = (width as usize) * 4;
     if rgba.len() < stride * (height as usize) {
         return Err(format!(
@@ -179,4 +189,15 @@ mod tests {
         assert_eq!(&png[16..24], &[0, 0, 0, 1, 0, 0, 0, 1]);
         assert_eq!(&png[png.len() - 8..], b"IEND\xaeB\x60\x82");
     }
+}
+
+#[test]
+fn clipboard_png_bounds() {
+    assert!(encode_rgba_to_png(&[], u32::MAX, u32::MAX)
+        .unwrap_err()
+        .contains("megapixels"));
+    assert!(encode_rgba_to_png(&[0; 3], 1, 1).is_err());
+    assert!(encode_rgba_to_png(&[0; 4], 1, 1)
+        .unwrap()
+        .starts_with(b"\x89PNG"));
 }

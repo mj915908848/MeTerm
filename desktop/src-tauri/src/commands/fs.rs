@@ -814,39 +814,48 @@ fn undo_source(path: &std::path::Path) -> Option<String> {
     (text.len() <= UNDO_LIMIT as usize).then_some(text)
 }
 
+// Preserve serialization of read/check/write and undo snapshots across windows.
+static AGENT_FILE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Write a local file by absolute / `~`-prefixed path. Creates parent
 /// directories as needed. Overwrites existing files.
 #[tauri::command]
-pub fn agent_write_file(
+pub async fn agent_write_file(
     app: AppHandle,
     path: String,
     content: String,
     capture_undo: Option<bool>,
     expected_content: Option<String>,
 ) -> Result<AgentWriteResult, String> {
-    let resolved = normalize_path(&path);
-    let p = std::path::Path::new(&resolved);
-    ensure_agent_write_allowed(&app, p)?;
+    run_blocking(move || {
+        let _guard = AGENT_FILE_LOCK
+            .lock()
+            .map_err(|_| "agent file lock poisoned")?;
+        let resolved = normalize_path(&path);
+        let p = std::path::Path::new(&resolved);
+        ensure_agent_write_allowed(&app, p)?;
 
-    let previous = if capture_undo.unwrap_or(false) || expected_content.is_some() {
-        undo_source(p)
-    } else {
-        None
-    };
-    let undo = prepare_write(previous, &content, expected_content.as_deref())?;
-    if let Some(parent) = p.parent() {
-        if !parent.as_os_str().is_empty() && !parent.exists() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| format!("failed to create parent directory: {}", e))?;
+        let previous = if capture_undo.unwrap_or(false) || expected_content.is_some() {
+            undo_source(p)
+        } else {
+            None
+        };
+        let undo = prepare_write(previous, &content, expected_content.as_deref())?;
+        if let Some(parent) = p.parent() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("failed to create parent directory: {}", e))?;
+            }
         }
-    }
 
-    store_local_file(p, content.as_bytes())?;
+        store_local_file(p, content.as_bytes())?;
 
-    Ok(AgentWriteResult {
-        size: content.len() as u64,
-        undo,
+        Ok(AgentWriteResult {
+            size: content.len() as u64,
+            undo,
+        })
     })
+    .await
 }
 
 #[derive(serde::Serialize, Debug, PartialEq)]
@@ -918,7 +927,7 @@ pub(crate) const AGENT_EDIT_MAX_BYTES: u64 = 10 * 1024 * 1024;
 
 /// Edit a local file in place by exact string replacement.
 #[tauri::command]
-pub fn agent_edit_file(
+pub async fn agent_edit_file(
     app: AppHandle,
     path: String,
     old_string: String,
@@ -926,32 +935,38 @@ pub fn agent_edit_file(
     replace_all: Option<bool>,
     capture_undo: Option<bool>,
 ) -> Result<AgentEditResult, String> {
-    let resolved = normalize_path(&path);
-    let p = std::path::Path::new(&resolved);
-    ensure_agent_write_allowed(&app, p)?;
-    if !p.is_file() {
-        return Err(format!("not a regular file: {}", resolved));
-    }
-    let size = std::fs::metadata(p)
-        .map_err(|e| format!("stat failed: {}", e))?
-        .len();
-    if size > AGENT_EDIT_MAX_BYTES {
-        return Err(format!("file too large to edit ({} bytes)", size));
-    }
-    let bytes = std::fs::read(p).map_err(|e| format!("read failed: {}", e))?;
-    let content =
-        String::from_utf8(bytes).map_err(|_| "file is not valid UTF-8 text".to_string())?;
-    let (edited, mut result) = apply_text_edit(
-        &content,
-        &old_string,
-        &new_string,
-        replace_all.unwrap_or(false),
-    )?;
-    if capture_undo.unwrap_or(false) && !p.is_symlink() {
-        result.undo = file_undo(&content, &edited);
-    }
-    store_local_file(p, edited.as_bytes())?;
-    Ok(result)
+    run_blocking(move || {
+        let _guard = AGENT_FILE_LOCK
+            .lock()
+            .map_err(|_| "agent file lock poisoned")?;
+        let resolved = normalize_path(&path);
+        let p = std::path::Path::new(&resolved);
+        ensure_agent_write_allowed(&app, p)?;
+        if !p.is_file() {
+            return Err(format!("not a regular file: {}", resolved));
+        }
+        let size = std::fs::metadata(p)
+            .map_err(|e| format!("stat failed: {}", e))?
+            .len();
+        if size > AGENT_EDIT_MAX_BYTES {
+            return Err(format!("file too large to edit ({} bytes)", size));
+        }
+        let bytes = std::fs::read(p).map_err(|e| format!("read failed: {}", e))?;
+        let content =
+            String::from_utf8(bytes).map_err(|_| "file is not valid UTF-8 text".to_string())?;
+        let (edited, mut result) = apply_text_edit(
+            &content,
+            &old_string,
+            &new_string,
+            replace_all.unwrap_or(false),
+        )?;
+        if capture_undo.unwrap_or(false) && !p.is_symlink() {
+            result.undo = file_undo(&content, &edited);
+        }
+        store_local_file(p, edited.as_bytes())?;
+        Ok(result)
+    })
+    .await
 }
 
 /// Save user-dropped/picked attachment bytes to a stable location in
@@ -1109,30 +1124,36 @@ pub fn agent_delete_attachment(app: AppHandle, path: String) -> Result<(), Strin
 /// created on demand. Uses std::fs::copy which is zero-copy on systems
 /// that support it (macOS APFS clonefile, Linux CoW FS).
 #[tauri::command]
-pub fn agent_copy_local_file(
+pub async fn agent_copy_local_file(
     app: AppHandle,
     source_path: String,
     dest_path: String,
 ) -> Result<u64, String> {
-    let src = normalize_path(&source_path);
-    let dst = normalize_path(&dest_path);
-    ensure_agent_write_allowed(&app, std::path::Path::new(&dst))?;
-    let src_p = std::path::Path::new(&src);
-    if !src_p.exists() {
-        return Err(format!("source not found: {}", src));
-    }
-    if !src_p.is_file() {
-        return Err(format!("source is not a regular file: {}", src));
-    }
-    let dst_p = std::path::Path::new(&dst);
-    if let Some(parent) = dst_p.parent() {
-        if !parent.as_os_str().is_empty() && !parent.exists() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| format!("failed to create parent directory: {}", e))?;
+    run_blocking(move || {
+        let _guard = AGENT_FILE_LOCK
+            .lock()
+            .map_err(|_| "agent file lock poisoned")?;
+        let src = normalize_path(&source_path);
+        let dst = normalize_path(&dest_path);
+        ensure_agent_write_allowed(&app, std::path::Path::new(&dst))?;
+        let src_p = std::path::Path::new(&src);
+        if !src_p.exists() {
+            return Err(format!("source not found: {}", src));
         }
-    }
-    let bytes = std::fs::copy(src_p, dst_p).map_err(|e| format!("copy failed: {}", e))?;
-    Ok(bytes)
+        if !src_p.is_file() {
+            return Err(format!("source is not a regular file: {}", src));
+        }
+        let dst_p = std::path::Path::new(&dst);
+        if let Some(parent) = dst_p.parent() {
+            if !parent.as_os_str().is_empty() && !parent.exists() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("failed to create parent directory: {}", e))?;
+            }
+        }
+        let bytes = std::fs::copy(src_p, dst_p).map_err(|e| format!("copy failed: {}", e))?;
+        Ok(bytes)
+    })
+    .await
 }
 
 #[cfg(test)]
