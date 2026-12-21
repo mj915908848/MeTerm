@@ -1,14 +1,5 @@
 import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
-/**
- * dock-panel.ts — Shared pieces of the left dock.
- *
- * The left dock holds one panel at a time: the connection list, the server-info
- * panel, or the file sidebar (sidebar mode). They mount as the leftmost child of
- * #main-content and push the terminal aside. This module gives them the same
- * width (persisted as `sidebarWidth`), the same header and the same resize edge,
- * so opening any of them looks and behaves the same.
- */
 import { loadSettings, updateSettings } from './themes';
 
 const MIN_WIDTH = 140;
@@ -21,11 +12,12 @@ export function clampDockWidth(w: number): number {
 }
 
 export function loadDockWidth(): number {
-  const w = loadSettings().sidebarWidth;
+  const settings = loadSettings();
+  const w = settings.inspectorWidth || settings.sidebarWidth;
   return w > 0 ? clampDockWidth(w) : DEFAULT_WIDTH;
 }
 
-/** Put `panel` first in #main-content (left of the terminal). */
+/** Mount in DOM order. Desktop CSS places inspectors on the right. */
 export function mountInDock(panel: HTMLElement): boolean {
   const mainContent = document.getElementById('main-content');
   if (!mainContent) return false;
@@ -55,7 +47,7 @@ export function createDockHeader(title: string, closeLabel: string, onClose: () 
 }
 
 /**
- * Drag the right edge to resize. The width is persisted and shared by every dock
+ * Drag the inner edge to resize. The width is persisted and shared by each inspector
  * panel, so switching between them keeps the same geometry.
  */
 export function attachDockResizer(panel: HTMLElement, onResize?: () => void): void {
@@ -90,7 +82,7 @@ export function attachDockResizer(panel: HTMLElement, onResize?: () => void): vo
       panel.style.width = `${latestW}px`;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      updateSettings({ sidebarWidth: latestW });
+      updateSettings({ inspectorWidth: latestW });
       onResize?.();
     };
     document.addEventListener('mousemove', onMove);

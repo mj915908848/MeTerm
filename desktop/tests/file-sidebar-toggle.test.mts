@@ -13,7 +13,8 @@ test('file rail toggles use one layout item and leave toolbar refresh to the rai
   let resizes = 0;
   const deps: Record<string, unknown> = {
     './themes': { loadSettings: () => ({ fileManagerMode: 'sidebar' }) },
-    './terminal': { TerminalRegistry: { resizeAll: () => resizes++ } },
+    './drawer': { DrawerManager: { isOpen: () => false } },
+    './terminal': { TerminalRegistry: { resizeAll: () => resizes++, withToolLayout: (change: () => void) => change() } },
     './tabs': { TabManager: { getActiveSessionId: () => 'ssh' } },
     './server-info-panel': { ServerInfoPanel: { isOpen: () => false } },
   };
@@ -77,7 +78,7 @@ test('losing focus ends file sidebar dragging without resizing on subsequent poi
   down(2);
   assert.equal(classes.size, 0);
   down(0);
-  move(760);
+  move(840);
   assert.equal(instance.width, 340);
   window.dispatchEvent(new Event('blur'));
   move(720);
@@ -88,9 +89,54 @@ test('losing focus ends file sidebar dragging without resizing on subsequent poi
   assert.deepEqual(saved, [340]);
   assert.equal(fits, 1);
   down(0);
-  move(820);
+  move(780);
   document.dispatchEvent(new Event('mouseup'));
   window.dispatchEvent(new Event('blur'));
   assert.deepEqual(saved, [340, 320]);
   assert.equal(fits, 2);
+});
+
+test('open file layout follows its session, not the last tab to change the default', () => {
+  const trees = new Set(['one', 'two']);
+  const drawers = new Set<string>();
+  const fits: string[] = [];
+  let active = 'one';
+  let mode = 'sidebar';
+  function panel(open: Set<string>) {
+    return {
+      has: () => true, mountTo() {}, isOpen: (id: string) => open.has(id),
+      toggle(id: string) { if (open.has(id)) open.delete(id); else open.add(id); },
+    };
+  }
+  const deps: Record<string, unknown> = {
+    './themes': {
+      loadSettings: () => ({ fileManagerMode: mode }),
+      updateSettings: (v: { fileManagerMode: string }) => { mode = v.fileManagerMode; },
+    },
+    './terminal': { TerminalRegistry: { withToolLayout(change: () => void) {
+      change();
+      assert.notEqual(trees.has(active), drawers.has(active));
+      fits.push(active);
+    } } },
+    './tabs': { TabManager: { getActiveSessionId: () => active } },
+    './drawer': { DrawerManager: panel(drawers) },
+    './file-sidebar': { SidebarManager: panel(trees) },
+  };
+  const js = ts.transpile(readFileSync(new URL('../src/file-manager-toggle.ts', import.meta.url), 'utf8'),
+    { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const api: any = {};
+  new Function('exports', 'require', 'document', js)(api, (id: string) => deps[id],
+    { getElementById: () => ({}), dispatchEvent() {} });
+  api.switchFileManagerMode('one');
+  assert.equal(mode, 'drawer');
+  assert.equal(api.fileManagerModeFor('one'), 'drawer');
+  assert.equal(api.fileManagerModeFor('two'), 'sidebar');
+  active = 'two';
+  api.switchFileManagerMode('one');
+  assert.equal(api.isFileManagerOpen('two'), true);
+  api.switchFileManagerMode('two');
+  api.switchFileManagerMode('two');
+  assert.deepEqual(fits, ['one', 'two', 'two']);
+  assert.equal(api.fileManagerModeFor('one'), 'drawer');
+  assert.equal(api.fileManagerModeFor('two'), 'sidebar');
 });

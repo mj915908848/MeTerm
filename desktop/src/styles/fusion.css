@@ -326,9 +326,31 @@ html[data-theme=light] {
 #main-content .terminal-tools button svg { width: 18px; height: 18px; }
 #main-content .terminal-tools .tab-icon { display: flex; align-items: center; justify-content: center; }
 :is(.platform-macos,.platform-windows) #main-content > :is(.file-sidebar,.dock-panel,.ai-side-panel) {
+  box-sizing: border-box;
   border-radius: 0;
   border-left: 1px solid var(--border-subtle);
   box-shadow: none;
+  animation: none;
+}
+:is(.platform-macos,.platform-windows) #main-content > .file-sidebar {
+  order: -1;
+  border-left: 0;
+  border-right: 1px solid var(--border-subtle);
+}
+#main-content > .terminal-hosts { order: -2; }
+
+/* Reserve a readable grid before shrinking either open panel. Keep the
+   preferred widths intact so they return when space becomes available. */
+#main-content:has(> .file-sidebar.open) > #terminal-panel {
+  flex: 1 1 0;
+  min-width: min(30vw, 320px);
+}
+#main-content:has(> .file-sidebar.open) > :is(.file-sidebar,.ai-side-panel,.dock-panel,.terminal-hosts) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+#terminal-panel > .file-drawer.open {
+  max-height: 65%;
   animation: none;
 }
 :is(.platform-macos,.platform-windows) :is(.ssh-modal,.settings-panel-window) {

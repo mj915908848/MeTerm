@@ -22,6 +22,7 @@ function harness() {
   const deps: Record<string, unknown> = {
     '@xterm/xterm': { Terminal },
     '@xterm/addon-fit': { FitAddon: class { fit() {} } },
+    './terminal-paint': { watchCanvasSize: () => ({ disconnect: () => events.push('release canvas') }) },
     './terminal-resize': { scheduleResize: () => events.push('resize') },
     './terminal-settings': { terminalBehaviorOptions: () => ({}), registerOscColorHandlers() {} },
     './terminal-thumbnail': { createThumbnailTerminal: () => null },
@@ -74,7 +75,7 @@ test('transferred sessions wait for mount, then open and connect only once', () 
   registry.detach('ssh');
   observer.notify();
   assert.equal(mt.graceTimer, null);
-  assert.deepEqual(events, ['open', 'links', 'connect ssh', 'resize', 'release focus', 'dispose']);
+  assert.deepEqual(events, ['open', 'links', 'connect ssh', 'resize', 'release canvas', 'release focus', 'dispose']);
 });
 
 test('fresh sessions have isolated state and release window listeners on close', () => {
@@ -86,7 +87,7 @@ test('fresh sessions have isolated state and release window listeners on close',
   registry.destroy('one');
   registry.destroy('two');
   assert.deepEqual(events, ['open', 'links', 'connect one', 'open', 'links',
-    'release focus', 'dispose', 'release focus', 'dispose']);
+    'release canvas', 'release focus', 'dispose', 'release canvas', 'release focus', 'dispose']);
 });
 
 test('late unsubscribe cannot remove a reused callback from another session', () => {

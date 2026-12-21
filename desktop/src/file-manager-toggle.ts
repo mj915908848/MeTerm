@@ -1,117 +1,54 @@
-/**
- * file-manager-toggle.ts — Shared toggle/switch logic for file manager modes
- */
-
 import { DrawerManager } from './drawer';
 import { SidebarManager } from './file-sidebar';
 import { TerminalRegistry } from './terminal';
 import { TabManager } from './tabs';
 import { loadSettings, updateSettings } from './themes';
 
-/**
- * Whether the file manager is currently open for a session, in whichever
- * mode (drawer/sidebar) is active. Used to drive the toolbar button's
- * active state.
- */
-export function isFileManagerOpen(sessionId: string): boolean {
-  const mode = loadSettings().fileManagerMode;
-  return mode === 'sidebar'
-    ? SidebarManager.isOpen(sessionId)
-    : DrawerManager.isOpen(sessionId);
+type FileMode = 'sidebar' | 'drawer';
+
+// Changing the default in another tab must not hide an already open panel.
+export function fileManagerModeFor(id: string): FileMode {
+  if (SidebarManager.isOpen(id)) return 'sidebar';
+  if (DrawerManager.isOpen(id)) return 'drawer';
+  return loadSettings().fileManagerMode;
 }
 
-/**
- * Toggle file manager visibility for a session (show/hide).
- * Uses the current mode (drawer/sidebar) from settings.
- */
-export function toggleFileManager(sessionId: string, source: 'rail' | 'external' = 'external'): void {
-  const mode = loadSettings().fileManagerMode;
-  // The left dock holds a single panel: opening the file sidebar closes the
-  // server-info panel, and vice versa.
-  const willOpen = mode === 'sidebar' ? !SidebarManager.isOpen(sessionId) : !DrawerManager.isOpen(sessionId);
-  if (willOpen && mode === 'sidebar') {
-    void import('./server-info-panel').then((m) => {
-      if (TabManager.getActiveSessionId() === sessionId && SidebarManager.isOpen(sessionId) && m.ServerInfoPanel.isOpen()) {
-        m.ServerInfoPanel.close();
-      }
-    });
-  }
+export function isFileManagerOpen(id: string): boolean {
+  return SidebarManager.isOpen(id) || DrawerManager.isOpen(id);
+}
+
+function toggleMode(id: string, mode: FileMode): void {
   if (mode === 'sidebar') {
-    if (!SidebarManager.has(sessionId)) {
-      SidebarManager.create(sessionId);
-    }
-    const mainContent = document.getElementById('main-content');
-    if (mainContent) SidebarManager.mountTo(sessionId, mainContent);
-    SidebarManager.toggle(sessionId);
+    if (!SidebarManager.has(id)) SidebarManager.create(id);
+    const main = document.getElementById('main-content');
+    if (main) SidebarManager.mountTo(id, main);
+    SidebarManager.toggle(id);
   } else {
-    // Ensure drawer is mounted before toggling
-    const terminalPanel = document.getElementById('terminal-panel');
-    if (terminalPanel) DrawerManager.mountTo(sessionId, terminalPanel);
-    DrawerManager.toggle(sessionId);
+    const panel = document.getElementById('terminal-panel');
+    if (panel) DrawerManager.mountTo(id, panel);
+    DrawerManager.toggle(id);
   }
-  // The tool rail already refreshes synchronously after selection.
-  if (source === 'rail') return;
+}
+
+export function toggleFileManager(id: string, source: 'rail' | 'external' = 'external'): void {
+  const toggle = () => toggleMode(id, fileManagerModeFor(id));
+  // The rail owns its layout transaction and refresh.
+  if (source === 'rail') return toggle();
+  TerminalRegistry.withToolLayout(toggle);
   requestAnimationFrame(() => {
     import('./toolbar').then(({ renderToolbarActions }) => renderToolbarActions());
   });
 }
 
-/**
- * Switch file manager mode (drawer ↔ sidebar) for the active session.
- * Closes the old mode and opens the new one.
- */
-export async function switchFileManagerMode(sessionId: string): Promise<void> {
-  const s = loadSettings();
-  const oldMode = s.fileManagerMode;
-  const newMode = oldMode === 'sidebar' ? 'drawer' : 'sidebar';
-  updateSettings({ fileManagerMode: newMode });
-
-  // Hide old mode
-  if (oldMode === 'sidebar') {
-    if (SidebarManager.isOpen(sessionId)) {
-      SidebarManager.toggle(sessionId); // close
-    }
-  } else {
-    if (DrawerManager.isOpen(sessionId)) {
-      DrawerManager.toggle(sessionId); // close
-    }
-  }
-
-  // Open new mode
-  if (newMode === 'sidebar') {
-    // Sidebar mode needs the left dock — hand it over from the server-info panel.
-    const { ServerInfoPanel } = await import('./server-info-panel');
-    ServerInfoPanel.close();
-    if (!SidebarManager.has(sessionId)) {
-      SidebarManager.create(sessionId);
-      const mainContent = document.getElementById('main-content');
-      if (mainContent) SidebarManager.mountTo(sessionId, mainContent);
-    }
-    SidebarManager.toggle(sessionId); // open
-  } else {
-    const terminalPanel = document.getElementById('terminal-panel');
-    if (terminalPanel) DrawerManager.mountTo(sessionId, terminalPanel);
-    DrawerManager.toggle(sessionId); // open
-  }
-
-  requestAnimationFrame(() => TerminalRegistry.resizeAll());
-
-  // Re-render toolbar to reflect new state
-  const { renderToolbarActions } = await import('./toolbar');
-  renderToolbarActions();
-}
-
-/**
- * Close the left-docked file sidebar (sidebar mode) if it is open, leaving the
- * dock free. Used by the server-info panel, which claims the same dock slot.
- * Drawer mode (bottom) is unaffected — the two can coexist.
- */
-export function closeFileSidebarForDockSwap(): void {
-  if (loadSettings().fileManagerMode !== 'sidebar') return;
-  const sessionId = TabManager.getActiveSessionId();
-  if (!sessionId || !SidebarManager.isOpen(sessionId)) return;
-  SidebarManager.closeImmediate(sessionId);
-  requestAnimationFrame(() => {
-    import('./toolbar').then(({ renderToolbarActions }) => renderToolbarActions());
+export function switchFileManagerMode(id: string): void {
+  if (TabManager.getActiveSessionId() !== id || !isFileManagerOpen(id)) return;
+  const old = fileManagerModeFor(id);
+  const next = old === 'sidebar' ? 'drawer' : 'sidebar';
+  if (next === 'sidebar' && !SidebarManager.has(id) && !SidebarManager.create(id)) return;
+  updateSettings({ fileManagerMode: next });
+  TerminalRegistry.withToolLayout(() => {
+    toggleMode(id, old);
+    toggleMode(id, next);
   });
+  document.dispatchEvent(new Event('file-panel-toggled'));
 }

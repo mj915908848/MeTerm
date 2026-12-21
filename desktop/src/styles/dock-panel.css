@@ -1,8 +1,4 @@
-/* ============================================================================
-   Left-dock panels (dock-panel.ts): the connection list, server info and the
-   file sidebar take turns in one slot at the left of #main-content. They share
-   one card, one header and one entrance, so opening any of them feels the same.
-   ============================================================================ */
+/* Desktop file trees sit left of the terminal. Inspectors share the right edge. */
 
 .dock-panel {
   position: relative;
@@ -108,12 +104,12 @@ html.vibrancy-active .dock-panel {
   background: rgba(var(--accent-rgb, 106, 164, 255), 0.55);
 }
 
-:is(.platform-windows, .platform-macos) #main-content > :is(.file-sidebar, .dock-panel) {
+:is(.platform-windows, .platform-macos) #main-content > .dock-panel {
   order: 2;
   max-width: 50vw;
   animation-name: terminal-tool-in;
 }
-:is(.platform-windows, .platform-macos) .dock-resizer { left: -5px; right: auto; }
+:is(.platform-windows, .platform-macos) .dock-panel > .dock-resizer { left: -5px; right: auto; }
 @keyframes terminal-tool-in {
   from { opacity: 0; transform: translateX(8px); }
   to { opacity: 1; transform: none; }

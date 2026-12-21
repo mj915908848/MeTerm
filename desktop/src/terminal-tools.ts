@@ -12,9 +12,10 @@ import { ServerInfoPanel } from './server-info-panel';
 import { TabManager, type Tab } from './tabs';
 import { TerminalRegistry } from './terminal';
 
-type Tool = 'ai' | 'files' | 'monitor' | 'notes';
+type Inspector = 'ai' | 'monitor' | 'notes';
+type Tool = Inspector | 'files';
 export type ToolButtons = Partial<Record<Tool | 'settings', HTMLButtonElement>>;
-const selected = new WeakMap<Tab, Tool>();
+const selected = new WeakMap<Tab, Inspector>();
 const drafts = new WeakMap<Tab, Map<string, ReturnType<typeof createMemoryEditor>>>();
 let notes: HTMLElement | undefined;
 let rail: HTMLElement | undefined;
@@ -56,25 +57,23 @@ function showNotes(main: HTMLElement, tab: Tab, key: string, close: () => void) 
   TerminalRegistry.resizeAll();
 }
 
-// AI can open via a prompt, files via search, and monitoring via its own panel.
+// AI can open via a prompt and monitoring via its own panel.
 // Prefer the newly opened tool over the previous selection on this tab.
-function activeTool(tab: Tab, id: string): Tool | undefined {
+function activeTool(tab: Tab, id: string): Inspector | undefined {
   const previous = selected.get(tab);
-  const open: Tool[] = [];
+  const open: Inspector[] = [];
   if (AICapsuleManager.isChatSidebarOpen(id)) open.push('ai');
-  if (isFileManagerOpen(id)) open.push('files');
   if (ServerInfoPanel.isOpen()) open.push('monitor');
   return open.find(tool => tool !== previous) ?? open[0] ?? (previous === 'notes' ? previous : undefined);
 }
 
-function select(tab: Tab, id: string, tool?: Tool) {
+function select(tab: Tab, id: string, tool?: Inspector) {
   switching = true;
   try {
     if (tool) selected.set(tab, tool);
     else selected.delete(tab);
     if (tool !== 'notes') hideNotes();
     if (tool !== 'monitor' && ServerInfoPanel.isOpen()) ServerInfoPanel.close();
-    if (tool !== 'files' && isFileManagerOpen(id)) toggleFileManager(id, 'rail');
     if (tool !== 'ai' && AICapsuleManager.isChatSidebarOpen(id)) AICapsuleManager.toggleChatSidebar(id);
   } finally {
     switching = false;
@@ -87,10 +86,14 @@ export function toggleTerminalTool(id: string, tool: Tool) {
   const refresh = refreshTools;
   const tab = TabManager.getActiveTab();
   if (!refresh || !tab || switching || isHomeView || isGalleryView || TabManager.getActiveSessionId() !== id) return;
-  const next = activeTool(tab, id) === tool ? undefined : tool;
   TerminalRegistry.withToolLayout(() => {
+    if (tool === 'files') {
+      toggleFileManager(id, 'rail');
+      refresh();
+      return;
+    }
+    const next = activeTool(tab, id) === tool ? undefined : tool;
     select(tab, id, next);
-    if (next === 'files') toggleFileManager(id, 'rail');
     if (next === 'ai') AICapsuleManager.toggleChatSidebar(id);
     if (next === 'monitor') ServerInfoPanel.toggle();
     refresh();
@@ -136,9 +139,10 @@ export function renderTerminalTools(buttons: ToolButtons, refresh: () => void) {
     if (!btn) continue;
     btn.dataset.tool = tool;
     btn.dataset.label = { ai: 'AI', files: t('railFiles'), monitor: t('railStats'), notes: t('railNotes') }[tool];
-    btn.classList.toggle('active', active === tool);
+    const pressed = tool === 'files' ? isFileManagerOpen(id) : active === tool;
+    btn.classList.toggle('active', pressed);
     btn.setAttribute('aria-label', btn.title);
-    btn.setAttribute('aria-pressed', String(active === tool));
+    btn.setAttribute('aria-pressed', String(pressed));
     btn.onclick = () => {
       if (TabManager.getActiveTab() === tab) toggleTerminalTool(id, tool);
     };

@@ -14,7 +14,7 @@ import { TerminalRegistry } from './terminal';
 import { DrawerManager } from './drawer';
 import { SidebarManager } from './file-sidebar';
 import { AICapsuleManager } from './ai-capsule';
-import { loadSettings } from './themes';
+import { fileManagerModeFor } from './file-manager-toggle';
 import { createSSHHomeView,updateSSHHomeView } from './ssh';
 import { createGalleryView,updateGalleryView,startGalleryRefresh,stopGalleryRefresh } from './gallery';
 import { t } from './i18n';
@@ -122,7 +122,7 @@ export async function activateTab(tabId: string): Promise<void> {
   TerminalRegistry.mountTo(focusedSessionId, getOrCreateTerminalArea());
 
   if (DrawerManager.has(focusedSessionId)) {
-    const fmMode = loadSettings().fileManagerMode;
+    const fmMode = fileManagerModeFor(focusedSessionId);
     if (fmMode === 'sidebar') {
       if (!SidebarManager.has(focusedSessionId)) {
         SidebarManager.create(focusedSessionId);
@@ -148,7 +148,7 @@ export async function activateTab(tabId: string): Promise<void> {
   TerminalRegistry.resizeAll();
   syncReclaimOverlayForActiveTab();
   syncMasterApprovalForActiveTab();
-  // Keep the left-docked server info panel pointed at the tab being activated.
+  // Keep the server info panel pointed at the tab being activated.
   ServerInfoPanel.syncToActiveSession();
   _renderToolbarActions();
 }
