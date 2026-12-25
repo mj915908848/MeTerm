@@ -31,6 +31,8 @@ attachFileToInstance,
 pickAttachmentFiles as pickAttachmentFilesImpl,
 isImageFile,
 } from './ai-capsule-file-attach';
+import { PasteGestureCoordinator } from './ai-paste-gesture';
+import type { PasteGesture } from './ai-paste-gesture';
 
 // ── Instance registry for the document-level paste handler ──
 //
@@ -47,6 +49,9 @@ isImageFile,
 
 const _instanceRoots = new WeakMap<Node, AICapsuleInstance>();
 let _globalPasteWired = false;
+// Ties the Cmd/Ctrl+V keydown fallback and the document `paste` event
+// to one keystroke so a single paste never attaches the image twice.
+const _pasteGestures = new PasteGestureCoordinator<AICapsuleInstance>();
 
 function wireGlobalPasteOnce(): void {
   if (_globalPasteWired) return;
@@ -66,7 +71,7 @@ function wireGlobalPasteOnce(): void {
       (e.key === 'v' || e.key === 'V') &&
       (e.metaKey || e.ctrlKey) &&
       !e.altKey && !e.shiftKey;
-    if (!isPasteCombo) return;
+    if (!isPasteCombo || e.repeat) return;
 
     const target = e.target as Node | null;
     if (!target) return;
@@ -79,12 +84,15 @@ function wireGlobalPasteOnce(): void {
     const instance = findOwningInstance(target);
     if (!instance) return;
 
-    // Fire-and-forget: if Rust finds an image we attach it.
-    // We do NOT preventDefault — that way, if the user actually
-    // had text in the clipboard, the textarea still receives it
-    // via the standard paste pipeline.  Worst case: an image and
-    // a text are both pasted, which is fine.
-    void tryReadClipboardImageNative(instance);
+    // Do NOT preventDefault — if the user actually had text in the
+    // clipboard, the textarea still receives it via the standard paste
+    // pipeline. The fallback waits a beat so a `paste` event fired for
+    // the same keystroke can claim the gesture and handle the paste
+    // itself (see ai-paste-gesture.ts); reading the pasteboard
+    // unconditionally here is what used to attach every image twice.
+    _pasteGestures.begin(instance, (gesture) => {
+      void tryReadClipboardImageNative(instance, gesture);
+    });
   }, true);
 
   document.addEventListener('paste', (e: ClipboardEvent) => {
@@ -112,8 +120,17 @@ function wireGlobalPasteOnce(): void {
       }
     }
 
+    const gesture = _pasteGestures.activeFor(instance);
+
     if (imgFiles.length > 0) {
       e.preventDefault();
+      // The keydown fallback may have already queued this same image
+      // (e.g. the `paste` event arrived after the grace period).
+      if (gesture) {
+        _pasteGestures.claimByPasteEvent(gesture);
+        if (gesture.attached) return;
+        gesture.attached = true;
+      }
       for (const f of imgFiles) {
         void attachBlobToInstance(instance, f, f.name);
       }
@@ -127,11 +144,24 @@ function wireGlobalPasteOnce(): void {
     // detect this case (paste fired but no plain text either) and
     // ask Rust to read the system pasteboard directly.
     const hasText = dt && Array.from(dt.types).includes('text/plain');
-    if (hasText) return; // genuine text paste — let it proceed
+    if (hasText) {
+      // Genuine text paste — claim the keystroke so the keydown
+      // fallback does not also pull an image off the clipboard.
+      if (gesture) _pasteGestures.claimByPasteEvent(gesture);
+      return;
+    }
 
     // No image, no text → almost certainly a binary clipboard the
-    // webview can't see. Try the native fallback.
-    void tryReadClipboardImageNative(instance);
+    // webview can't see. Try the native fallback once per keystroke.
+    if (gesture) {
+      _pasteGestures.claimByPasteEvent(gesture);
+      if (gesture.nativeStarted || gesture.attached) return;
+      void tryReadClipboardImageNative(instance, gesture);
+      return;
+    }
+    // `paste` event without a preceding keydown (Edit ▸ Paste menu):
+    // there is nothing to coordinate with, so run the native read once.
+    void tryReadClipboardImageNative(instance, _pasteGestures.standalone(instance));
   }, true);
 }
 
@@ -140,7 +170,16 @@ function wireGlobalPasteOnce(): void {
  * attach it to the given instance. Used as a fallback for WKWebView
  * which doesn't expose screenshot bytes via the standard paste API.
  */
-async function tryReadClipboardImageNative(instance: AICapsuleInstance): Promise<void> {
+async function tryReadClipboardImageNative(
+  instance: AICapsuleInstance,
+  gesture: PasteGesture<AICapsuleInstance>,
+): Promise<void> {
+  // One native read per gesture, and never queue a second image once
+  // this keystroke has already attached one (e.g. the `paste` event
+  // handed us image files while this read was in flight).
+  if (gesture.nativeStarted || gesture.attached) return;
+  gesture.nativeStarted = true;
+
   let result: {
     data: string | null;
     media_type: string | null;
@@ -159,6 +198,10 @@ async function tryReadClipboardImageNative(instance: AICapsuleInstance): Promise
     return;
   }
   if (!result.data || !result.media_type) return;
+  if (gesture.attached) return;
+  // Claim the slot before awaiting admission: another path finishing
+  // for the same gesture must not queue the image a second time.
+  gesture.attached = true;
 
   // The bridge hands back base64 PNG plus the pasteboard's pixel size, so the
   // budget gate can weigh it — and shrink it — without decoding it first.
@@ -182,7 +225,7 @@ export async function triggerClipboardImagePaste(
   instance: AICapsuleInstance,
 ): Promise<boolean> {
   const before = instance.pendingImages.length;
-  await tryReadClipboardImageNative(instance);
+  await tryReadClipboardImageNative(instance, _pasteGestures.standalone(instance));
   return instance.pendingImages.length > before;
 }
 
