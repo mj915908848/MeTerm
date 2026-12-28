@@ -210,3 +210,35 @@ test('search and rail share one layout transaction and ignore commands for the p
   assert.equal(h.visible.ai, true);
   assert.deepEqual(h.intermediate, []);
 });
+
+test('committing the AI sidebar updates the PTY immediately, unlike drag frames', () => {
+  const source = ts.transpile(readFileSync(new URL('../src/terminal-resize.ts', import.meta.url), 'utf8')
+    .replace('import.meta.env.PROD', 'false'), { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 });
+  const api: any = {};
+  const sent: number[] = [];
+  const deps: Record<string, unknown> = {
+    './viewer-mirror': { isMirrored: () => false },
+    './protocol': { encodeResize: (cols: number) => cols },
+    './terminal-transport': { sendToTerminal: (_: unknown, cols: number) => sent.push(cols) },
+  };
+  new Function('exports', 'require', 'setTimeout', 'clearTimeout', source)(
+    api, (id: string) => deps[id] ?? {}, () => 1, () => {});
+  const generations = new Map();
+  let width = 89;
+  const terminal = { cols: 129, rows: 24, buffer: { active: { baseY: 0, viewportY: 0 } },
+    refresh() {}, scrollToBottom() {} };
+  const mt = { id: 'shell', terminal, transport: { connected: true }, settleTimers: [],
+    container: { classList: { contains: () => true }, querySelector: () => null,
+      getBoundingClientRect: () => ({ width: 820, height: 500 }) },
+    fitAddon: { fit() { terminal.cols = width; } } };
+  api.scheduleResize(mt, generations, 'commit');
+  assert.deepEqual(sent, [89]);
+  api.scheduleResize(mt, generations, 'commit');
+  width = 96;
+  api.scheduleResize(mt, generations);
+  assert.equal(terminal.cols, 96);
+  assert.deepEqual(sent, [89]);
+  width = 129;
+  api.scheduleResize(mt, generations, 'commit');
+  assert.deepEqual(sent, [89, 129]);
+});

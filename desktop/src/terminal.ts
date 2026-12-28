@@ -516,16 +516,16 @@ class TerminalRegistryClass {
       change();
     } finally {
       this.changingTool = false;
-      this.resizeAll();
+      this.resizeAll('commit');
     }
   }
 
-  resizeAll(): void {
+  resizeAll(mode?: 'commit'): void {
     if (this.changingTool) return;
     this.terminals.forEach((mt) => {
       if (mt.container.classList.contains('active') && !mt.ended) {
         const { cols, rows } = mt.terminal;
-        this.scheduleResize(mt);
+        _scheduleResize(mt, this.resizeGeneration, mode);
         if (isMacPlatform && (cols !== mt.terminal.cols || rows !== mt.terminal.rows)) {
           // FitAddon clears the canvas synchronously but refresh() draws next
           // frame. Populate the resized backing store before WebKit composites
