@@ -398,7 +398,7 @@ export function openChat(instance: AICapsuleInstance, host: ChatOpsHost): void {
   // Short-circuit the rest of the open bookkeeping when the chat
   // was already marked open — we only needed to re-anchor the DOM.
   if (instance.chatOpen) {
-    TerminalRegistry.resizeAll();
+    TerminalRegistry.resizeAll('commit');
     return;
   }
 
@@ -410,7 +410,7 @@ export function openChat(instance: AICapsuleInstance, host: ChatOpsHost): void {
   host.notifyChatToggled();
   syncBarPlaceholder(instance);
   // Refit terminal to new available height
-  TerminalRegistry.resizeAll();
+  TerminalRegistry.resizeAll('commit');
   // If the conversation is empty, show the context-aware welcome block.
   maybeRenderEmptyState(instance, host);
 }
@@ -445,7 +445,7 @@ export function minimizeChat(instance: AICapsuleInstance, host: ChatOpsHost): vo
   host.updateButtonHighlight(instance);
   host.notifyChatToggled();
   syncBarPlaceholder(instance);
-  TerminalRegistry.resizeAll();
+  TerminalRegistry.resizeAll('commit');
 }
 
 /** Close: save to history then reset conversation */
@@ -495,7 +495,7 @@ export function closeChatAndSave(instance: AICapsuleInstance, host: ChatOpsHost)
   host.updateButtonHighlight(instance);
   host.notifyChatToggled();
   syncBarPlaceholder(instance);
-  TerminalRegistry.resizeAll();
+  TerminalRegistry.resizeAll('commit');
 }
 
 /**
@@ -793,5 +793,5 @@ export function restoreConversation(
   instance.streamBuffer = '';
   host.updateChatTitle(instance, conv.title);
   host.updateButtonHighlight(instance);
-  TerminalRegistry.resizeAll();
+  TerminalRegistry.resizeAll('commit');
 }

@@ -193,7 +193,7 @@ export function fitDisplay(mt: ManagedTerminal, generation: number, resizeGenera
   doResizeInternal(mt, generation, false, resizeGeneration);
 }
 
-export function scheduleResize(mt: ManagedTerminal, resizeGeneration: Map<string, number>): void {
+export function scheduleResize(mt: ManagedTerminal, resizeGeneration: Map<string, number>, mode?: 'commit'): void {
   const generation = (resizeGeneration.get(mt.id) || 0) + 1;
   resizeGeneration.set(mt.id, generation);
 
@@ -217,7 +217,10 @@ export function scheduleResize(mt: ManagedTerminal, resizeGeneration: Map<string
     // but defer SIGWINCH until the window stops moving (~80 ms idle).
     // This prevents shells from writing a prompt-redraw into the scrollback
     // buffer at every intermediate column width during a drag resize.
-    fitDisplay(mt, generation, resizeGeneration);
+    // A completed tool switch has just one final width. Notify the shell now:
+    // xterm leaves the cursor line to the application during column reflow.
+    if (mode === 'commit') doResize(mt, generation, resizeGeneration);
+    else fitDisplay(mt, generation, resizeGeneration);
 
     mt.resizeDebounce = setTimeout(() => {
       doResize(mt, generation, resizeGeneration);
