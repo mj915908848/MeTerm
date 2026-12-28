@@ -15,10 +15,10 @@ function harness() {
     onTitleChange() {}
     dispose() { events.push('dispose'); }
   }
-  const document = {
+  const document = Object.assign(new EventTarget(), {
     body: { appendChild() {} },
     createElement: () => ({ querySelector: () => null, remove() {} }),
-  };
+  });
   const deps: Record<string, unknown> = {
     '@xterm/xterm': { Terminal },
     '@xterm/addon-fit': { FitAddon: class { fit() {} } },
@@ -56,7 +56,11 @@ function harness() {
     return api;
   }
   deps['./terminal-view'] = load('terminal-view');
-  return { registry: load('terminal').TerminalRegistry, events };
+  const terminal = load('terminal');
+  deps['./terminal'] = terminal;
+  deps['./icons'] = { icon: (name: string) => name };
+  deps['./i18n'] = { t: () => 'Terminal', getLanguage: () => 'zh' };
+  return { registry: terminal.TerminalRegistry, events, load };
 }
 
 test('transferred sessions wait for mount, then open and connect only once', () => {
@@ -100,4 +104,31 @@ test('late unsubscribe cannot remove a reused callback from another session', ()
   assert.ok(groups.get('same')?.has(cb));
   current();
   assert.equal(groups.size, 0);
+});
+
+test('an already open AI panel reflects hook injection, loss and recovery for its session', () => {
+  const { registry, load } = harness();
+  const first = registry.create('one', 123, '', () => {}, () => {});
+  const second = registry.create('two', -1, '', () => {}, () => {});
+  const badge = { className: '', title: 'Shell hook 未注入', innerHTML: '' };
+  let refreshes = 0;
+  const panel = { querySelector: (selector: string) => {
+    refreshes++;
+    return selector === '.ai-empty-ctx-hook' ? badge : null;
+  } };
+  load('ai-empty-state').bindShellHookBadge((id: string) => id === 'one' ? { chatPanel: panel } : undefined);
+  second.shellState.hookInjected = true;
+  assert.equal(refreshes, 0);
+  first.shellState.hookInjected = true;
+  assert.equal(badge.title, 'Shell hook 已生效');
+  assert.equal(badge.innerHTML, 'circleCheck');
+  first.shellState.hookInjected = true;
+  assert.equal(refreshes, 1);
+  first.shellState.hookInjected = false;
+  assert.equal(badge.title, 'Shell hook 未注入');
+  assert.equal(badge.innerHTML, 'circleAlert');
+  first.shellState.hookInjected = true;
+  assert.equal(badge.className, 'ai-empty-ctx-hook ok');
+  registry.destroy('one');
+  registry.destroy('two');
 });

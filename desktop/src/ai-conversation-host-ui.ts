@@ -116,7 +116,7 @@ export function previewHostConversation(conv: ChatConversation, instance: AICaps
   const body = document.createElement('div'); body.className = 'ai-history-preview-body ai-chat-messages';
   for (const message of conv.messages) {
     if (message.type === 'tool_call') {
-      body.append(buildToolCard(message));
+      body.append(buildToolCard(message, true));
       continue;
     }
     if (message.type === 'thinking' && message.reasoning) {

@@ -17,7 +17,8 @@ export function interruptedRun(messages: readonly ConvEntry[]) {
       if (!entry.continuesTask) break;
     } else if (entry.type === 'tool_call' && entry.toolName !== 'todo_write') {
       count++;
-      if (entry.result == null || entry.isError || toolOutcome(entry.toolName, entry.result).status !== 'success') {
+      const { status, priorUnconfirmed } = toolOutcome(entry.toolName, entry.result, entry.args.command);
+      if (priorUnconfirmed || (status !== 'no_match' && (entry.result == null || entry.isError || status !== 'success'))) {
         unverified++;
       }
     }

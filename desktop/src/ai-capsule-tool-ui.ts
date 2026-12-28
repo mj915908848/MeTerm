@@ -1,6 +1,5 @@
 import { uiButton } from './ui-controls';
 import { icon as uiIcon } from './icons';
-import { toolOutcome } from './ai-tool-outcome';
 import { pendingTool } from './ai-task-resume';
 import { escapeHtml } from './status-bar';
 import { scrollChatToEnd } from './ai-chat-scroll';
@@ -93,7 +92,7 @@ function setStep(card: HTMLElement, step: Step): void {
   status.setAttribute('aria-label', label);
   status.title = label;
   if (step.status === 'running') return;
-  status.innerHTML = statusIcon(failed ? 'error' : step.status === 'success' ? 'success' : 'warning', 12);
+  status.innerHTML = step.status === 'no_match' ? uiIcon('search', 12) : statusIcon(failed ? 'error' : step.status === 'success' ? 'success' : 'warning', 12);
   if (step.status !== 'success') status.append(label);
 }
 
@@ -122,7 +121,7 @@ export function refreshToolGroup(group: Element): void {
     header.dataset.tone = tone;
     header.querySelector('.ai-tool-group-label')!.textContent = text;
     header.querySelector('.ai-step-icon')!.innerHTML = tone === 'running'
-      ? spinnerIcon('currentColor', 13) : statusIcon(tone, 13);
+      ? spinnerIcon('currentColor', 13) : tone === 'neutral' ? uiIcon('search', 13) : statusIcon(tone, 13);
     syncDisclosure(group);
     return;
   }
@@ -233,7 +232,7 @@ function bindResultToggle(header: HTMLElement, result: HTMLElement): void {
  *  plan is instead replayed through renderTodoBoard by the caller
  *  (chat-ops conversation loader), so showing an inline card here
  *  would double up the UI. */
-export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): HTMLDivElement {
+export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>, standalone = false): HTMLDivElement {
   if (msg.toolName === 'todo_write') {
     // Invisible zero-cost placeholder — the plan is rendered by the
     // persistent TodoBoard, not as an inline tool card.
@@ -242,10 +241,12 @@ export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): H
     return d;
   }
   const card = document.createElement('div');
-  card.className = `ai-tool-card completed${msg.isError ? ' failed' : ''}`;
+  const outcome = stepResult(msg.toolName, msg.result, msg.isError, msg.args.command);
+  const showError = msg.isError && outcome.status !== 'no_match';
+  card.className = `ai-tool-card completed${showError ? ' failed' : ''}`;
   card.dataset.tool = msg.toolName;
-  const state = msg.result === null || msg.isError ? 'failed' : toolOutcome(msg.toolName, msg.result).status;
-  const status = statusIcon(state === 'success' ? 'success'
+  const state = outcome.status;
+  const status = state === 'no_match' ? uiIcon('search', 12) : statusIcon(state === 'success' ? 'success'
     : ['failed', 'timeout', 'cancelled'].includes(state) ? 'error' : 'warning', 12);
   const header = document.createElement('div');
   header.className = 'ai-tool-card-header clickable';
@@ -254,8 +255,13 @@ export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): H
     <span class="ai-tool-name" title="${escapeHtml(msg.toolName)}">${escapeHtml(toolDisplayName(msg.toolName))}</span>
     ${toolArgsInline(msg.toolName, msg.args)}
     <span class="ai-tool-status">${status}</span>`;
+  // Read-only previews have no group header to identify the pane.
+  if (standalone && msg.paneNumber) {
+    const name = header.querySelector('.ai-tool-name');
+    name?.append((getLanguage() === 'zh' ? ' · 窗格 ' : ' · Pane ') + msg.paneNumber);
+  }
   const resultEl = document.createElement('div');
-  resultEl.className = `ai-tool-result${msg.isError ? ' ai-tool-result-error' : ''}`;
+  resultEl.className = `ai-tool-result${showError ? ' ai-tool-result-error' : ''}`;
   resultEl.style.display = 'none';
   resultEl.innerHTML = `<pre>${escapeHtml(clipResult(msg.result ?? ''))}</pre>`;
   bindResultToggle(header, resultEl);
@@ -263,7 +269,7 @@ export function buildToolCard(msg: Extract<ConvEntry, { type: 'tool_call' }>): H
   card.appendChild(resultEl);
   if (supportsAgentStats) setStep(card, {
     name: toolDisplayName(msg.toolName), pane: msg.paneNumber,
-    ...stepResult(msg.toolName, msg.result, msg.isError),
+    ...outcome,
   });
   // Re-render any attached screenshots (e.g. from a prior read_screen call)
   if (msg.images && msg.images.length > 0) {
@@ -307,12 +313,14 @@ export function appendToolCallCard(
   toolName: string,
   args: Record<string, unknown>,
   sinkAgentPulse: (inst: AICapsuleInstance) => void,
-  addHistory: (inst: AICapsuleInstance, cmd: string, source: 'manual' | 'ai') => void,
 ): void {
   if (!instance.chatPanel) return;
   const container = instance.chatPanel.querySelector('.ai-chat-messages');
   if (!container) return;
 
+  // The visible pane is locked at send time. ToolContext's legacy pane 1
+  // can refer to a different physical split.
+  const paneNumber = instance.state.activeRunTargetPaneNumber ?? undefined;
   // Special-case: todo_write is rendered exclusively by the persistent
   // TodoBoard (fired via the agent's onTodoUpdate listener). Skip the
   // regular tool-card path entirely — otherwise the user sees the same
@@ -323,7 +331,7 @@ export function appendToolCallCard(
   if (toolName === 'todo_write') {
     sinkAgentPulse(instance);
     instance.messages.push({
-      type: 'tool_call', toolName, args, result: null, isError: false,
+      type: 'tool_call', toolName, args, paneNumber, result: null, isError: false,
       timestamp: Date.now(),
     });
     return;
@@ -367,7 +375,7 @@ export function appendToolCallCard(
       // mounted; firing again would spam the user.
       sinkAgentPulse(instance);
       instance.messages.push({
-        type: 'tool_call', toolName, args, result: null, isError: false,
+        type: 'tool_call', toolName, args, paneNumber, result: null, isError: false,
         timestamp: Date.now(),
       });
       return;
@@ -460,22 +468,17 @@ export function appendToolCallCard(
   }
 
   if (toolName !== 'wait_for_user_input') {
-    setStep(card, { name: toolDisplayName(toolName), status: 'running' });
+    setStep(card, { name: toolDisplayName(toolName), pane: paneNumber, status: 'running' });
   }
   appendToolCardGrouped(container, card);
   sinkAgentPulse(instance);
   scrollChatToEnd(container);
 
-  // Add run_command commands to history so they appear in the history panel
-  if (toolName === 'run_command' && typeof args.command === 'string' && args.command.trim()) {
-    addHistory(instance, args.command.trim(), 'ai');
-  }
-
   // Persist tool call (result filled in by updateToolResultCard).
   // Stamp the effective pane number so conversation restore can
   // re-render the badge identically.
   instance.messages.push({
-    type: 'tool_call', toolName, args, result: null, isError: false,
+    type: 'tool_call', toolName, args, paneNumber, result: null, isError: false,
     timestamp: Date.now(),
   });
 }
@@ -709,17 +712,27 @@ export function updateToolResultCard(
   toolName: string,
   result: string,
   isError: boolean,
+  addHistory: (inst: AICapsuleInstance, cmd: string, source: 'manual' | 'ai') => void,
 ): void {
-  if (!instance.chatPanel) return;
-  const container = instance.chatPanel.querySelector('.ai-chat-messages');
-  if (!container) return;
-
   const pending = pendingTool(instance.messages, toolName);
   if (pending) {
     pending.result = result;
     pending.isError = isError;
   }
   if (toolName === 'todo_write') return;
+
+  const outcome = stepResult(toolName, result, isError, pending?.args.command);
+  const showError = isError && outcome.status !== 'no_match';
+  // Record only dispatched commands. Denials and blocked retries have no
+  // terminal status header and must not enter the runnable command history.
+  const command = pending?.args.command;
+  if (toolName === 'run_command' && typeof command === 'string' && command.trim()
+      && /^(?:\[(?:pane: |Pane )\d+\]\n)?\[status: /.test(result) && outcome.status !== 'cancelled') {
+    addHistory(instance, command.trim(), 'ai');
+  }
+  if (!instance.chatPanel) return;
+  const container = instance.chatPanel.querySelector('.ai-chat-messages');
+  if (!container) return;
 
   // Find the FIRST tool card matching this tool that is still pending
   // (not yet marked .completed). This fixes the bug where multiple
@@ -741,7 +754,7 @@ export function updateToolResultCard(
   // (isError=false) but the content indicates a problem the user
   // should notice — CONFLICT (upload file already exists), cancelled,
   // stalled, etc. We show a warning icon instead of green success.
-  const isConflictOrWarning = !isError && toolOutcome(toolName, result).status !== 'success';
+  const isConflictOrWarning = !isError && outcome.status !== 'success';
 
   // Cleanup transfer progress listener if this was an upload/download card.
   if ((card as any)._cleanupProgress) {
@@ -764,7 +777,9 @@ export function updateToolResultCard(
   // Update status icon
   const statusEl = card.querySelector('.ai-tool-status');
   if (statusEl) {
-    if (isError) {
+    if (outcome.status === 'no_match') {
+      statusEl.innerHTML = uiIcon('search', 12);
+    } else if (isError) {
       statusEl.innerHTML = statusIcon('error', 12);
     } else if (isConflictOrWarning) {
       statusEl.innerHTML = statusIcon('warning', 12);
@@ -775,7 +790,7 @@ export function updateToolResultCard(
 
   // Add collapsible result
   const resultEl = document.createElement('div');
-  resultEl.className = `ai-tool-result ${isError ? 'ai-tool-result-error' : ''}`;
+  resultEl.className = `ai-tool-result ${showError ? 'ai-tool-result-error' : ''}`;
   resultEl.style.display = 'none'; // collapsed by default
 
   resultEl.innerHTML = `<pre>${escapeHtml(clipResult(result))}</pre>`;
@@ -785,9 +800,9 @@ export function updateToolResultCard(
   if (header) bindResultToggle(header, resultEl);
 
   card.classList.add('completed');
-  if (isError) card.classList.add('failed');
+  if (showError) card.classList.add('failed');
   const step = steps.get(card);
-  if (step) setStep(card, { ...step, ...stepResult(toolName, result, isError) });
+  if (step) setStep(card, { ...step, ...outcome });
   const group = card.parentElement;
   if (group?.classList.contains('ai-tool-group')) refreshToolGroup(group);
   scrollChatToEnd(container);
@@ -961,6 +976,7 @@ export function showConfirmCard(
 
     // Button handlers
     let settled = false;
+    let editor: HTMLDivElement | undefined;
     const signal = instance.agent.cancellationSignal;
     const onAbort = () => {
       if (settled) return;
@@ -973,6 +989,7 @@ export function showConfirmCard(
       settled = true;
       clearTimeout(autoRejectTimer);
       signal?.removeEventListener('abort', onAbort);
+      editor?.replaceWith(preview);
       card.classList.add('resolved');
       approveBtn.disabled = true;
       rejectBtn.disabled = true;
@@ -992,7 +1009,7 @@ export function showConfirmCard(
     if (signal?.aborted) { onAbort(); return; }
 
     approveBtn.addEventListener('click', () => {
-      if (settled) return;
+      if (settled || editor) return;
       cleanup();
       card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('success', 10)} ${escapeHtml(t('aiConfirmApproved'))}</span>`;
       resolve(true);
@@ -1006,10 +1023,19 @@ export function showConfirmCard(
     });
 
     editBtn.addEventListener('click', () => {
-      if (settled) return;
+      if (settled || editor) return;
+      approveBtn.disabled = editBtn.disabled = true;
+      approveBtn.remove();
+      editBtn.remove();
+      // Confirmations are serial, while results drain later in batch order.
+      // Capture the card being edited, not the first pending command.
+      const entry = instance.messages.find(m => m.type === 'tool_call' && m.args === args && m.result === null);
+      const commandCard = container.querySelectorAll<HTMLElement>('.ai-tool-card[data-tool="run_command"]:not(.completed)');
+      const inline = commandCard[commandCard.length - 1]?.querySelector('.ai-tool-args-inline code');
       // Show inline editor
       const cmd = String(args.command || '');
       const editorDiv = document.createElement('div');
+      editor = editorDiv;
       editorDiv.className = 'ai-confirm-editor';
       const editInput = document.createElement('textarea');
       editInput.className = 'ai-confirm-edit-input';
@@ -1024,10 +1050,16 @@ export function showConfirmCard(
       editInput.focus();
 
       const runEdited = () => {
-        if (settled) return;
+        const command = editInput.value;
+        if (settled || !command.trim()) return;
+        if (entry?.type === 'tool_call' && entry.result === null) {
+          entry.args = { ...entry.args, command };
+          if (inline) inline.textContent = '$ ' + command;
+        }
+        preview.textContent = '$ ' + command;
         cleanup();
         card.querySelector('.ai-confirm-header')!.innerHTML += ` <span class="ai-confirm-resolved">${statusIcon('success', 10)} ${escapeHtml(t('aiConfirmEdited'))}</span>`;
-        resolve(editInput.value);
+        resolve(command);
       };
 
       confirmEditBtn.addEventListener('click', runEdited);
