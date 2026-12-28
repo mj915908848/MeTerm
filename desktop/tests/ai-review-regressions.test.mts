@@ -195,3 +195,69 @@ test('inspection rejects known changes before a permission prompt', async () => 
   assert.equal(decisions.get('change').kind, 'reject');
   assert.match(decisions.get('change').message, /Inspection/);
 });
+
+test('editing a second command disables original approval and preserves the locked pane and final history', async () => {
+  const { pendingTool } = await import('../src/ai-task-resume.ts');
+  const { stepResult } = await import('../src/ai-tool-progress.ts');
+  const { entriesForHistory } = await import('../src/ai-chat-history-store.ts');
+  class Element {
+    children: Element[] = []; dataset = {}; innerHTML = ''; textContent = ''; value = '';
+    disabled = false; removed = false; replacement?: Element; className = '';
+    handlers: Record<string, () => void> = {};
+    classList = { add() {} };
+    appendChild(node: Element) { this.children.push(node); }
+    querySelector() { return this.children[0]; }
+    querySelectorAll() { return this.children.filter(n => n.className === 'ai-tool-card'); }
+    replaceWith(node: Element) { this.replacement = node; }
+    addEventListener(name: string, handler: () => void) { this.handlers[name] = handler; }
+    focus() {}
+    remove() { this.removed = true; }
+  }
+  const container = new Element();
+  const noop = () => '';
+  const deps = {
+    document: { createElement: () => new Element() }, TOOL_COLORS: {}, toolIcon: noop,
+    toolDisplayName: noop, escapeHtml: String, approveIcon: noop, rejectIcon: noop, editIcon: noop,
+    notifyAgentWaiting: noop, statusIcon: noop, t: String, scrollChatToEnd: noop, toolArgsInline: noop,
+    spinnerIcon: noop, setStep: (_card: Element, step: any) => assert.equal(step.pane, 3),
+    appendToolCardGrouped: (parent: Element, card: Element) => parent.appendChild(card),
+    pendingTool, stepResult,
+  };
+  const functions = ['appendToolCallCard', 'showConfirmCard', 'updateToolResultCard'];
+  const code = functions.map(name => find('ai-capsule-tool-ui.ts', node =>
+    ts.isFunctionDeclaration(node) && node.name?.text === name).getText().replace('export ', '')).join('\n');
+  const [append, show, finish] = new Function(...Object.keys(deps),
+    compile(withControls(code)) + ';return [' + functions.join(',') + '];')(...Object.values(deps));
+  const instance: any = { agent: {}, state: { activeRunTargetPaneNumber: 3 }, messages: [],
+    chatPanel: { querySelector: () => container } };
+  const args = { command: 'original' };
+  append(instance, 'run_command', { command: 'first' }, noop);
+  append(instance, 'run_command', args, noop);
+  const decision = show(instance, 'run_command', args);
+  const [first, second, card] = container.children;
+  const [approve, , edit] = card.children[2].children;
+  edit.handlers.click();
+  assert.ok(approve.disabled && approve.removed && edit.disabled);
+  approve.handlers.click();
+  const [input, run] = card.children[1].replacement!.children;
+  input.value = '  ';
+  run.handlers.click();
+  input.value = 'grep -c "two words" file';
+  run.handlers.click();
+  assert.equal(await decision, input.value);
+  assert.equal(second.children[0].textContent, '$ ' + input.value);
+  assert.equal(first.children[0].textContent, '');
+  assert.equal(args.command, 'original');
+  instance.state.activeRunTargetPaneNumber = 4;
+  instance.chatPanel = null;
+  const history: string[] = [];
+  const record = (_: unknown, cmd: string) => history.push(cmd);
+  finish(instance, 'run_command', 'Rejected before dispatch', true, record);
+  finish(instance, 'run_command', '[status: completed, exit: 1]\n0', false, record);
+  assert.deepEqual(history, [input.value]);
+  const saved = JSON.parse(JSON.stringify(entriesForHistory(instance.messages)));
+  assert.equal(saved[0].args.command, 'first');
+  assert.equal(saved[1].paneNumber, 3);
+  assert.equal(saved[1].args.command, input.value);
+  assert.equal(stepResult('run_command', saved[1].result, saved[1].isError, saved[1].args.command).status, 'no_match');
+});

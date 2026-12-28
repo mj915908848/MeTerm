@@ -110,3 +110,11 @@ test('repeated pauses count unresolved operations across continuations only', ()
   const run = interruptedRun([turn(), tool('unrelated'), turn(), tool('one'), latest, { ...tool('two'), result: '[status: completed, exit: 0]' }]);
   assert.deepEqual(run, { turn: latest, count: 2, unverified: 1 });
 });
+
+test('resume distinguishes a standalone grep miss from unverified earlier commands', () => {
+  const result = '[status: completed, exit: 1]\n0';
+  const miss = { ...tool("grep -c 'a|b' file"), result, isError: true };
+  const pipeline = { ...tool('cat file | grep -c needle'), result };
+  assert.equal(interruptedRun([turn(), miss])?.unverified, 0);
+  assert.equal(interruptedRun([turn(), miss, pipeline])?.unverified, 1);
+});

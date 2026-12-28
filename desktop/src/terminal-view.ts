@@ -90,6 +90,7 @@ export function createTerminalView(settings: AppSettings | null, options: Sessio
     fontSize, fontFamily, fontWeight, terminalTheme,
   });
 
+  let hookInjected = false;
   return {
     id: sessionId,
     title,
@@ -121,7 +122,17 @@ export function createTerminalView(settings: AppSettings | null, options: Sessio
     onTitleChange,
     _transferGrace: transferred,
     _oscMarkerResolvers: new Map(),
-    shellState: { phase: 'unknown', lastExitCode: 0, cwd: '', hookInjected: false, lastUserInputAt: 0, lastCommand: '', agentCommand: '', promptRow: -1, promptCol: 0, promptOpen: false },
+    shellState: {
+      phase: 'unknown', lastExitCode: 0, cwd: '', lastUserInputAt: 0,
+      lastCommand: '', agentCommand: '', promptRow: -1, promptCol: 0, promptOpen: false,
+      // Injection markers, OSC prompts and hook loss all write this flag.
+      get hookInjected() { return hookInjected; },
+      set hookInjected(active: boolean) {
+        if (active === hookInjected) return;
+        hookInjected = active;
+        document.dispatchEvent(new CustomEvent('meterm-shell-hook-changed', { detail: { sessionId } }));
+      },
+    },
   };
 }
 

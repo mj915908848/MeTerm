@@ -22,7 +22,7 @@ export async function executeTool(
   const invalid = validateToolArguments(handler.definition, args);
   if (invalid) return { status: 'failed', isError: true, result: invalid };
   const finish = (result: Outcome['result']): Outcome => {
-    const outcome = toolOutcome(handler.definition.name, result);
+    const outcome = toolOutcome(handler.definition.name, result, args.command);
     return { ...outcome, result, isError: ['failed', 'timeout', 'cancelled'].includes(outcome.status) };
   };
   const parent = context.abortSignal;

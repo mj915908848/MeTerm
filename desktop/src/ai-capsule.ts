@@ -1,3 +1,4 @@
+import { bindShellHookBadge } from './ai-empty-state';
 import { dismissComposerMenu } from './ai-composer-menu';
 import { uiButton } from './ui-controls';
 import { claimConversation, type ReleaseConversation } from './ai-conversation-owner';
@@ -183,6 +184,7 @@ class AICapsuleManagerClass {
   private _cachedConversations = new Map<string, ConversationSummary[]>();
 
   constructor() {
+    bindShellHookBadge(sessionId => this.capsules.get(sessionId));
     document.addEventListener('meterm-terminal-connected', ((event: CustomEvent<{ sessionId: string }>) => {
       const sid = event.detail?.sessionId;
       if (!sid || this.connectedSessions.has(sid)) return;
@@ -603,11 +605,11 @@ class AICapsuleManagerClass {
   }
 
   private appendToolCallCard(instance: AICapsuleInstance, toolName: string, args: Record<string, unknown>): void {
-    appendToolCallCardFn(instance, toolName, args, (i) => sinkAgentPulseFn(i), (i, cmd, src) => this.addHistory(i, cmd, src));
+    appendToolCallCardFn(instance, toolName, args, (i) => sinkAgentPulseFn(i));
   }
 
   private updateToolResultCard(instance: AICapsuleInstance, toolName: string, result: string, isError: boolean): void {
-    updateToolResultCardFn(instance, toolName, result, isError);
+    updateToolResultCardFn(instance, toolName, result, isError, (i, cmd, src) => this.addHistory(i, cmd, src));
   }
 
   private updateToolResultImages(

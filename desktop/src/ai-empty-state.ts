@@ -510,17 +510,30 @@ function shortenPath(cwd: string): string {
   return cwd;
 }
 
+// Bind once for the capsule manager, never retain individual panels.
+export function bindShellHookBadge(lookup: (sessionId: string) => AICapsuleInstance | undefined): void {
+  document.addEventListener('meterm-shell-hook-changed', ((event: CustomEvent<{ sessionId: string }>) => {
+    const { sessionId } = event.detail;
+    const badge = lookup(sessionId)?.chatPanel?.querySelector<HTMLElement>('.ai-empty-ctx-hook');
+    if (badge) updateShellHookBadge(badge, sessionId);
+  }) as EventListener);
+}
+
+function updateShellHookBadge(badge: HTMLElement, sessionId: string): void {
+  const active = TerminalRegistry.get(sessionId)?.shellState.hookInjected;
+  const S = pick();
+  badge.className = active ? 'ai-empty-ctx-hook ok' : 'ai-empty-ctx-hook warn';
+  badge.title = active ? S.hookOk : S.hookMissing;
+  badge.innerHTML = icon(active ? 'circleCheck' : 'circleAlert', 14);
+}
+
 function buildContextHeader(
   sessionId: string,
   hints: ProjectHints,
   ctx: ReturnType<typeof gatherContext>,
 ): HTMLElement {
-  const S = pick();
   const row = document.createElement('div');
   row.className = 'ai-empty-context';
-
-  const mt = TerminalRegistry.get(sessionId);
-
 
   const parts: string[] = [];
 
@@ -541,14 +554,11 @@ function buildContextHeader(
     parts.push(`<span class="ai-empty-ctx-sep">·</span><span class="ai-empty-ctx-git">${icon('gitBranch', 13)} ${escapeHtml(hints.gitBranch)}</span>`);
   }
 
-  // Shell hook badge (✓ / ✗)
-  const hookOk = !!mt?.shellState.hookInjected;
-  const badge = hookOk
-    ? `<span class="ai-empty-ctx-hook ok" title="${escapeHtml(S.hookOk)}">${icon('circleCheck', 14)}</span>`
-    : `<span class="ai-empty-ctx-hook warn" title="${escapeHtml(S.hookMissing)}">${icon('circleAlert', 14)}</span>`;
-  parts.push(`<span class="ai-empty-ctx-sep">·</span>${badge}`);
-
+  parts.push('<span class="ai-empty-ctx-sep">·</span>');
   row.innerHTML = parts.join('');
+  const badge = document.createElement('span');
+  updateShellHookBadge(badge, sessionId);
+  row.appendChild(badge);
   return row;
 }
 

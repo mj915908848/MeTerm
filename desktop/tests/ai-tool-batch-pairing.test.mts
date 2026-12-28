@@ -88,3 +88,26 @@ test('uncertain execution takes priority over the consecutive error limit after 
   assert.equal(agent.messages.length, calls.length);
   assert.equal(errors[0].message, 'write_file outcome unknown');
 });
+
+test('three genuine grep misses do not trip the consecutive error stop, three upstream failures do', async () => {
+  const { executeTool } = await import('../src/ai-tool-execution.ts');
+  for (const failed of [false, true]) {
+    const result = '[status: completed, exit: 1]\n' + (failed ? 'cat: missing: No such file or directory\n0' : '0');
+    const handler = {
+      definition: { name: 'run_command', parameters: { properties: { command: { type: 'string' } }, required: ['command'] } },
+      execute: async () => result,
+    };
+    const batch = await Promise.all(calls.slice(0, 3).map(async call => {
+      const command = failed ? 'cat missing | grep -c foo' : 'grep -c "no matches" file';
+      const out = await executeTool(handler as any, { command }, {} as any);
+      assert.equal(out.status, failed ? 'failed' : 'no_match');
+      assert.equal(out.isError, failed);
+      assert.equal(out.exitCode, 1);
+      return { callId: call.id, toolName: 'run_command', result: String(out.result), isError: out.isError };
+    }));
+    const { agent, errors } = drainResults(batch);
+    assert.equal(errors.length, failed ? 1 : 0);
+    assert.equal(agent.messages.length, 3);
+    assert.equal((agent.messages[0] as any).content, result);
+  }
+});

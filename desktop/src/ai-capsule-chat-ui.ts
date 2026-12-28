@@ -566,7 +566,13 @@ export function buildAgentCallbacks(
       deps.saveConversation(instance);
     },
     onToolImages: (toolName, images) => deps.updateToolResultImages?.(instance, toolName, images),
-    onConfirmRequired: (toolName, args) => deps.showConfirmCard(instance, toolName, args),
+    onConfirmRequired: async (toolName, args) => {
+      const decision = await deps.showConfirmCard(instance, toolName, args);
+      if (typeof decision === 'string' && instance.currentConversationId === conversationId) {
+        deps.saveConversation(instance);
+      }
+      return decision;
+    },
     onComplete: (fullText, experience) => {
       // The agent settles a plan step left in_progress when the run ends
       // with a reply; record that so a restored chat shows the same board.
